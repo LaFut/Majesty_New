@@ -9,7 +9,6 @@
     "cols": 6,
     "rows": 8
   },
-  "cell_final": 64,
   "canonical_grid": {
     "cols": 4,
     "rows": [
@@ -30,5 +29,34 @@
     ]
   },
   "sheet": "enemy_sickle_bandit_alt_sheet.png",
-  "preview": "enemy_sickle_bandit_alt_preview.png"
+  "preview": "enemy_sickle_bandit_alt_preview.png",
+  "source_cell_centers": {
+    "x": [
+      82.8,
+      238.0,
+      423.9,
+      623.9,
+      798.5,
+      938.0
+    ],
+    "y": [
+      80.4,
+      209.6,
+      339.3,
+      463.5,
+      593.6,
+      725.3,
+      847.2,
+      976.2
+    ]
+  },
+  "cell_size": [
+    185,
+    145
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "mapped_columns": 4,
+  "mapped_rows": 8,
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

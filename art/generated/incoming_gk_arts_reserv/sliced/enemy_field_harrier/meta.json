@@ -9,7 +9,6 @@
     "cols": 4,
     "rows": 8
   },
-  "cell_final": 64,
   "canonical_grid": {
     "cols": 4,
     "rows": [
@@ -30,5 +29,32 @@
     ]
   },
   "sheet": "enemy_field_harrier_sheet.png",
-  "preview": "enemy_field_harrier_preview.png"
+  "preview": "enemy_field_harrier_preview.png",
+  "source_cell_centers": {
+    "x": [
+      226.2,
+      427.7,
+      619.4,
+      809.4
+    ],
+    "y": [
+      75.8,
+      203.5,
+      327.3,
+      448.7,
+      583.0,
+      725.0,
+      844.2,
+      971.7
+    ]
+  },
+  "cell_size": [
+    256,
+    154
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "mapped_columns": 4,
+  "mapped_rows": 8,
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

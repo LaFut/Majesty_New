@@ -9,7 +9,6 @@
     "cols": 4,
     "rows": 8
   },
-  "cell_final": 96,
   "canonical_grid": {
     "cols": 4,
     "rows": [
@@ -30,5 +29,32 @@
     ]
   },
   "sheet": "enemy_crowned_spider_sheet.png",
-  "preview": "enemy_crowned_spider_preview.png"
+  "preview": "enemy_crowned_spider_preview.png",
+  "source_cell_centers": {
+    "x": [
+      128.5,
+      388.6,
+      653.3,
+      902.9
+    ],
+    "y": [
+      94.2,
+      225.1,
+      334.4,
+      471.5,
+      593.8,
+      718.2,
+      844.6,
+      973.2
+    ]
+  },
+  "cell_size": [
+    309,
+    150
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "mapped_columns": 4,
+  "mapped_rows": 8,
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

@@ -9,6 +9,22 @@
     "cols": 1,
     "rows": 1
   },
-  "cell_final": 128,
-  "image": "icon_coin_stack.png"
+  "image": "icon_coin_stack.png",
+  "source_cell_centers": {
+    "x": [
+      535.0
+    ],
+    "y": [
+      581.0
+    ]
+  },
+  "cell_size": [
+    830,
+    617
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "sheet": "icon_coin_stack.png",
+  "preview": "icon_coin_stack.png",
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

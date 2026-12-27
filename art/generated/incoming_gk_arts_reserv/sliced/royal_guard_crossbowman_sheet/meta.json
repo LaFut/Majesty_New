@@ -9,10 +9,33 @@
     "cols": 4,
     "rows": 4
   },
-  "cell_final": 128,
   "sheet": "royal_guard_crossbowman_sheet_sheet.png",
   "canonical_grid": {
     "cols": 4,
     "rows": 4
-  }
+  },
+  "source_cell_centers": {
+    "x": [
+      128.0,
+      384.0,
+      640.0,
+      896.0
+    ],
+    "y": [
+      128.0,
+      384.0,
+      640.0,
+      896.0
+    ]
+  },
+  "cell_size": [
+    246,
+    247
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "mapped_columns": 4,
+  "mapped_rows": 4,
+  "preview": "royal_guard_crossbowman_sheet_preview.png",
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

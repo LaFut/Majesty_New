@@ -9,7 +9,6 @@
     "cols": 4,
     "rows": 8
   },
-  "cell_final": 64,
   "canonical_grid": {
     "cols": 4,
     "rows": [
@@ -30,5 +29,32 @@
     ]
   },
   "sheet": "enemy_straw_golem_sheet.png",
-  "preview": "enemy_straw_golem_preview.png"
+  "preview": "enemy_straw_golem_preview.png",
+  "source_cell_centers": {
+    "x": [
+      233.2,
+      424.6,
+      618.0,
+      805.0
+    ],
+    "y": [
+      78.5,
+      204.8,
+      331.3,
+      454.5,
+      588.2,
+      716.2,
+      843.5,
+      974.0
+    ]
+  },
+  "cell_size": [
+    162,
+    144
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "mapped_columns": 4,
+  "mapped_rows": 8,
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }
