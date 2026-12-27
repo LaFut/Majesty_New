@@ -140,21 +140,25 @@ func evaluate_needs(g: Variant, policy_pref: String) -> Dictionary:
 	var food_node: Node2D = g._find_nearest_stimulus("food")
 	if food_node != null and not path_locked:
 		var dfood: float = g.global_position.distance_to(food_node.global_position)
+		var food_reach: float = minf(600.0, maxf(220.0, g._personal_leash() * 1.5))
 		var prox_food: float = 1.0 - clampf(dfood / 600.0, 0.0, 1.0)
 		var motiv_pct: float = float(g.carry_motivation)
 		var food_need: float = clampf((65.0 - motiv_pct) / 65.0, 0.0, 1.0)
 		var food_seek: float = 0.0
-		if food_need > 0.0 and prox_food > 0.0:
-			var role_food: float = 1.15
-			if g.goblin_type == g.GoblinType.GATHERER:
-				role_food = 0.85
-			elif g.goblin_type != g.GoblinType.CARRIER:
-				role_food = 0.95
-			food_seek = (0.22 + 0.50 * food_need) * prox_food * role_food
-		elif g._free_for_self() and motiv_pct < 85.0 and prox_food > 0.0:
-			food_seek = prox_food * 0.22
-		food_seek += float(g.drives.get("hunger", 0.0)) * 0.20 + float(g.drives.get("fatigue", 0.0)) * 0.06
-		food_seek += g._policy_bonus_for("eat_food", 0.25, g.POLICY_BONUS_MAX)
+		if dfood <= food_reach:
+			if food_need > 0.0 and prox_food > 0.0:
+				var role_food: float = 1.15
+				if g.goblin_type == g.GoblinType.GATHERER:
+					role_food = 0.85
+				elif g.goblin_type != g.GoblinType.CARRIER:
+					role_food = 0.95
+				food_seek = (0.22 + 0.50 * food_need) * prox_food * role_food
+				if not g._free_for_self():
+					food_seek *= 0.35
+			elif g._free_for_self() and motiv_pct < 85.0 and prox_food > 0.0:
+				food_seek = prox_food * 0.22
+			food_seek += float(g.drives.get("fatigue", 0.0)) * 0.06
+			food_seek += g._policy_bonus_for("eat_food", 0.25, g.POLICY_BONUS_MAX)
 		if food_seek > 0.10:
 			out.append({"action":"eat_food","score":food_seek,"reason":"food_or_motivation","target":food_node})
 
@@ -182,26 +186,28 @@ func evaluate_needs(g: Variant, policy_pref: String) -> Dictionary:
 		var dexp: float = g.global_position.distance_to(explore_node.global_position)
 		var exp_leash: float = g._personal_leash()
 		var effective_range: float = clampf(exp_leash * 2.5, 200.0, 700.0)
-		var reward_mult := 1.0
-		if "power" in explore_node: reward_mult += float(explore_node.power) * 0.25
-		if "reward_gold" in explore_node: reward_mult += clampf(float(explore_node.reward_gold) / 20.0, 0.0, 0.6)
-		# Близость + награда дают самостоятельный вес; допуск eligibility не зануляет его повторно.
-		var prox_exp: float = 1.0 - clampf(dexp / effective_range, 0.0, 1.0)
-		var elig_factor: float = 0.65 + 0.35 * clampf(explore_elig, 0.0, 1.0)
-		var explore_score: float = (0.30 + 0.35 * prox_exp + 0.12 * g._bravado()) * reward_mult * elig_factor
-		# less tempting when carrying motivation is high and king needs carriers
-		if carry_score > 0.4:
-			explore_score *= 0.55
-		# don't wander into exploration when unsafe
-		if not g._free_for_self() and dexp > 120.0:
-			explore_score *= 0.15
-		explore_score += float(g.drives.get("greed", 0.0)) * 0.12 + float(g.drives.get("bravado", 0.0)) * 0.10 + (1.0 - float(g.drives.get("fear", 0.0))) * 0.04
-		if g.has_method("_skill_gold_desire_bonus"):
-			explore_score += float(g._skill_gold_desire_bonus()) * 0.8
-		if float(g._roam_timer) > 0.0 and dexp < 400.0:
-			explore_score *= 1.5
-		explore_score += g._policy_bonus_for("explore", 0.25, g.POLICY_BONUS_MAX)
-		out.append({"action":"explore","score":explore_score,"reason":"explore_reward","target":explore_node})
+		if dexp <= effective_range:
+			var reward_mult := 1.0
+			if "power" in explore_node: reward_mult += float(explore_node.power) * 0.25
+			if "reward_gold" in explore_node: reward_mult += clampf(float(explore_node.reward_gold) / 20.0, 0.0, 0.6)
+			# Близость + награда дают самостоятельный вес; допуск eligibility не зануляет его повторно.
+			var prox_exp: float = 1.0 - clampf(dexp / effective_range, 0.0, 1.0)
+			var elig_factor: float = 0.65 + 0.35 * clampf(explore_elig, 0.0, 1.0)
+			var brav_eff: float = g._bravado_effective() if g.has_method("_bravado_effective") else g._bravado()
+			var explore_score: float = (0.30 + 0.35 * prox_exp + 0.12 * brav_eff) * reward_mult * elig_factor
+			# less tempting when carrying motivation is high and king needs carriers
+			if carry_score > 0.4:
+				explore_score *= 0.55
+			# don't wander into exploration when unsafe
+			if not g._free_for_self() and dexp > 120.0:
+				explore_score *= 0.15
+			explore_score += float(g.drives.get("greed", 0.0)) * 0.12 + float(g.drives.get("bravado", 0.0)) * 0.10 + (1.0 - float(g.drives.get("fear", 0.0))) * 0.04
+			if g.has_method("_skill_gold_desire_bonus"):
+				explore_score += float(g._skill_gold_desire_bonus()) * 0.8
+			if float(g._roam_timer) > 0.0 and dexp < 400.0:
+				explore_score *= 1.5
+			explore_score += g._policy_bonus_for("explore", 0.25, g.POLICY_BONUS_MAX)
+			out.append({"action":"explore","score":explore_score,"reason":"explore_reward","target":explore_node})
 
 	# --- Флаг сбора (StimulusType.WHIP id=3): тактический сбор в безопасной обстановке ---
 	var flag_cand: Dictionary = evaluate_collection_flag(g, carry_score, path_locked)
@@ -254,7 +260,8 @@ func evaluate_collection_flag(g: Variant, carry_score: float = 0.0, path_locked:
 	var sc: float = 0.05
 	if not low_score:
 		var prox: float = 1.0 - clampf(d / 900.0, 0.0, 1.0)
-		sc = (0.48 + 0.30 * prox) * (0.92 + 0.16 * g._bravado()) \
+		var brav_cf: float = g._bravado_effective() if g.has_method("_bravado_effective") else g._bravado()
+		sc = (0.48 + 0.30 * prox) * (0.92 + 0.16 * brav_cf) \
 			+ float(g.drives.get("loyalty", 0.0)) * 0.06 + float(g.drives.get("pack", 0.0)) * 0.04
 		if g.personality == "coward":
 			sc *= 0.90
@@ -274,16 +281,17 @@ func evaluate_collection_flag(g: Variant, carry_score: float = 0.0, path_locked:
 func _gold_safety_blocked(g: Variant) -> bool:
 	if g.king == null or not is_instance_valid(g.king):
 		return true
-	if g.state in [g.State.CARRYING, g.State.FLEEING, g.State.HEALING, g.State.ATTACKING, g.State.GUARDING, g.State.LOOTING]:
+	if g.state in [g.State.CARRYING, g.State.FLEEING, g.State.HEALING, g.State.ATTACKING, g.State.LOOTING]:
+		return true
+	# GUARDING блокирует золото только пока гоблин реально сопровождает идущего короля.
+	if g.state == g.State.GUARDING and g._should_escort_king():
 		return true
 	if g._king_in_danger():
 		return true
-	if float(g.hp) / float(maxi(1, int(g.max_hp))) < 0.55:
+	if float(g.hp) / float(maxi(1, int(g.max_hp))) < 0.40:
 		return true
 	var e: Variant = g._find_nearest_enemy()
-	if e != null and is_instance_valid(e) and g.global_position.distance_to(e.global_position) < 140.0:
-		return true
-	if g._under_attack_now():
+	if e != null and is_instance_valid(e) and g.global_position.distance_to(e.global_position) < 150.0:
 		return true
 	return false
 
@@ -350,7 +358,8 @@ func evaluate_gold(g: Variant, free_self: bool) -> Dictionary:
 		if home_d > leash * 1.2:
 			var t_home: float = clampf((home_d - leash * 1.2) / maxf(reach - leash * 1.2, 1.0), 0.0, 1.0)
 			home_factor = lerpf(0.85, 0.55, t_home)
-		var sc: float = prox * 0.95 * home_factor
+		# Золото — заметный приоритет для свободного гоблина (мотивация собирать в казну).
+		var sc: float = prox * 1.25 * home_factor
 		var is_lure: bool = ("is_lure" in s) and bool(s.is_lure)
 		if is_lure:
 			# Приманка игрока (G) — явный сигнал «иди сюда»: выше обычной кучи.
@@ -360,13 +369,13 @@ func evaluate_gold(g: Variant, free_self: bool) -> Dictionary:
 			3: # GATHERER
 				sc *= 1.35
 			2: # WARRIOR
-				sc *= 0.42
+				sc *= 0.55
 			1: # CARRIER
-				sc *= 0.75
+				sc *= 0.90
 			4: # ARCHER
-				sc *= 0.80
+				sc *= 0.95
 			5: # DRUMMER
-				sc *= 0.65
+				sc *= 0.80
 			_:
 				sc *= 1.0
 		# Характер: жадный любит золото, трусливый менее склонен отходить за ним.
@@ -380,11 +389,11 @@ func evaluate_gold(g: Variant, free_self: bool) -> Dictionary:
 			sc *= 0.08
 		elif not free_self:
 			if king_needs_carrier:
-				sc *= 0.30
+				sc *= 0.35
 			else:
-				sc *= 0.45
-		sc += float(g.drives.get("greed", 0.0)) * 0.18
-		if g.has_method("_skill_gold_desire_bonus"):
+				sc *= 0.55
+		sc += float(g.drives.get("greed", 0.0)) * 0.22
+		if not is_lure and g.has_method("_skill_gold_desire_bonus"):
 			sc += float(g._skill_gold_desire_bonus())
 		sc += g._policy_bonus_for("gold", 0.25, g.POLICY_BONUS_MAX)
 		# Уже идёт к этой куче — небольшой бонус удержания цели.
@@ -392,11 +401,11 @@ func evaluate_gold(g: Variant, free_self: bool) -> Dictionary:
 			sc += 0.06
 		# Конкуренция за одну кучу: более близкий союзник уже идёт — уступаем.
 		if _gold_claimed_by_other(g, s):
-			sc *= 0.55
+			sc *= 0.65
 		if blocked:
 			sc = minf(sc, 0.05)
 		elif not free_self:
-			sc = minf(sc, 0.22 if king_needs_carrier else 0.30)
+			sc = minf(sc, 0.30 if king_needs_carrier else 0.42)
 		if sc > best_score:
 			best_score = sc
 			best = {
@@ -404,6 +413,81 @@ func evaluate_gold(g: Variant, free_self: bool) -> Dictionary:
 				"target": s, "dist": d, "home_dist": home_d, "lure": is_lure,
 			}
 	return best
+
+## Экспедиция (консервативно): ключ/клетка рядом с королём, в личном поводке, без угрозы.
+func evaluate_expedition(g: Variant, path_locked: bool = false) -> Dictionary:
+	if path_locked or float(g._path_fail_cd) > 0.0:
+		return {}
+	if g.world == null or not ("expedition" in g.world):
+		return {}
+	var exp: Variant = g.world.expedition
+	if exp == null or not is_instance_valid(exp):
+		return {}
+	if not ("key_points" in exp) or not ("cages" in exp):
+		return {}
+	if g.king == null or not is_instance_valid(g.king):
+		return {}
+	if not g._free_for_self():
+		return {}
+	if g._king_in_danger():
+		return {}
+	if float(g.hp) / float(maxi(1, int(g.max_hp))) < 0.60:
+		return {}
+	var ne: Node2D = g._find_nearest_enemy()
+	if ne != null and is_instance_valid(ne) and g.global_position.distance_to(ne.global_position) < 180.0:
+		return {}
+	var king_pos: Vector2 = g.king.global_position
+	var king_moving: bool = ("has_target" in g.king) and bool(g.king.has_target) and g.king.has_method("can_move") and g.king.can_move()
+	if king_moving and g.global_position.distance_to(king_pos) > 160.0:
+		return {}
+	var leash: float = g._personal_leash()
+	var best: Dictionary = {}
+	var best_score: float = 0.0
+	for i in range(exp.key_points.size()):
+		var kp_d: Dictionary = exp.key_points[i]
+		if bool(kp_d.get("taken", false)):
+			continue
+		var kp: Vector2 = kp_d["pos"]
+		var d_k: float = g.global_position.distance_to(kp)
+		if d_k > leash * 1.2 or kp.distance_to(king_pos) > 620.0:
+			continue
+		if _exp_enemy_near(g, kp, 160.0):
+			continue
+		var sc_k: float = 0.42 + 0.26 * (1.0 - clampf(d_k / maxf(leash, 1.0), 0.0, 1.0))
+		if sc_k > best_score:
+			best_score = sc_k
+			best = {"action": "collect_key", "score": sc_k, "reason": "expedition_key", "pos": kp, "index": i}
+	for i in range(exp.cages.size()):
+		var cg: Dictionary = exp.cages[i]
+		if bool(cg.get("taken", false)):
+			continue
+		var cp: Vector2 = cg["pos"]
+		var d_c: float = g.global_position.distance_to(cp)
+		if d_c > leash * 1.2 or cp.distance_to(king_pos) > 620.0:
+			continue
+		if _exp_enemy_near(g, cp, 170.0):
+			continue
+		var sc_c: float = 0.36 + 0.24 * (1.0 - clampf(d_c / maxf(leash, 1.0), 0.0, 1.0))
+		if sc_c > best_score:
+			best_score = sc_c
+			best = {"action": "rescue_cage", "score": sc_c, "reason": "expedition_cage", "pos": cp, "index": i}
+	return best
+
+func _exp_enemy_near(g: Variant, pos: Vector2, radius: float) -> bool:
+	if g.world == null or not g.world.has_method("get_enemies"):
+		return false
+	for e: Variant in g.world.get_enemies():
+		if not is_instance_valid(e) or not (e is Node2D):
+			continue
+		if "alive" in e and not bool(e.alive):
+			continue
+		if ("neutral" in e) and bool(e.neutral) and not (("provoked" in e) and bool(e.provoked)):
+			continue
+		if ("state" in e) and int(e.state) in [2, 7, 9]: # SLEEP, RETURN_HOME, RETREAT
+			continue
+		if pos.distance_to((e as Node2D).global_position) <= radius:
+			return true
+	return false
 
 ## Социальные действия: лучник-одиночка, барабанщик у воина, стая.
 func evaluate_social(g: Variant) -> Array:

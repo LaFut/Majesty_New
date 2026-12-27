@@ -120,6 +120,7 @@ var _recent_enemy_deaths: Array = []
 var _cascade_cd: float = 0.0
 var _home_sample_timer: float = 0.0
 const START_GOLD: int = 30
+const KING_BASE_HP: int = 100
 # П2: стартовый отряд — только 9 пеонов; профессии они осваивают сами через склонности и становление.
 const INITIAL_PARTY_TYPES: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 const MAX_GOBLINS: int = 20
@@ -147,7 +148,7 @@ var _meat_rng_seeded: bool = false
 # World pressure (gradual difficulty, no hard timer)
 var world_pressure_level: int = 0
 var _pressure_timer: float = 0.0
-var _pressure_interval: float = 32.0
+var _pressure_interval: float = 20.0
 var _distance_progress: float = 0.0
 var _last_king_pos: Vector2 = Vector2.ZERO
 var _ui_refresh_timer: float = 0.0
@@ -601,7 +602,7 @@ func get_ai_config() -> Dictionary:
 		},
 		"economy": {"start_gold": START_GOLD, "start_explore_reward_gold": 7, "start_explore_reward_exp": 14,
 			"explore_min_king_dist": EXPLORE_MIN_KING_DIST, "explore_flag_lifetime": EXPLORE_FLAG_LIFETIME},
-		"pressure": {"interval": _pressure_interval, "wave_min": 4, "wave_max": 8, "spawn_dist_min": 240.0, "spawn_dist_max": 420.0, "reserve_slots": PRESSURE_RESERVE_SLOTS},
+		"pressure": {"interval": _pressure_interval, "wave_min": 5, "wave_max": 9, "spawn_dist_min": 240.0, "spawn_dist_max": 420.0, "reserve_slots": PRESSURE_RESERVE_SLOTS, "hunter_fraction": 1.0, "hunter_max": 9, "ranged_max": 3, "brute_min_level": 2, "brute_chance": 0.30},
 		"lairs": Lair.get_config_all(),
 		"camp": Camp.get_config_all(),
 		"global_auto_enemy_cap": global_auto_enemy_cap(),
@@ -710,6 +711,8 @@ func _setup_king() -> void:
 	add_child(king)
 	var start_world: Vector2 = map.grid_to_world(map.start_cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
 	king.global_position = start_world
+	king.max_hp = KING_BASE_HP
+	king.hp = king.max_hp
 	king.set_map(map)
 
 func _setup_hud() -> void:
@@ -1951,7 +1954,7 @@ func _regenerate() -> void:
 	king.global_position = start_world
 	_camp_anchor_pos = start_world
 	_camp_distance_ref = 0.0
-	king.max_hp = 100
+	king.max_hp = KING_BASE_HP
 	king.hp = king.max_hp
 	king.under_attack_timer = 0.0
 	king.speed_boost_timer = 0.0
@@ -1998,6 +2001,7 @@ func _process(delta: float) -> void:
 				if _live_checkpoint_acc >= LIVE_CHECKPOINT_INTERVAL:
 					_live_checkpoint_acc = 0.0
 					_write_live_run(false, "checkpoint")
+		_update_king_carriers_needed()
 		_update_world_pressure(delta)
 		_update_lairs(delta)
 		_update_camp(delta)
@@ -2028,6 +2032,20 @@ func _init_stim_cooldowns() -> void:
 func _update_stim_cooldowns(delta: float) -> void:
 	for k in stim_cd_left.keys():
 		stim_cd_left[k] = maxf(0.0, float(stim_cd_left[k]) - delta)
+
+func _update_king_carriers_needed() -> void:
+	# Анти-тупик: если в отряде меньше 4 дееспособных гоблинов (или часть лечится/бежит),
+	# носилки могут нести все, кто есть, а не ждать четвёртого носильщика бесконечно.
+	if king == null or not is_instance_valid(king):
+		return
+	var avail: int = 0
+	for g: Variant in get_goblins():
+		if not is_instance_valid(g) or not ("alive" in g) or not bool(g.alive):
+			continue
+		if "state" in g and int(g.state) in [int(Goblin.State.FLEEING), int(Goblin.State.HEALING)]:
+			continue
+		avail += 1
+	king.carriers_needed = clampi(avail, 1, maxi(1, int(king.max_carriers)))
 
 func _update_world_pressure(delta: float) -> void:
 	if king == null or not is_instance_valid(king): return
@@ -2322,7 +2340,7 @@ func _spawn_pressure_wave() -> void:
 		inc_stat("global_cap_blocked")
 		record_world_event("global_cap_blocked", {"enemies": get_enemies().size(), "cap": global_auto_enemy_cap(), "source": "pressure"})
 		return
-	var n: int = clampi(4 + int(world_pressure_level / 2), 4, 8)
+	var n: int = clampi(5 + int(float(world_pressure_level) * 1.0), 5, 9)
 	var anchor: Vector2 = _find_pressure_spawn_pos()
 	if anchor == Vector2.ZERO:
 		record_world_event("pressure_wave_spawned", {"level": world_pressure_level, "count": 0, "reason": "no_spawn_pos"})
@@ -2337,21 +2355,33 @@ func _spawn_pressure_wave() -> void:
 	}
 	var pool: Array = pools.get(biome, pools["meadow"])
 	var non_rat_needed: int = int(ceil(float(n) * 0.5))
+	var hunter_cap: int = clampi(int(ceil(float(n) * 1.0)), 1, 9)
+	var ranged_cap: int = 3
 	var start_lv: int = clampi(1 + int(world_pressure_level / 2), 1, 7)
 	var spawned_meta: Array = []
 	var biome_counts: Dictionary = {}
+	var hunters_assigned: int = 0
+	var ranged_assigned: int = 0
 	for i in n:
 		if not _can_auto_spawn_enemy(true):
 			inc_stat("global_cap_blocked")
 			record_world_event("global_cap_blocked", {"enemies": get_enemies().size(), "cap": global_auto_enemy_cap(), "source": "pressure"})
 			break
+		var want_hunter: bool = hunters_assigned < hunter_cap
 		var t: Enemy.EnemyType = Enemy.EnemyType.RAT
-		if i < non_rat_needed:
+		if want_hunter and ranged_assigned < ranged_cap:
+			t = Enemy.EnemyType.ARCHER
+		elif i < non_rat_needed:
 			t = pool[randi() % pool.size()]
 		else:
 			t = pool[randi() % pool.size()] if randf() < 0.55 else Enemy.EnemyType.RAT
-		if i == 0 and world_pressure_level >= 2 and randf() < 0.25:
+		if i == 0 and world_pressure_level >= 2 and randf() < 0.30:
 			t = Enemy.EnemyType.BRUTE
+		if t == Enemy.EnemyType.ARCHER and ranged_assigned >= ranged_cap:
+			t = Enemy.EnemyType.ROAD_RAIDER
+		if t == Enemy.EnemyType.ARCHER:
+			ranged_assigned += 1
+		var is_hunter: bool = want_hunter and t != Enemy.EnemyType.BRUTE
 		var p: Vector2 = anchor
 		for _try in range(6):
 			var ang: float = randf() * TAU
@@ -2364,7 +2394,9 @@ func _spawn_pressure_wave() -> void:
 		if e == null:
 			continue
 		e.role = "raider"
-		e.hunts_king = true
+		e.hunts_king = is_hunter
+		if is_hunter:
+			hunters_assigned += 1
 		e.leash_radius = 1200.0
 		e.retreat_hp_ratio = 0.15
 		if start_lv > 1:
@@ -2380,8 +2412,8 @@ func _spawn_pressure_wave() -> void:
 		e._counted_engage = false
 		inc_stat("pressure_wave_enemies")
 		biome_counts[biome] = int(biome_counts.get(biome, 0)) + 1
-		spawned_meta.append({"type": str(Enemy.EnemyType.keys()[int(t)]), "biome": biome, "x": p.x, "y": p.y, "level": start_lv})
-	record_world_event("pressure_wave_spawned", {"level": world_pressure_level, "count": spawned_meta.size(), "biomes": biome_counts, "spawned": spawned_meta, "anchor_x": anchor.x, "anchor_y": anchor.y})
+		spawned_meta.append({"type": str(Enemy.EnemyType.keys()[int(t)]), "biome": biome, "x": p.x, "y": p.y, "level": start_lv, "hunter": is_hunter})
+	record_world_event("pressure_wave_spawned", {"level": world_pressure_level, "count": spawned_meta.size(), "biomes": biome_counts, "spawned": spawned_meta, "anchor_x": anchor.x, "anchor_y": anchor.y, "hunters": hunters_assigned, "ranged": ranged_assigned})
 
 func _find_pressure_spawn_pos() -> Vector2:
 	if king == null or not is_instance_valid(king) or map == null:
@@ -3247,6 +3279,7 @@ func _place_poi(poi_type: String, center: Vector2, site_id := -1, camp = null) -
 	lair.bind_campaign(camp)
 	var cfg: Dictionary = Lair.get_config(poi_type)
 	var et: int = int(cfg.get("enemy_type", Enemy.EnemyType.RAT))
+	# P1: логова стартуют заполненными, чтобы первый ранний выход (36-85с) сразу уходил в вылазку.
 	for _i in range(int(lair.effective_bound_cap())):
 		spawn_lair_enemy(lair, et, "resident", false)
 	match poi_type:
@@ -3263,6 +3296,19 @@ func _spawn_enemy_home(type: Enemy.EnemyType, pos: Vector2, home: Vector2, patro
 
 func spawn_lair_enemy(lair: Node, type: int, role: String, is_sally: bool, attacker: Node = null) -> Node:
 	return EnemySpawner.from_lair(self, lair, type, role, is_sally, attacker)
+
+func free_sally_slots(lair: Node, mode: String = "promote") -> int:
+	# P0: ограничение активных вылазок одного логова (не более 2, для мести — 3).
+	var active_sallies: int = 0
+	for e: Variant in get_enemies():
+		if not is_instance_valid(e):
+			continue
+		if not ("lair_id" in e) or int(e.lair_id) != int(lair.lair_id):
+			continue
+		if ("role" in e) and str(e.role) == "sally" and ("alive" in e) and bool(e.alive):
+			active_sallies += 1
+	var active_limit: int = 3 if mode == "revenge" else 2
+	return maxi(0, active_limit - active_sallies)
 
 func promote_lair_sally(lair: Node, min_count: int = 0, mode: String = "promote") -> bool:
 	if lair == null or not is_instance_valid(lair) or not lair.alive:
@@ -3282,15 +3328,19 @@ func promote_lair_sally(lair: Node, min_count: int = 0, mode: String = "promote"
 				candidates.push_front(e)
 			else:
 				candidates.append(e)
+	var free_slots := free_sally_slots(lair, mode)
+	if free_slots <= 0:
+		return false
 	var want: int = maxi(3 if lair.get_bound_count() >= 4 else 2, min_count)
 	want = mini(want, 5)
+	want = mini(want, free_slots)
 	var promoted: int = 0
 	for e: Variant in candidates:
 		if promoted >= want:
 			break
 		e.role = "sally"
 		e._roam_timer = float(lair.sally_duration)
-		e.roam_radius = float(lair.roam_radius) * _world_scale()
+		e.roam_radius = float(lair.roam_radius) * minf(_world_scale(), 1.25)
 		e.retreat_hp_ratio = float(lair.retreat_hp_ratio)
 		inc_stat("lair_sally")
 		record_world_event("lair_sally", {"lair_id": lair.lair_id, "type": str(e.enemy_type), "enemy": e.name, "bound": lair.get_bound_count(), "cap": lair.effective_bound_cap(), "mode": mode, "leader": e == leader, "paired": want > 1})

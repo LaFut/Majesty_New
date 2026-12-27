@@ -9,6 +9,22 @@
     "cols": 1,
     "rows": 1
   },
-  "cell_final": 128,
-  "image": "scene_ruins_c.png"
+  "image": "scene_ruins_c.png",
+  "source_cell_centers": {
+    "x": [
+      511.0
+    ],
+    "y": [
+      570.0
+    ]
+  },
+  "cell_size": [
+    1005,
+    919
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "sheet": "scene_ruins_c.png",
+  "preview": "scene_ruins_c.png",
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

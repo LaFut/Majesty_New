@@ -9,6 +9,22 @@
     "cols": 1,
     "rows": 1
   },
-  "cell_final": 128,
-  "image": "icon_food_bag.png"
+  "image": "icon_food_bag.png",
+  "source_cell_centers": {
+    "x": [
+      511.0
+    ],
+    "y": [
+      510.0
+    ]
+  },
+  "cell_size": [
+    676,
+    643
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "sheet": "icon_food_bag.png",
+  "preview": "icon_food_bag.png",
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

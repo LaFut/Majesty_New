@@ -9,6 +9,22 @@
     "cols": 1,
     "rows": 1
   },
-  "cell_final": 128,
-  "image": "icon_drum.png"
+  "image": "icon_drum.png",
+  "source_cell_centers": {
+    "x": [
+      518.0
+    ],
+    "y": [
+      555.0
+    ]
+  },
+  "cell_size": [
+    932,
+    769
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "sheet": "icon_drum.png",
+  "preview": "icon_drum.png",
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

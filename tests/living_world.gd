@@ -207,6 +207,17 @@ func _raid(world) -> void:
 		if mission.patrols.raids.is_empty():
 			continue
 		var e = mission.patrols.raids.front().actor
+		# Второй боец уже в вылазке. Налёт не может использовать место для мести.
+		var other = world.enemies.filter(func(unit): return unit != e and unit.lair == e.lair).front()
+		var previous_role: String = other.role
+		other.role = "sally"
+		check(world.free_sally_slots(e.lair) == 0 and world.free_sally_slots(e.lair,"revenge") == 1,"shared sally limit")
+		var candidates: Array = world.enemies
+		world.enemies = candidates.filter(func(unit): return unit.lair == e.lair)
+		mission.patrols.send_raid(world,v.settlement)
+		check(mission.patrols.raids.size() == 1,"raid used revenge slot")
+		world.enemies = candidates
+		other.role = previous_role
 		var stock: int = v.settlement.grain
 		var gold: int = world.gold
 		var anger: float = world.human_anger

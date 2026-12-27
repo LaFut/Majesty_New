@@ -111,6 +111,32 @@ func _draw() -> void:
 		var lp: Vector2 = _to_mini((l as Node2D).global_position, m)
 		draw_rect(Rect2(lp.x - 3.0, lp.y - 3.0, 6.0, 6.0), Color(0.12, 0.08, 0.05))
 		draw_rect(Rect2(lp.x - 2.2, lp.y - 2.2, 4.4, 4.4), Color(0.74, 0.62, 0.43))
+	# Экспедиция: ключи, клетки пленных, портал и место обряда.
+	if "expedition" in main and main.expedition != null and is_instance_valid(main.expedition):
+		var exp = main.expedition
+		if exp.ritual_pos != Vector2.ZERO and str(exp.mode) != "portal":
+			var rp: Vector2 = _to_mini(exp.ritual_pos, m)
+			draw_arc(rp, 4.5, 0.0, TAU, 16, Color(0.50, 0.91, 1.0, 0.95), 1.6)
+		for cg: Variant in exp.cages:
+			if bool((cg as Dictionary).get("taken", false)):
+				continue
+			var cp_m: Vector2 = _to_mini((cg as Dictionary)["pos"], m)
+			draw_rect(Rect2(cp_m.x - 2.6, cp_m.y - 2.6, 5.2, 5.2), Color(0.15, 0.08, 0.05))
+			draw_rect(Rect2(cp_m.x - 1.8, cp_m.y - 1.8, 3.6, 3.6), Color(1.0, 0.55, 0.38))
+		if exp.portal_pos != Vector2.ZERO:
+			var pp: Vector2 = _to_mini(exp.portal_pos, m)
+			var portal_col := Color(0.50, 0.91, 1.0) if bool(exp.portal_active) else Color(0.60, 0.63, 0.66)
+			draw_circle(pp, 3.6, Color(0.07, 0.10, 0.11, 0.9))
+			draw_arc(pp, 3.3, 0.0, TAU, 14, portal_col, 1.7)
+		for kp_d: Variant in exp.key_points:
+			if bool((kp_d as Dictionary).get("taken", false)):
+				continue
+			var kp_m: Vector2 = _to_mini((kp_d as Dictionary)["pos"], m)
+			# Ключ — ярко-золотой ромб с тёмной обводкой (заметен на любом биоме).
+			var kp_dark := Color(0.16, 0.10, 0.03)
+			var kp_gold := Color(1.0, 0.84, 0.28)
+			draw_colored_polygon(PackedVector2Array([kp_m + Vector2(0, -5.6), kp_m + Vector2(5.6, 0), kp_m + Vector2(0, 5.6), kp_m + Vector2(-5.6, 0)]), kp_dark)
+			draw_colored_polygon(PackedVector2Array([kp_m + Vector2(0, -4.0), kp_m + Vector2(4.0, 0), kp_m + Vector2(0, 4.0), kp_m + Vector2(-4.0, 0)]), kp_gold)
 	# Гоблины — зелёные точки; выбранный обведён золотом.
 	var selected = main.selected_goblin if "selected_goblin" in main else null
 	for g: Variant in main.get_goblins():

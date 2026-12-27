@@ -12,6 +12,8 @@ func send_raid(world, farm: State.VillageData) -> void:
 			continue
 		if e.global_position.distance_to(farm.pos) > 1000:
 			continue
+		if world.free_sally_slots(e.lair) == 0:
+			continue
 		var path: PackedVector2Array = world.map.get_path_world(e.global_position, farm.pos)
 		if path.is_empty() or path[-1].distance_to(farm.pos) > 48:
 			continue

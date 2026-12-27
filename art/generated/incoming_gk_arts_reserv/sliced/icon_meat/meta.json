@@ -9,6 +9,22 @@
     "cols": 1,
     "rows": 1
   },
-  "cell_final": 128,
-  "image": "icon_meat.png"
+  "image": "icon_meat.png",
+  "source_cell_centers": {
+    "x": [
+      513.0
+    ],
+    "y": [
+      518.0
+    ]
+  },
+  "cell_size": [
+    770,
+    582
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "sheet": "icon_meat.png",
+  "preview": "icon_meat.png",
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

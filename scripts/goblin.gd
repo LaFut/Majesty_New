@@ -86,26 +86,26 @@ var _engage_lock_cd: float = 0.0
 var _flee_check_cd: float = 0.0
 const AGGRO_SEE_RADIUS := 240.0
 const PACK_RADIUS := 140.0
-const ALLY_JOIN_RADIUS := 150.0
-const MAX_ALLY_COUNT := 3
-const ALLY_MIN_HP_RATIO := 0.35
+const ALLY_JOIN_RADIUS := 220.0
+const MAX_ALLY_COUNT := 6
+const ALLY_MIN_HP_RATIO := 0.25
 const ATTACK_RATIO_REQUIRED := 1.00
 const BOUNTY_RATIO_DISCOUNT := 0.25
 const HOLD_RATIO_MARGIN := 0.15
 const ATTACK_COMMIT_TIME := 2.0
 const ENGAGE_LOCK_TIME := 1.5
 const RANGED_POWER_MULT := 1.30
-const FLEE_HP_RATIO := 0.30
-const FLEE_BURST_RATIO := 0.35
+const FLEE_HP_RATIO := 0.25
+const FLEE_BURST_RATIO := 0.40
 const FLEE_BURST_WINDOW := 0.8
 const MORALE_FLEE := 0.25
 const MORALE_HIT_LOSS := 0.12
 const MORALE_RECOVER_PER_SEC := 0.10
 const HEAL_EXIT_HP := 0.65
 const SAFE_EXTRA_MARGIN := 25.0
-const CHASE_SAFE_RADIUS := 300.0
+const CHASE_SAFE_RADIUS := 160.0
 const CARRY_DRAIN_PER_SEC := 7.5
-const FLEE_SPEED_MULT := 1.35
+const FLEE_SPEED_MULT := 1.50
 # P0 деревни: грабёж, крик жителей и ополчение.
 const LOOT_TIME := 3.0
 const LOOT_INTERRUPT_SHOUT_TIME := 1.5
@@ -117,7 +117,7 @@ const RAID_MIN_RATIO_GREEDY := 1.15
 const VILLAGER_SHOUT_SPEED_MULT := 0.85
 const VILLAGER_SHOUT_DAMAGE_MULT := 0.85
 const KING_ESCORT_SPEED_MULT := 1.35
-const KING_DANGER_RADIUS := 200.0
+const KING_DANGER_RADIUS := 240.0
 # Улучшение короля «Королевское знамя»: аура +10% к скорости и урону рядом с королём.
 const ROYAL_BANNER_RADIUS := 260.0
 const ROYAL_BANNER_MULT := 1.10
@@ -155,6 +155,10 @@ var _needs_commit_cd: float:
 	set(value): brain.needs_commit_cd = value
 var _escort_commit_cd: float = 0.0
 var _carry_commit_cd: float = 0.0
+var _carry_no_target_time: float = 0.0
+var _exp_goal_kind: String = ""
+var _exp_goal_pos: Vector2 = Vector2.ZERO
+var _exp_goal_index: int = -1
 # «Флаг сбора» (StimulusType.WHIP id=3): удержание на сборе и пауза повторного притяжения.
 const FLAG_HOLD_TIME: float = 6.0
 const FLAG_REVISIT_CD: float = 10.0
@@ -945,6 +949,12 @@ func tree_available_nodes() -> Array:
 			out.append(id)
 	return out
 
+const TREE_FX_SCALE := {
+	"hp_flat": 15.0, "armor": 2.0, "armor_pierce": 2.0, "hp_mult": 0.20,
+	"dodge_chance": 0.20, "crit_extra_mult": 1.0, "no_flee_low": 2.0,
+	"low_hp_dmg_mult": 0.30, "dmg_taken_mult": 0.15, "carry_motivation_floor": 5.0,
+}
+
 func tree_node_preference(node_id: String) -> float:
 	# Оценка привлекательности узла для конкретного гоблина: роль, склонности, характер.
 	var n: Dictionary = TalentTreesScript.node_by_id(node_id)
@@ -991,7 +1001,9 @@ func tree_node_preference(node_id: String) -> float:
 			w_def *= 1.10
 	var score: float = 0.05
 	for key: Variant in fx.keys():
-		var val: float = absf(float(fx[key]))
+		# Нормируем сырые величины (hp_flat=15, armor=1–2 и т.п.) к единому масштабу,
+		# чтобы плоские бонусы не перевешивали процентные в десятки раз.
+		var val: float = absf(float(fx[key])) / float(TREE_FX_SCALE.get(str(key), 1.0))
 		match str(key):
 			"dmg_mult", "crit_chance", "crit_extra_mult", "cleave", "bloodthirst", "low_hp_dmg_mult", "armor_pierce", "defend_dmg_mult", "range_mult":
 				score += val * w_off
@@ -1026,18 +1038,21 @@ func tree_node_preference(node_id: String) -> float:
 	return score
 
 func best_tree_node_available() -> String:
-	var best_id: String = ""
-	var best_score: float = -999.0
+	var best_all: String = ""
+	var best_all_score: float = -999.0
+	var best_affordable: String = ""
+	var best_aff_score: float = -999.0
 	for id_v: Variant in tree_available_nodes():
 		var id: String = str(id_v)
-		# Приоритет: сначала те, на которые уже хватает золота; если таких нет — лучший «желаемый».
 		var sc: float = tree_node_preference(id)
-		if can_learn_tree_talent(id):
-			sc += 0.5
-		if sc > best_score:
-			best_score = sc
-			best_id = id
-	return best_id
+		if sc > best_all_score:
+			best_all_score = sc
+			best_all = id
+		# Автопокупка: если есть доступный по цене узел — берём лучший из доступных, а не копим на дорогой.
+		if can_learn_tree_talent(id) and sc > best_aff_score:
+			best_aff_score = sc
+			best_affordable = id
+	return best_affordable if best_affordable != "" else best_all
 
 func skill_wants_gold() -> bool:
 	# Есть доступный по уровню/требованиям узел, но личного золота на него не хватает.
@@ -1051,7 +1066,11 @@ func skill_wants_gold() -> bool:
 func _skill_gold_desire_bonus() -> float:
 	if not skill_wants_gold():
 		return 0.0
-	return 0.14
+	var best: String = best_tree_node_available()
+	var cost: int = TalentTreesScript.gold_cost(best)
+	var deficit: float = clampf(float(cost - personal_gold) / float(maxi(1, cost)), 0.0, 1.0)
+	# Градиент 0.04..0.14 по дефициту золота: чем меньше не хватает, тем сильнее тянемся к кучам.
+	return lerpf(0.04, 0.14, deficit)
 
 func _maybe_learn_tree_talent() -> bool:
 	if not alive:
@@ -1553,6 +1572,10 @@ func _process(delta: float) -> void:
 	brain.tick(delta)
 	_escort_commit_cd = maxf(0.0, _escort_commit_cd - delta)
 	_carry_commit_cd = maxf(0.0, _carry_commit_cd - delta)
+	if state == State.CARRYING and king != null and is_instance_valid(king) and not ("has_target" in king and king.has_target):
+		_carry_no_target_time += delta
+	else:
+		_carry_no_target_time = 0.0
 	if not _unreachable_stimuli.is_empty():
 		for key: Variant in _unreachable_stimuli.keys():
 			var t_left: float = float(_unreachable_stimuli[key]) - delta
@@ -1617,9 +1640,7 @@ func _update_drives(delta: float) -> void:
 	var loyalty: float = 0.4 + king_threat * 0.4 + (1.0 - clampf(king_d / 500.0, 0.0, 1.0)) * 0.2
 	if personality == "coward":
 		loyalty *= 0.8
-	var brav: float = _bravado()
-	if personality == "brave":
-		brav = clampf(brav + 0.2, 0.0, 1.0)
+	var brav: float = _bravado_effective()
 	if state == State.HEALING:
 		_time_since_rest = 0.0
 	else:
@@ -1885,7 +1906,7 @@ func _pick_action_with_hysteresis(candidates: Array, raw_best_action: String, ra
 
 func _pack_follow_needed() -> bool:
 	if _pack_leader == null or not is_instance_valid(_pack_leader) or not _free_for_self() \
-			or float(drives.get("pack", 0.0)) <= 0.3 or _unreachable_stimuli.has(int(_pack_leader.get_instance_id())):
+			or float(drives.get("pack", 0.0)) <= 0.25 or _unreachable_stimuli.has(int(_pack_leader.get_instance_id())):
 		_pack_following = false
 		return false
 	var ld: float = global_position.distance_to((_pack_leader as Node2D).global_position)
@@ -1942,8 +1963,12 @@ func _decide() -> void:
 	if _should_flee():
 		_start_flee()
 		return
-	# SAFETY: если гоблин несёт носилки и HP просел ниже 30% — сначала бросаем носилки, потом бежим.
-	if state == State.CARRYING and float(hp) / float(maxi(1, max_hp)) < 0.30:
+	# SAFETY: носильщик держит носилки, пока HP выше 22% и король ещё может ехать.
+	if state == State.CARRYING and float(hp) / float(maxi(1, max_hp)) < 0.22:
+		_start_flee()
+		return
+	if state == State.CARRYING and float(hp) / float(maxi(1, max_hp)) < 0.30 \
+			and (king == null or not is_instance_valid(king) or not king.can_move()):
 		_start_flee()
 		return
 	# P0: пока идём к цели грабежа или уже грабим, держим намерение (не сбрасываем путь/таймер на каждом think).
@@ -1990,8 +2015,10 @@ func _decide() -> void:
 		if not is_instance_valid(king):
 			_detach_from_king()
 			return
-		# If no destination designated, don't hold stretcher
+		# If no destination designated, hold a short grace period (waypoint/pause tolerance) before detaching.
 		if not ("has_target" in king and king.has_target):
+			if _carry_no_target_time < 1.5:
+				return
 			_log("DETACH reason=no_target")
 			_record_decision("detach", "no_target", 0.0, king, {"motivation": carry_motivation, "state_before": "CARRYING", "chain": "carry_end"})
 			_detach_from_king()
@@ -2126,6 +2153,11 @@ func _decide() -> void:
 			_start_escort_king()
 		return
 
+	# --- Экспедиция: удержание на ключе/клетке до завершения подбора/канала ---
+	if _exp_goal_kind != "":
+		if _keep_expedition_intent():
+			_current_choice = _exp_goal_kind
+			return
 	# --- «Флаг сбора»: удержание на точке сбора и безопасный путь к флагу ---
 	if _flag_hold_timer > 0.0 or _flag_hold_node != null:
 		var fl_h: Node = _flag_hold_node
@@ -2189,6 +2221,14 @@ func _decide() -> void:
 		if nsc > best_score:
 			best_score = nsc
 			best_action = str(ncd.get("action", "wander"))
+	# --- Экспедиционные цели (ключи/клетки рядом с королём) — консервативно ---
+	var exp_cand: Dictionary = brain.evaluate_expedition(self)
+	if not exp_cand.is_empty():
+		candidates.append(exp_cand)
+		var ecs: float = float(exp_cand.get("score", 0.0))
+		if ecs > best_score:
+			best_score = ecs
+			best_action = str(exp_cand.get("action", ""))
 	if candidates.is_empty():
 		candidates.append({"action":"wander","score":GoblinBrainScript.WANDER_BASE_SCORE,"reason":"default"})
 		best_score = GoblinBrainScript.WANDER_BASE_SCORE
@@ -2295,6 +2335,8 @@ func _decide() -> void:
 		raid_target = chosen_cand.get("loot_target", {})
 	else:
 		_gather_target = null
+	if best_action not in ["collect_key", "rescue_cage"]:
+		_exp_goal_kind = ""
 	_current_choice = best_action
 	if _is_needs_commit_action(best_action):
 		if _needs_commit_action != best_action or _needs_commit_cd <= 0.0:
@@ -2447,6 +2489,15 @@ func _decide() -> void:
 			_cancel_roam()
 			var flag_target_node: Node2D = _gather_target as Node2D if is_instance_valid(_gather_target) and _gather_target is Node2D else null
 			_start_collect_flag(flag_target_node)
+		"collect_key", "rescue_cage":
+			_cancel_roam()
+			_clear_intents()
+			_exp_goal_kind = best_action
+			_exp_goal_pos = chosen_cand.get("pos", Vector2.ZERO) if chosen_cand.has("pos") else Vector2.ZERO
+			_exp_goal_index = int(chosen_cand.get("index", -1))
+			if state != State.GATHERING or path.is_empty() or target_pos.distance_to(_exp_goal_pos) > 10.0:
+				_go_to(_exp_goal_pos)
+			state = State.GATHERING
 		"seek_ally", "follow_warrior", "follow_pack":
 			_cancel_roam()
 			_clear_intents()
@@ -2570,6 +2621,31 @@ func _clear_intents() -> void:
 	_loot_timer = 0.0
 	_loot_shout_timer = 0.0
 
+func _try_attach_to_king() -> bool:
+	if not bool(get_meta("want_carry", false)) or king == null or not is_instance_valid(king):
+		return false
+	if state == State.CARRYING:
+		return true
+	if global_position.distance_to(king.global_position) >= 70.0:
+		return false
+	var slot: int = king.get_free_slot()
+	if slot == -1:
+		set_meta("want_carry", false)
+		return false
+	slot = king.request_attach(self)
+	if slot == -1:
+		return false
+	_carry_slot = slot
+	state = State.CARRYING
+	_add_aptitude("carry", CARRY_ATTACH_APTITUDE)
+	set_meta("want_carry", false)
+	_log("CARRY attached slot=%d motiv=%.1f" % [slot, carry_motivation])
+	_stat("carry_attached")
+	_record_decision("carry_attach", "at_stretcher", carry_motivation, king, {"slot": slot, "king_target": str(king.target_position) if king != null else "", "chain": "carry_start"})
+	if world != null and world.has_method("record_world_event"):
+		world.record_world_event("carry_attach", {"by": goblin_name, "by_id": str(get_instance_id()), "slot": slot, "king_target": str(king.target_position) if king != null else ""})
+	return true
+
 func _start_carry() -> void:
 	if king == null:
 		return
@@ -2598,6 +2674,7 @@ func _start_flee() -> void:
 	_record_action_history("flee")
 	_cancel_roam()
 	_clear_intents()
+	_exp_goal_kind = ""
 	_detach_from_king()
 	state = State.FLEEING
 	_log("FLEE hp=%d/%d morale=%.2f burst=%.1f" % [hp, max_hp, _morale, _burst_damage])
@@ -2611,6 +2688,49 @@ func _start_flee() -> void:
 	# pick immediate flee point
 	var p: Vector2 = _pick_flee_point()
 	_go_to(p)
+
+func _keep_expedition_intent() -> bool:
+	if world == null or not ("expedition" in world):
+		_exp_goal_kind = ""
+		return false
+	var exp: Variant = world.expedition
+	if exp == null or not is_instance_valid(exp) or not ("key_points" in exp) or not ("cages" in exp):
+		_exp_goal_kind = ""
+		return false
+	if not _free_for_self():
+		_exp_goal_kind = ""
+		return false
+	var taken: bool = true
+	if _exp_goal_kind == "collect_key" and _exp_goal_index >= 0 and _exp_goal_index < exp.key_points.size():
+		taken = bool((exp.key_points[_exp_goal_index] as Dictionary).get("taken", false))
+	elif _exp_goal_kind == "rescue_cage" and _exp_goal_index >= 0 and _exp_goal_index < exp.cages.size():
+		taken = bool((exp.cages[_exp_goal_index] as Dictionary).get("taken", false))
+	if taken:
+		_exp_goal_kind = ""
+		_exp_goal_pos = Vector2.ZERO
+		_exp_goal_index = -1
+		return false
+	# Король уходит — бросаем экспедиционную цель и возвращаемся к сопровождению.
+	if king != null and is_instance_valid(king) and ("has_target" in king) and bool(king.has_target) \
+			and king.has_method("can_move") and king.can_move() \
+			and global_position.distance_to(king.global_position) > 140.0:
+		_exp_goal_kind = ""
+		return false
+	if global_position.distance_to(_exp_goal_pos) > _personal_leash() * 1.4:
+		_exp_goal_kind = ""
+		return false
+	var ne: Node2D = _find_nearest_enemy()
+	if ne != null and is_instance_valid(ne) \
+			and (global_position.distance_to(ne.global_position) < 150.0 or _exp_goal_pos.distance_to(ne.global_position) < 150.0):
+		_exp_goal_kind = ""
+		return false
+	if global_position.distance_to(_exp_goal_pos) <= (44.0 if _exp_goal_kind == "collect_key" else 64.0):
+		if state != State.IDLE:
+			path = PackedVector2Array()
+			path_index = 0
+			target_pos = global_position
+			state = State.IDLE
+	return true
 
 func _king_in_danger() -> bool:
 	if king == null or not is_instance_valid(king):
@@ -2698,6 +2818,9 @@ func _act(delta: float) -> void:
 		State.GUARDING:
 			_update_escort(delta)
 		State.MOVE_TO_TARGET, State.GATHERING:
+			# Если гоблин уже рядом с королём (например, путь к ручке не построился) — прикрепляемся сразу.
+			if _try_attach_to_king():
+				return
 			_move_along_path(delta)
 			if _arrived_at_target():
 				_on_arrived()
@@ -2844,6 +2967,13 @@ func _record_decision(action: String, reason: String, score: float, target: Vari
 	world.record_decision(d)
 
 func _on_arrived() -> void:
+	# Экспедиция: пришли на ключ/клетку — стоим и держим точку (канал ведёт Expedition._process).
+	if _exp_goal_kind != "" and global_position.distance_to(_exp_goal_pos) <= (48.0 if _exp_goal_kind == "collect_key" else 68.0):
+		path = PackedVector2Array()
+		path_index = 0
+		target_pos = global_position
+		state = State.IDLE
+		return
 	# P1: guard-fallback у короля — по прибытии остаёмся рядом, не уходим в WANDER.
 	if _current_choice == "defend_king":
 		if king != null and is_instance_valid(king) and _king_in_danger():
@@ -2863,21 +2993,9 @@ func _on_arrived() -> void:
 			_abort_collect_flag(fl_a, "arrive_unsafe_or_lost", false)
 		return
 	# Try to attach if wanted
-	if get_meta("want_carry", false) and king != null:
-		var slot: int = king.get_free_slot()
-		if slot != -1 and global_position.distance_to(king.global_position) < 70.0:
-			slot = king.request_attach(self)
-			if slot != -1:
-				_carry_slot = slot
-				state = State.CARRYING
-				_add_aptitude("carry", CARRY_ATTACH_APTITUDE)
-				set_meta("want_carry", false)
-				_log("CARRY attached slot=%d motiv=%.1f" % [slot, carry_motivation])
-				_stat("carry_attached")
-				_record_decision("carry_attach", "at_stretcher", carry_motivation, king, {"slot": slot, "king_target": str(king.target_position) if king != null else "", "chain":"carry_start"})
-				if world != null and world.has_method("record_world_event"):
-					world.record_world_event("carry_attach", {"by": goblin_name, "by_id": str(get_instance_id()), "slot": slot, "king_target": str(king.target_position) if king != null else ""})
-				return
+	if _try_attach_to_king():
+		return
+	if get_meta("want_carry", false):
 		set_meta("want_carry", false)
 
 	# P0: пришли грабить деревню — начинаем потрошить амбар/грядку.
@@ -2997,18 +3115,24 @@ func _on_arrived() -> void:
 						world.inc_stat("gold_lure_taken")
 					_record_decision("pickup_gold", "gold_lure_taken", 0.0, null, {"gold": 0, "lure": true, "stim_id": stim_id, "stim_uid": stim_uid})
 					if world != null and world.has_method("record_world_event"):
-						world.record_world_event("pickup_gold", {"by": goblin_name, "by_id": str(get_instance_id()), "stim_id": stim_id, "gold": 0, "lure": true})
+						world.record_world_event("pickup_gold", {"by": goblin_name, "by_id": str(get_instance_id()), "stim_id": stim_id, "gold": 0, "lure": true, "personal_share": 0})
 				else:
 					if specialization == "treasure_hunter":
 						gold_amount = int(ceil(float(gold_amount) * spec_gold_mult))
+					# 20% кучи — в личный кошелёк сборщика, 80% — в казну (личные деньги идут на навыки).
+					var personal_share: int = clampi(int(floor(float(gold_amount) * 0.20)), 0, gold_amount)
+					if personal_share > 0:
+						personal_gold += personal_share
 					if world != null and world.has_method("add_gold"):
-						world.add_gold(gold_amount)
+						world.add_gold(gold_amount - personal_share)
 					_add_aptitude("gather", GATHER_GOLD_APTITUDE)
 					gain_exp(10 if _has_talent("scout_keen_eye") else 8)
 					_stat("gold_picked")
-					_record_decision("pickup_gold", "gold_taken", float(gold_amount), gold_target, {"gold": gold_amount, "stim_id": stim_id, "stim_uid": stim_uid})
+					if personal_share > 0:
+						_stat("gold_personal_share", personal_share)
+					_record_decision("pickup_gold", "gold_taken", float(gold_amount), gold_target, {"gold": gold_amount, "personal_share": personal_share, "stim_id": stim_id, "stim_uid": stim_uid})
 					if world != null and world.has_method("record_world_event"):
-						world.record_world_event("pickup_gold", {"by": goblin_name, "by_id": str(get_instance_id()), "stim_id": stim_id, "gold": gold_amount, "lure": false})
+						world.record_world_event("pickup_gold", {"by": goblin_name, "by_id": str(get_instance_id()), "stim_id": stim_id, "gold": gold_amount, "lure": false, "personal_share": personal_share})
 			_gather_target = null
 			state = State.WANDER
 			_pick_wander_target()
@@ -4132,8 +4256,13 @@ func _should_flee() -> bool:
 		return false
 	if state == State.CARRYING and tree_has("carrier_unyielding") and hp_ratio > 0.15:
 		return false
-	if tree_fx("no_flee_low") > 0.0 and hp_ratio < 0.30:
+	if state == State.CARRYING and hp_ratio > 0.22 and hp_ratio < 0.30 \
+			and king != null and is_instance_valid(king) and king.can_move() and not (_king_in_danger() and not king.can_move()):
 		return false
+	if tree_fx("no_flee_low") > 0.0 and hp_ratio < 0.30:
+		# Держится только в бою или при непосредственной угрозе королю; вне боя низкое HP — повод лечиться.
+		if state == State.ATTACKING or _under_attack_now() or _king_in_danger():
+			return false
 	var burst_flee: bool = _burst_damage >= float(max_hp) * FLEE_BURST_RATIO
 	var panic_morale: bool = _morale <= morale_flee and _has_enemy_within_threat_margin()
 	if _flee_exit_cooldown > 0.0:
@@ -4196,6 +4325,20 @@ func _nearby_threats(radius: float = 500.0) -> Array:
 func _pick_flee_point() -> Vector2:
 	var threats: Array = _nearby_threats(550.0)
 	var origin: Vector2 = global_position
+	var ally_positions: Array[Vector2] = []
+	if world != null and world.has_method("get_goblins"):
+		for ag: Variant in world.get_goblins():
+			if ag == self or not is_instance_valid(ag) or not (ag is Node2D):
+				continue
+			if "alive" in ag and not ag.alive:
+				continue
+			if "state" in ag and int(ag.state) in [int(State.FLEEING), int(State.HEALING)]:
+				continue
+			var ap: Vector2 = (ag as Node2D).global_position
+			if ap.distance_to(origin) <= 420.0:
+				ally_positions.append(ap)
+				if ally_positions.size() >= 6:
+					break
 	var best: Vector2 = origin
 	var best_score: float = -999999.0
 	var found: bool = false
@@ -4234,6 +4377,16 @@ func _pick_flee_point() -> Vector2:
 				score = 100.0
 			# P1: не тянем паникующего гоблина обратно к королю/толпе; только короткий путь.
 			score -= snapped.distance_to(origin) * 0.01
+			# P0: умеренный бонус кандидатам, остающимся рядом с королём/союзником (не в одиночестве).
+			if king != null and is_instance_valid(king) and king is Node2D:
+				var dk_f: float = snapped.distance_to((king as Node2D).global_position)
+				if dk_f < 260.0:
+					score += (1.0 - dk_f / 260.0) * 40.0
+			for ally_p: Vector2 in ally_positions:
+				var da_f: float = snapped.distance_to(ally_p)
+				if da_f < 140.0:
+					score += (1.0 - da_f / 140.0) * 30.0
+					break
 			if min_clearance >= 0.0:
 				score += 200.0
 			if score > best_score:
@@ -4366,17 +4519,26 @@ func _home_pos() -> Vector2:
 
 func _explore_eligible() -> float:
 	# Кто вообще склонен идти к флагам разведки: следопыты, храбрые воины, опытные не-трусы.
-	if goblin_type == GoblinType.WARRIOR and _bravado() > 0.2:
-		return 0.3 + 0.3 * _bravado()
+	var br: float = _bravado_effective()
+	if goblin_type == GoblinType.WARRIOR and br > 0.2:
+		return 0.3 + 0.3 * br
 	if _has_talent("scout_light_step") or _has_talent("scout_keen_eye") or _has_talent("scout_shadow"):
-		return 0.6 + 0.3 * _bravado()
+		return 0.6 + 0.3 * br
 	if level >= 2 and personality != "coward":
-		return 0.25 + 0.25 * _bravado()
+		return 0.25 + 0.25 * br
 	return 0.0
 
 func _bravado() -> float:
 	var stat_bonus: float = float(maxi(0, strength + agility + armor - 7))
 	return clampf(0.08 * float(level - 1) + 0.04 * stat_bonus, 0.0, 1.0)
+
+func _bravado_effective() -> float:
+	var b: float = _bravado()
+	if personality == "brave":
+		b = clampf(b + 0.20, 0.0, 1.0)
+	elif personality == "coward":
+		b = clampf(b * 0.80, 0.0, 1.0)
+	return b
 
 func _stone_motivation(stone_node: Node2D, carry_drive: float = 0.0) -> float:
 	if stone_node == null or not is_instance_valid(stone_node):
@@ -4411,7 +4573,9 @@ func _stone_motivation(stone_node: Node2D, carry_drive: float = 0.0) -> float:
 	return clampf(score, 0.0, 0.65)
 
 func _free_for_self() -> bool:
-	if state in [State.CARRYING, State.FLEEING, State.HEALING, State.ATTACKING, State.GUARDING]:
+	if state in [State.CARRYING, State.FLEEING, State.HEALING, State.ATTACKING]:
+		return false
+	if state == State.GUARDING and _should_escort_king():
 		return false
 	if king == null or not is_instance_valid(king):
 		return false

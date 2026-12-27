@@ -9,6 +9,22 @@
     "cols": 1,
     "rows": 1
   },
-  "cell_final": 128,
-  "image": "icon_coin_bag_red.png"
+  "image": "icon_coin_bag_red.png",
+  "source_cell_centers": {
+    "x": [
+      511.0
+    ],
+    "y": [
+      553.0
+    ]
+  },
+  "cell_size": [
+    639,
+    675
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "sheet": "icon_coin_bag_red.png",
+  "preview": "icon_coin_bag_red.png",
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

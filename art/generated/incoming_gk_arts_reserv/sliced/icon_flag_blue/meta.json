@@ -9,6 +9,22 @@
     "cols": 1,
     "rows": 1
   },
-  "cell_final": 128,
-  "image": "icon_flag_blue.png"
+  "image": "icon_flag_blue.png",
+  "source_cell_centers": {
+    "x": [
+      505.0
+    ],
+    "y": [
+      446.0
+    ]
+  },
+  "cell_size": [
+    506,
+    728
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "sheet": "icon_flag_blue.png",
+  "preview": "icon_flag_blue.png",
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

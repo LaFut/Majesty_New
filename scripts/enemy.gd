@@ -196,6 +196,9 @@ func _draw_enemy_sprite(bob: float) -> bool:
 	return true
 
 func _default_idle_state() -> EnemyState:
+	# Стражи клетки не спят и не бродят: всегда караулят пост.
+	if role == "guard":
+		return EnemyState.GUARD
 	match enemy_type:
 		EnemyType.BRUTE:
 			return EnemyState.SLEEP
@@ -372,7 +375,7 @@ func _find_hoard_raid_lair(max_dist: float = 1200.0) -> Node:
 
 
 func _migrate_home() -> void:
-	if map == null or lair_id >= 0:
+	if map == null or lair_id >= 0 or role == "guard":
 		return
 	if enemy_type != EnemyType.WILD_BOAR and enemy_type != EnemyType.FOREST_SPIDER and enemy_type != EnemyType.ROAD_RAIDER:
 		return
@@ -569,6 +572,9 @@ func _consume_forage_target() -> void:
 
 
 func _pick_life_substate() -> String:
+	# P0: страж клетки/логовa не уходит в падальщики/клад/миграцию.
+	if role == "guard":
+		return "train" if enemy_type == EnemyType.ARCHER else "idle_none"
 	var r: float = randf()
 	match enemy_type:
 		EnemyType.RAT:
@@ -611,6 +617,8 @@ func _pick_life_substate() -> String:
 
 
 func _start_life_substate(sub: String) -> void:
+	if role == "guard" and sub in ["scavenge", "hoard", "migrate"]:
+		sub = "idle_none"
 	if sub == "hoard" and (lair_id < 0 or lair == null or not is_instance_valid(lair) or not lair.alive):
 		sub = "scavenge"
 	life_substate = sub
@@ -788,6 +796,10 @@ func _process(delta: float) -> void:
 
 func _enter_state(new_state: EnemyState) -> void:
 	var prev := state
+	# P0: вылазка, возвращающаяся домой/переходящая в мирное состояние, снова становится жителем.
+	if role == "sally" and new_state in [EnemyState.RETURN_HOME, EnemyState.HOME_IDLE, EnemyState.WANDER_HOME, EnemyState.GUARD, EnemyState.SLEEP, EnemyState.PATROL]:
+		role = "resident"
+		_roam_timer = 0.0
 	state = new_state
 	path = PackedVector2Array()
 	path_index = 0
@@ -927,8 +939,6 @@ func _act(delta: float) -> void:
 					return
 			_move_along_path(delta * (0.55 if state != EnemyState.RETURN_HOME else 0.85))
 			if state == EnemyState.WANDER_HOME and life_substate == "hoard" and lair != null and is_instance_valid(lair) and lair.alive and global_position.distance_to(lair.global_position) < 100.0:
-				if lair.has_method("add_treasure"):
-					lair.add_treasure(1)
 				_enter_state(EnemyState.HOME_IDLE)
 				return
 			if _arrived_path_end():
@@ -942,8 +952,8 @@ func _act(delta: float) -> void:
 					if neutral:
 						provoked = false
 					if life_substate == "hoard" and lair != null and is_instance_valid(lair) and lair.alive and global_position.distance_to(lair.global_position) < 100.0:
-						if lair.has_method("add_treasure"):
-							lair.add_treasure(1)
+						# P0: клад логова растёт только за украденное золото (см. _consume_forage_target).
+						pass
 					_enter_state(EnemyState.HOME_IDLE)
 		EnemyState.CHASE:
 			_chase_and_attack(delta)
@@ -1008,10 +1018,17 @@ func _pick_roam_target() -> void:
 	_go_to(center)
 
 func _next_idle_state() -> void:
+	if role == "guard":
+		_start_life_substate("idle_none")
+		_enter_state(EnemyState.GUARD)
+		return
 	_start_life_substate(_pick_life_substate())
 
 func _pick_home_wander_target() -> void:
 	if map == null:
+		return
+	if role == "guard":
+		_go_to(home_pos)
 		return
 	for _i in range(12):
 		var r: float = home_radius * (0.35 if enemy_type == EnemyType.BRUTE else 0.8)
@@ -1036,13 +1053,9 @@ func _sense_target() -> Node2D:
 	var r: float = aggro_range
 	if state in [EnemyState.HOME_IDLE, EnemyState.WANDER_HOME, EnemyState.SLEEP, EnemyState.PATROL, EnemyState.GUARD, EnemyState.RETURN_HOME]:
 		r = aggro_range * 0.7
-	# P1: рейдер давления (и любой hunts_king) видит короля на дальней дистанции.
-	if role == "raider" or hunts_king:
+	# P1: только охотники (hunts_king) видят короля на дальней дистанции.
+	if hunts_king:
 		r = maxf(r, 520.0)
-		if king != null and is_instance_valid(king):
-			var dk_r: float = global_position.distance_to(king.global_position)
-			if dk_r <= r * 1.25:
-				return king
 	# neutral animals don't aggro unless provoked or very close
 	if neutral and not provoked:
 		r = minf(r, 45.0)
@@ -1056,11 +1069,26 @@ func _sense_target() -> Node2D:
 			if d < best_d:
 				best_d = d
 				best = g
-	# brute prefers king
+	# Страж клетки замечает цель с дистанции не меньше 160 px, даже если спит/караулит.
+	if role == "guard" and state in [EnemyState.HOME_IDLE, EnemyState.WANDER_HOME, EnemyState.SLEEP, EnemyState.PATROL, EnemyState.GUARD]:
+		r = maxf(r, 160.0)
+		if best == null and king != null and is_instance_valid(king):
+			var dk_g: float = global_position.distance_to(king.global_position)
+			if dk_g < r:
+				best = king
+				best_d = dk_g
+	# P0: охотник не бросает гоблина-«приманку» в упор (до 110 px), даже если видит короля дальше.
+	if hunts_king and best != null and best_d <= 110.0:
+		return best
+	if hunts_king and king != null and is_instance_valid(king):
+		var dk_r: float = global_position.distance_to(king.global_position)
+		if dk_r <= r * 1.25:
+			return king
+	# brute prefers king (но страж-громила клетки бьёт ближайшего гоблина, а не охотится за королём)
 	if king != null and is_instance_valid(king):
 		var dk: float = global_position.distance_to(king.global_position)
 		if dk < r:
-			if enemy_type == EnemyType.BRUTE or role == "raider" or hunts_king:
+			if (enemy_type == EnemyType.BRUTE and role != "guard") or hunts_king:
 				return king
 			if best == null and not (neutral and not provoked):
 				best = king
@@ -1074,6 +1102,10 @@ func _chase_and_attack(delta: float) -> void:
 			return
 	last_seen_pos = _target.global_position
 	var d: float = global_position.distance_to(_target.global_position)
+	# P0: охотник, оттянутый гоблином (peel), догоняет его до 110 px, не переключаясь на короля.
+	if hunts_king and _target_lock_timer > 0.0 and enemy_type != EnemyType.ARCHER and ("goblin_name" in _target) and d > 110.0 and d < 260.0:
+		_move_toward(_target.global_position, delta)
+		return
 	if enemy_type == EnemyType.ARCHER:
 		if d > attack_range:
 			_move_toward(_target.global_position, delta)
@@ -1184,7 +1216,7 @@ func take_damage(amount: int, attacker: Node = null) -> void:
 		_target = attacker
 		_target_memory_timer = 8.0
 		if ("goblin_name" in attacker):
-			# P1: peel — удар гоблина оттягивает монстра на себя на 2.5 с.
+			# P4: peel — удар гоблина оттягивает монстра на себя на 2.5 с (как в базе).
 			_target_lock_timer = 2.5
 			attack_participants[attacker.get_instance_id()] = attacker
 		if state in [EnemyState.HOME_IDLE, EnemyState.WANDER_HOME, EnemyState.SLEEP, EnemyState.PATROL, EnemyState.GUARD, EnemyState.RETURN_HOME, EnemyState.ROAM]:

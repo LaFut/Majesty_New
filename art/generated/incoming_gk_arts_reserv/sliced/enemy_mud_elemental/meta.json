@@ -9,7 +9,6 @@
     "cols": 6,
     "rows": 7
   },
-  "cell_final": 64,
   "canonical_grid": {
     "cols": 4,
     "rows": [
@@ -30,5 +29,33 @@
     ]
   },
   "sheet": "enemy_mud_elemental_sheet.png",
-  "preview": "enemy_mud_elemental_preview.png"
+  "preview": "enemy_mud_elemental_preview.png",
+  "source_cell_centers": {
+    "x": [
+      85.5,
+      254.5,
+      422.4,
+      598.7,
+      769.9,
+      936.2
+    ],
+    "y": [
+      83.5,
+      221.3,
+      349.4,
+      478.0,
+      622.6,
+      804.1,
+      976.4
+    ]
+  },
+  "cell_size": [
+    178,
+    159
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "mapped_columns": 4,
+  "mapped_rows": 7,
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

@@ -18,7 +18,7 @@ static func calc_attack_ratio(my_power: float, enemy_power: float) -> float:
 static func calc_required_attack_ratio(bounty: float, defend_king: bool) -> float:
 	var required: float = 1.00 - 0.25 * bounty
 	if defend_king:
-		required = maxf(0.45, required * 0.60)
+		required = maxf(0.45, required * 0.55)
 	return required
 
 static func power(_g: Variant, att: Node, def: Node) -> float:
@@ -184,7 +184,7 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 			continue
 		if defend_king:
 			# P1: защищаем короля только от реальной близкой угрозы (или от того, кто только что его ударил).
-			if d_king > 220.0 and e != king_attacker:
+			if d_king > 260.0 and e != king_attacker:
 				continue
 		else:
 			if d_me > g.AGGRO_SEE_RADIUS:
@@ -247,6 +247,9 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 			es += 0.20 + maxf(0.0, 1.0 - dk / 240.0) * 0.80 - dk * 0.002
 			if king_attacker != null and is_instance_valid(king_attacker) and e == king_attacker:
 				es += 0.80
+			# P0: при защите короля приоритет дальнобойным врагам (лучники/метатели бьют по нему издалека).
+			if ("attack_range" in e) and float(e.attack_range) > 60.0:
+				es += 0.25
 		# commit bias to current target
 		if g._attack_target == e and g._attack_commit_cd > 0.0:
 			es += 0.10

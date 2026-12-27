@@ -9,7 +9,6 @@
     "cols": 4,
     "rows": 8
   },
-  "cell_final": 96,
   "canonical_grid": {
     "cols": 4,
     "rows": [
@@ -30,5 +29,32 @@
     ]
   },
   "sheet": "enemy_bog_kraken_sheet.png",
-  "preview": "enemy_bog_kraken_preview.png"
+  "preview": "enemy_bog_kraken_preview.png",
+  "source_cell_centers": {
+    "x": [
+      134.1,
+      384.4,
+      640.0,
+      888.2
+    ],
+    "y": [
+      94.1,
+      219.1,
+      347.6,
+      466.5,
+      601.3,
+      725.3,
+      848.0,
+      966.5
+    ]
+  },
+  "cell_size": [
+    250,
+    144
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "mapped_columns": 4,
+  "mapped_rows": 8,
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

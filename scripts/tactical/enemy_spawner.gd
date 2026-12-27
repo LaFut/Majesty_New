@@ -36,7 +36,7 @@ static func at_home(world, type: Enemy.EnemyType, pos: Vector2, home: Vector2, p
 	e.setup(world.map, world.king, world, safe_home, patrol)
 	if lair == null:
 		configure(world, e, 16 + int(type) * 3)
-	e.is_smart = smart
+	e.is_smart = smart or e.is_smart
 	if type == Enemy.EnemyType.ARCHER:
 		e.is_smart = true
 	e.lair = lair
@@ -69,7 +69,7 @@ static func from_lair(world, lair: Node, type: int, role: String, is_sally: bool
 		]
 	var e: Enemy = at_home(world, type as Enemy.EnemyType, pos, lair.global_position, patrol, role == "defender" or type == Enemy.EnemyType.ARCHER, lair, role)
 	var map_scale: float = maxf(1.0, float(world.map.map_width) / 64.0) if world.map != null and ("map_width" in world.map) else 1.0
-	e.roam_radius = float(lair.roam_radius) * map_scale
+	e.roam_radius = float(lair.roam_radius) * minf(map_scale, 1.25)
 	e.sally_duration = float(lair.sally_duration)
 	e.retreat_hp_ratio = 0.0 if role == "defender" else float(lair.retreat_hp_ratio)
 	# Сначала общая прогрессия (exp-порог), затем кап уровня логова — иначе он затирается.

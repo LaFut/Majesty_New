@@ -9,7 +9,6 @@
     "cols": 4,
     "rows": 8
   },
-  "cell_final": 64,
   "canonical_grid": {
     "cols": 4,
     "rows": [
@@ -30,5 +29,32 @@
     ]
   },
   "sheet": "enemy_wandering_scarecrow_sheet.png",
-  "preview": "enemy_wandering_scarecrow_preview.png"
+  "preview": "enemy_wandering_scarecrow_preview.png",
+  "source_cell_centers": {
+    "x": [
+      197.5,
+      433.9,
+      618.6,
+      799.1
+    ],
+    "y": [
+      71.1,
+      198.1,
+      330.2,
+      455.8,
+      582.9,
+      707.8,
+      842.4,
+      973.5
+    ]
+  },
+  "cell_size": [
+    333,
+    144
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "mapped_columns": 4,
+  "mapped_rows": 8,
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

@@ -24,6 +24,15 @@ class StubWorld extends Node:
 	var sim_active: bool = true
 	var filter_stimuli_by_kind: bool = false
 	var recorded_decisions: Array = []
+	var world_events: Array = []
+	var spawned_homes: Array = []
+	var map: Node = null
+	var MAX_GOBLINS: int = 20
+	var spawned_goblin_types: Array = []
+	var make_enemy_on_spawn: bool = false
+	var spawned_enemies: Array = []
+	func _spawn_goblin(t: int, _p: Vector2) -> void:
+		spawned_goblin_types.append(t)
 	func is_sim_active() -> bool:
 		return sim_active
 	func get_enemies() -> Array:
@@ -61,7 +70,19 @@ class StubWorld extends Node:
 	func has_king_upgrade(id: String) -> bool:
 		return king_upgrades.has(id)
 	func record_world_event(_event: String, _meta: Dictionary = {}) -> void:
-		pass
+		world_events.append({"event": _event, "meta": _meta})
+	func _spawn_enemy_home(type: int, pos: Vector2, home: Vector2, _patrol: Array, smart: bool = false, _lair: Node = null, role: String = "stray") -> Node:
+		spawned_homes.append({"type": type, "pos": pos, "home": home, "smart": smart, "role": role})
+		if not make_enemy_on_spawn:
+			return null
+		var sg = StubGuardEnemy.new()
+		sg.enemy_type = type
+		sg.global_position = pos
+		sg.home_pos = home
+		sg.role = role
+		add_child(sg)
+		spawned_enemies.append(sg)
+		return sg
 	func record_decision(d: Dictionary) -> void:
 		recorded_decisions.append(d)
 	func add_gold(amount: int) -> void:
@@ -205,6 +226,81 @@ class StubLair extends Node2D:
 		added_total += amount
 		treasure += amount
 
+class StubExpEnemy extends Node2D:
+	var alive: bool = true
+	var state: int = 0
+	var neutral: bool = false
+	var provoked: bool = false
+	var role: String = "stray"
+	var home_pos: Vector2 = Vector2(900, 900)
+
+class StubSallyLair extends Node2D:
+	var lair_id: int = 7
+	var alive: bool = true
+	var roam_radius: float = 600.0
+	var sally_duration: float = 110.0
+	var retreat_hp_ratio: float = 0.2
+	var bound: int = 0
+	func get_leader() -> Node:
+		return null
+	func get_bound_count() -> int:
+		return bound
+	func effective_bound_cap() -> int:
+		return 5
+
+class StubCarryKing extends Node2D:
+	var under_attack_timer: float = 0.0
+	var hp: int = 140
+	var max_hp: int = 140
+	var has_target: bool = true
+	var free_slot_available: bool = false
+	var attached_carriers: int = 4
+	var carriers_needed: int = 4
+	var can_move_ok: bool = true
+	var detached: bool = false
+	var last_attacker: Node = null
+	func can_move() -> bool:
+		return can_move_ok
+	func has_free_slot() -> bool:
+		return free_slot_available
+	func detach(_g: Node) -> void:
+		detached = true
+	func take_damage(amount: int, _attacker: Node = null) -> void:
+		hp = maxi(0, hp - maxi(1, amount))
+
+class StubGuardEnemy extends Node2D:
+	var enemy_type: int = 0
+	var alive: bool = true
+	var hp: int = 20
+	var max_hp: int = 20
+	var level: int = 1
+	var level_cap: int = 4
+	var role: String = "guard"
+	var home_pos: Vector2 = Vector2.ZERO
+	var recalc_calls: int = 0
+	func _recalc_stats() -> void:
+		recalc_calls += 1
+		max_hp = 20 + (level - 1) * 10
+		hp = max_hp
+
+class StubPressureMap extends Node:
+	var tile_size: int = 32
+	var map_width: int = 64
+	var map_height: int = 48
+	var map_seed: int = 12345
+	func world_to_grid(p: Vector2) -> Vector2i:
+		return Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))
+	func grid_to_world(c: Vector2i) -> Vector2:
+		return Vector2(c.x * 32.0, c.y * 32.0)
+	func is_walkable(_c: Vector2i) -> bool:
+		return true
+	func find_nearest_walkable(c: Vector2i, _r: int = 8) -> Vector2i:
+		return c
+	func get_path_world(from_p: Vector2, to_p: Vector2) -> PackedVector2Array:
+		return PackedVector2Array([from_p, to_p])
+	func get_biome_at_world(_p: Vector2) -> String:
+		return "meadow"
+
 var _passed := 0
 var _failed := 0
 
@@ -266,7 +362,9 @@ func _init() -> void:
 	_test_expedition_and_new_goals()
 	_test_talent_tree_p1()
 	_test_pause_and_reward_split()
+	_test_carrier_need_antideadlock()
 	_test_king_survivability_p0()
+	_test_survival_and_waves_p0()
 	_test_all_scripts_load()
 	_test_biome_idle_fallback()
 	_test_enemy_multipliers_survive_levelup()
@@ -1152,6 +1250,18 @@ func _test_gold_motivation_p0() -> void:
 	stub.stimuli_list.append(near_pile)
 	var best_cand: Dictionary = _gold_cand(brain, g)
 	_assert(best_cand.get("target", null) == near_pile, "gold P0: best-scoring gold target selected among piles")
+	# 9) Мотивация собирать золото выросла; GUARDING не блокирует сбор, когда король стоит (не сопровождение).
+	stub.stimuli_list.clear()
+	stub.stimuli_list.append(_gold_stim(S, Vector2(300, 0)))
+	g.state = G.State.GUARDING
+	sk.has_target = false
+	var guard_idle_sc: float = _gold_cand_score(brain, g)
+	_assert(guard_idle_sc >= 0.35 and guard_idle_sc > 2.0 * 0.16, "gold fix: guarding near idle king still desires gold strongly (%f)" % guard_idle_sc)
+	sk.has_target = true
+	var guard_escort_sc: float = _gold_cand_score(brain, g)
+	_assert(guard_escort_sc >= 0.0 and guard_escort_sc < 0.12, "gold fix: escorting moving king still suppresses gold (%f)" % guard_escort_sc)
+	sk.has_target = false
+	g.state = G.State.WANDER
 	g2.free(); g.free(); foe.free()
 	sk.free(); stub.free()
 	for s: Variant in [gold300, lure300, pile, far_pile, near_pile]:
@@ -1970,8 +2080,10 @@ func _test_economy_p0_fixes() -> void:
 	g.state = G.State.GATHERING
 	var gold1: int = stub.gold
 	var exp1: int = g.exp_points
+	var pg1: int = g.personal_gold
 	g._on_arrived()
-	_assert(stub.gold == gold1 + 5, "economy: real gold loot still adds treasury gold")
+	_assert(stub.gold == gold1 + 4, "economy: real gold loot still adds treasury gold (80%)")
+	_assert(g.personal_gold == pg1 + 1, "economy: real gold loot gives 20% to personal wallet")
 	_assert(g.exp_points > exp1 or g.level > 1, "economy: real gold loot still gives exp")
 	g.free()
 	stub.free()
@@ -2463,7 +2575,7 @@ func _test_analyst_p0_fixes() -> void:
 	_assert(g._should_flee() == false, "P0 fix: flee exit cooldown suppresses non-critical HP flee cycle")
 	g.hp = 10
 	_assert(g._should_flee() == true, "P0 fix: critical HP can still flee during cooldown")
-	g.hp = 25
+	g.hp = 20
 	g._flee_exit_cooldown = 0.0
 	_assert(g._should_flee() == true, "P0 fix: low HP flees again after cooldown")
 	# 4) Убийца получает личное золото за убийство (экономика талантов)
@@ -3783,7 +3895,7 @@ func _test_architecture_modules() -> void:
 	var CP = load("res://scripts/goblin_combat_planner.gd")
 	_assert(absf(CP.calc_required_attack_ratio(0.0, false) - 1.0) < 0.001, "combat planner: base required ratio")
 	_assert(absf(CP.calc_required_attack_ratio(1.0, false) - 0.75) < 0.001, "combat planner: bounty lowers required ratio")
-	_assert(absf(CP.calc_required_attack_ratio(0.0, true) - 0.60) < 0.001, "combat planner: defend king lowers ratio")
+	_assert(absf(CP.calc_required_attack_ratio(0.0, true) - 0.55) < 0.001, "combat planner: defend king lowers ratio")
 	_assert(absf(CP.calc_attack_ratio(10.0, 4.0) - 2.5) < 0.001, "combat planner: attack ratio divides by enemy power")
 	var cp_stub = StubWorld.new()
 	var cp_g = G.new()
@@ -4409,6 +4521,16 @@ func _test_expedition_and_new_goals() -> void:
 	_assert(exp.is_won() == false, "expedition: ritual not done is not a win")
 	exp.ritual_done = true
 	_assert(exp.is_won() == true, "expedition: completed ritual wins")
+	# Портал: 3 ключа открывают его, и король в открытом портале завершает поход в любом режиме.
+	exp.mode = "ritual"
+	exp.ritual_done = false
+	exp.portal_active = false
+	king.global_position = exp.portal_pos
+	_assert(exp.is_won() == false, "expedition: closed portal does not win even under king")
+	exp.portal_active = true
+	_assert(exp.is_won() == true, "expedition: king on open portal wins in ritual mode")
+	king.global_position = exp.portal_pos + Vector2(200, 0)
+	_assert(exp.is_won() == false, "expedition: open portal wins only when king stands in it")
 	exp.required_keys = 3
 	exp.keys_collected = 1
 	_assert(exp.progress_text().contains("1/3"), "expedition: progress text shows keys")
@@ -4498,10 +4620,42 @@ func _test_pause_and_reward_split() -> void:
 	g1.free(); g2.free(); g3.free(); m.free()
 
 
+func _test_carrier_need_antideadlock() -> void:
+	var G = load("res://scripts/goblin.gd")
+	var K = load("res://scripts/king_stretcher.gd")
+	var MainScript = load("res://scripts/main.gd")
+	var m = MainScript.new()
+	var k = K.new()
+	m.king = k
+	var a = G.new(); a.alive = true; a.state = G.State.CARRYING
+	var b = G.new(); b.alive = true; b.state = G.State.CARRYING
+	var c = G.new(); c.alive = true; c.state = G.State.CARRYING
+	m.goblins = [a, b, c]
+	m._update_king_carriers_needed()
+	_assert(int(k.carriers_needed) == 3, "carrier deadlock: 3 available goblins -> need 3")
+	var d = G.new(); d.alive = true; d.state = G.State.HEALING
+	m.goblins = [a, b, c, d]
+	m._update_king_carriers_needed()
+	_assert(int(k.carriers_needed) == 3, "carrier deadlock: healing 4th goblin does not keep need at 4")
+	d.state = G.State.WANDER
+	m._update_king_carriers_needed()
+	_assert(int(k.carriers_needed) == 4, "carrier deadlock: 4 available goblins -> need 4")
+	a.free(); b.free(); c.free(); d.free(); k.free(); m.free()
+
 func _test_king_survivability_p0() -> void:
 	var K = load("res://scripts/king_stretcher.gd")
 	var CampS = load("res://scripts/camp.gd")
 	var MainScript = load("res://scripts/main.gd")
+	# Стартовые HP короля применяются уже в _setup_king (а не только в _regenerate).
+	_assert(int(MainScript.KING_BASE_HP) == 100, "P3 king: base HP constant is 100")
+	var mi = MainScript.new()
+	mi.map_width = 24
+	mi.map_height = 18
+	mi.start_seed = 12345
+	mi._setup_map()
+	mi._setup_king()
+	_assert(mi.king != null and int(mi.king.max_hp) == 100 and int(mi.king.hp) == 100, "P3 king: initial setup applies 100 HP")
+	mi.free()
 	# Регистрация улучшений P0 и аддитивные телеметрические счётчики.
 	var m = MainScript.new()
 	for id: String in ["iron_frame", "repair_kit", "watchtower"]:
@@ -4532,6 +4686,36 @@ func _test_king_survivability_p0() -> void:
 	_assert(int(stub.stats.get("king_damage_taken", 0)) == 14, "P0 king: king_damage_taken counts reduced damage")
 	king.take_damage(1)
 	_assert(king.hp == 85, "P0 king: iron_frame never reduces hit below 1")
+	# Сторожевая башня через реальный путь main._update_camp: стоянка -> 10с -> башня.
+	var MapGenTw = load("res://scripts/map_generator.gd")
+	var mt = MainScript.new()
+	var mt_map = MapGenTw.new()
+	mt_map.map_width = 24
+	mt_map.map_height = 18
+	mt_map.map_seed = 4242
+	mt_map.generate()
+	mt.map = mt_map
+	var mtk = K.new()
+	mtk.global_position = mt_map.grid_to_world(mt_map.start_cell) + Vector2(16, 16)
+	mtk.has_target = false
+	mt.add_child(mtk)
+	mt.king = mtk
+	mt.owned_king_upgrades["padded_litter"] = true
+	mt.owned_king_upgrades["iron_frame"] = true
+	mt.gold = 100
+	mt._buy_king_upgrade("watchtower")
+	_assert(mt.has_king_upgrade("watchtower"), "watchtower fix: upgrade purchased and owned")
+	mt._update_camp(1.0)
+	mt._update_camp(25.0)
+	_assert(mt.camp != null and is_instance_valid(mt.camp), "watchtower fix: camp forms after idle")
+	mt._update_camp(9.0)
+	_assert(mt.camp.watchtower == null, "watchtower fix: tower does not spawn before 10s of camp idle")
+	mt._update_camp(1.5)
+	_assert(mt.camp.watchtower != null and is_instance_valid(mt.camp.watchtower), "watchtower fix: tower spawns after 10s at camp")
+	_assert(int(mt.sim_stats.get("watchtower_spawned", 0)) == 1, "watchtower fix: spawned counter increments via main camp")
+	mt.free()
+	mt_map.free()
+
 	# repair_kit: реген под атакой на 50% скорости (интервал 2с -> 4с).
 	stub.king_upgrades.append("repair_kit")
 	king.hp = 50
@@ -4665,3 +4849,432 @@ func _test_king_survivability_p0() -> void:
 	camp.free(); camp2.free(); camp3.free()
 	raider.free(); normal_enemy.free(); camp_rat.free(); punitive.free(); villager.free()
 	stub2.free(); stub3.free(); stub4.free()
+
+
+func _test_survival_and_waves_p0() -> void:
+	var G = load("res://scripts/goblin.gd")
+	var EnemyS = load("res://scripts/enemy.gd")
+	var Exp = load("res://scripts/expedition.gd")
+	var MainScript = load("res://scripts/main.gd")
+	# 1) Константы выживаемости/групповой защиты.
+	_assert(G.MAX_ALLY_COUNT == 6, "P0 survival: MAX_ALLY_COUNT=6")
+	_assert(absf(G.ALLY_JOIN_RADIUS - 220.0) < 0.01, "P0 survival: ALLY_JOIN_RADIUS=220")
+	_assert(absf(G.ALLY_MIN_HP_RATIO - 0.25) < 0.01, "P0 survival: ALLY_MIN_HP_RATIO=0.25")
+	_assert(absf(G.FLEE_HP_RATIO - 0.25) < 0.01, "P0 survival: FLEE_HP_RATIO=0.25")
+	_assert(absf(G.FLEE_BURST_RATIO - 0.40) < 0.01, "P0 survival: FLEE_BURST_RATIO=0.40")
+	_assert(absf(G.FLEE_SPEED_MULT - 1.50) < 0.01, "P0 survival: FLEE_SPEED_MULT=1.50")
+	_assert(absf(G.CHASE_SAFE_RADIUS - 160.0) < 0.01, "P0 survival: CHASE_SAFE_RADIUS=160")
+	_assert(absf(G.KING_DANGER_RADIUS - 240.0) < 0.01, "P0 survival: KING_DANGER_RADIUS=240")
+
+	# 2) Носильщик держится на носилках при 22–30% HP, пока король может ехать.
+	var g = G.new()
+	g.goblin_type = G.GoblinType.PEON
+	g._apply_type_base_stats()
+	g.alive = true
+	g.personality = "normal"
+	g._morale = 1.0
+	g._burst_damage = 0.0
+	g.hp = 24
+	g.max_hp = 100
+	var cking = StubCarryKing.new()
+	cking.global_position = Vector2(100, 100)
+	var cstub = StubWorld.new()
+	cstub.king = cking
+	g.world = cstub
+	g.king = cking
+	g.state = G.State.CARRYING
+	cking.can_move_ok = true
+	_assert(g._should_flee() == false, "P0 carrier: holds stretcher at 24% while king can move")
+	cking.can_move_ok = false
+	_assert(g._should_flee() == true, "P0 carrier: flees at 24% when king cannot move")
+	cking.can_move_ok = true
+	# Грейс 1.5с без цели, затем DETACH no_target.
+	g.state = G.State.CARRYING
+	g.hp = 100
+	cking.has_target = false
+	g.map = StraightLineMap.new()
+	g._carry_no_target_time = 0.0
+	g._decide()
+	_assert(int(g.state) == int(G.State.CARRYING) and cking.detached == false, "P0 carrier: 1.5s grace keeps carrier attached without target")
+	g._carry_no_target_time = 1.6
+	g._decide()
+	_assert(cking.detached == true and int(g.state) != int(G.State.CARRYING), "P0 carrier: detaches after no-target grace expires")
+	g.map = null
+
+	# 3) no_flee_low держит только в бою/опасности, а не вне боя.
+	g.goblin_type = G.GoblinType.WARRIOR
+	g._apply_type_base_stats()
+	g.personality = "normal"
+	g.talent_tree["warrior_unbreakable"] = true
+	g.state = G.State.IDLE
+	g.hp = 15
+	g.max_hp = 100
+	g._morale = 1.0
+	g._burst_damage = 0.0
+	g._flee_exit_cooldown = 0.0
+	cking.under_attack_timer = 0.0
+	cstub.enemies_list = []
+	_assert(g._should_flee() == true, "P0 no_flee_low: does not block healing-flee outside combat")
+	g.state = G.State.ATTACKING
+	_assert(g._should_flee() == false, "P0 no_flee_low: holds while attacking")
+	g.talent_tree.clear()
+	g.state = G.State.IDLE
+
+	# 4) _free_for_self: GUARDING блокирует только при активном escort.
+	g.hp = 100
+	g.state = G.State.GUARDING
+	cking.has_target = true
+	cking.can_move_ok = true
+	_assert(g._should_escort_king() == true and g._free_for_self() == false, "P0 escort: GUARDING blocks self-actions while escorting")
+	cking.has_target = false
+	_assert(g._should_escort_king() == false and g._free_for_self() == true, "P0 escort: GUARDING does not block when escort inactive")
+	g.state = G.State.IDLE
+	g.free()
+
+	# 5) Экспедиция: _enemies_near игнорирует RETURN_HOME/RETREAT/SLEEP.
+	var estub = StubWorld.new()
+	var exp = Exp.new()
+	exp.world = estub
+	var es = StubExpEnemy.new()
+	es.global_position = Vector2(10, 10)
+	estub.enemies_list = [es]
+	es.state = int(EnemyS.EnemyState.RETURN_HOME)
+	_assert(exp._enemies_near(Vector2.ZERO, 150.0) == 0, "P0 exp: RETURN_HOME ignored by channel threat check")
+	es.state = int(EnemyS.EnemyState.RETREAT)
+	_assert(exp._enemies_near(Vector2.ZERO, 150.0) == 0, "P0 exp: RETREAT ignored by channel threat check")
+	es.state = int(EnemyS.EnemyState.SLEEP)
+	_assert(exp._enemies_near(Vector2.ZERO, 150.0) == 0, "P0 exp: SLEEP ignored by channel threat check")
+	es.state = int(EnemyS.EnemyState.CHASE)
+	_assert(exp._enemies_near(Vector2.ZERO, 150.0) == 1, "P0 exp: active CHASE enemy still blocks channel")
+	es.state = int(EnemyS.EnemyState.SLEEP)
+	es.role = "guard"
+	_assert(exp._enemies_near(Vector2.ZERO, 150.0) == 1, "guards fix: sleeping cage guard still blocks channel")
+	es.role = "stray"
+	es.state = int(EnemyS.EnemyState.RETURN_HOME)
+	es.home_pos = Vector2(40, 0)
+	_assert(exp._enemies_near(Vector2.ZERO, 150.0) == 1, "guards fix: RETURN_HOME enemy whose home is near still blocks channel")
+	es.home_pos = Vector2(900, 0)
+	_assert(exp._enemies_near(Vector2.ZERO, 150.0) == 0, "guards fix: RETURN_HOME enemy with far home is ignored")
+	estub.enemies_list = []
+	es.free()
+
+	# 5b) ИИ стражей: не спят, держат караул, громила-страж бьёт ближайшего гоблина, а не короля.
+	var gbrute = EnemyS.new()
+	gbrute.enemy_type = EnemyS.EnemyType.BRUTE
+	gbrute.role = "guard"
+	_assert(int(gbrute._default_idle_state()) == int(EnemyS.EnemyState.GUARD), "guards fix: brute guard default idle is GUARD (never SLEEP)")
+	gbrute.free()
+	var gexp = EnemyS.new()
+	gexp.enemy_type = EnemyS.EnemyType.BRUTE
+	gexp.role = "guard"
+	var gmap = StraightLineMap.new()
+	var gking = StubKing.new()
+	gking.global_position = Vector2(104, 100)
+	var gw = StubWorld.new()
+	var gg = G.new()
+	gg.goblin_name = "Ближний"
+	gg.alive = true
+	gg.level = 1
+	gg.global_position = Vector2(150, 100)
+	gw.goblins_list = [gg]
+	gw.king = gking
+	var no_patrol_g: Array[Vector2] = []
+	gexp.setup(gmap, gking, gw, Vector2(100, 100), no_patrol_g)
+	gexp.global_position = Vector2(100, 100)
+	gexp.state = EnemyS.EnemyState.GUARD
+	var sensed: Node2D = gexp._sense_target()
+	_assert(sensed == gg, "guards fix: brute guard targets nearest goblin instead of king")
+	gexp.role = "stray"
+	var sensed2: Node2D = gexp._sense_target()
+	_assert(sensed2 == gking, "guards fix: ordinary brute still prefers king")
+	gexp.free(); gg.free(); gking.free(); gw.free(); gmap.free()
+
+	# 6) Экспедиция: пачка стражей клетки сильнее среднего уровня отряда; события ключа/пленника содержат by/by_id.
+	var gstub = StubWorld.new()
+	gstub.make_enemy_on_spawn = true
+	exp.world = gstub
+	var squad_lvl1 = G.new()
+	squad_lvl1.alive = true
+	squad_lvl1.level = 1
+	var squad_lvl3 = G.new()
+	squad_lvl3.alive = true
+	squad_lvl3.level = 3
+	gstub.goblins_list = [squad_lvl1, squad_lvl3] # средний 2.0 -> стражи 3 уровня
+	exp.cages = [{"pos": Vector2(100, 100), "taken": false, "channel": 0.0, "by": null},
+		{"pos": Vector2(300, 100), "taken": false, "channel": 0.0, "by": null},
+		{"pos": Vector2(500, 100), "taken": false, "channel": 0.0, "by": null}]
+	exp._spawn_guards()
+	_assert(gstub.spawned_homes.size() == 11, "guards fix: packs 3/4/4 guards per cage (11 for 3 cages)")
+	var all_guard: bool = true
+	for sh: Variant in gstub.spawned_homes:
+		if str((sh as Dictionary).get("role", "")) != "guard":
+			all_guard = false
+	_assert(all_guard, "guards fix: cage guards spawned with role=guard")
+	_assert(int(gstub.spawned_homes[0]["type"]) == int(EnemyS.EnemyType.RAT) and int(gstub.spawned_homes[1]["type"]) == int(EnemyS.EnemyType.ROAD_RAIDER) and int(gstub.spawned_homes[2]["type"]) == int(EnemyS.EnemyType.ARCHER), "guards fix: cage 0 pack is rat+road_raider+archer (3)")
+	_assert(int(gstub.spawned_homes[3]["type"]) == int(EnemyS.EnemyType.RAT) and int(gstub.spawned_homes[4]["type"]) == int(EnemyS.EnemyType.FOREST_SPIDER) and int(gstub.spawned_homes[5]["type"]) == int(EnemyS.EnemyType.ARCHER) and int(gstub.spawned_homes[6]["type"]) == int(EnemyS.EnemyType.BRUTE), "guards fix: cage 1 pack is rat+forest_spider+archer+brute (4)")
+	_assert(int(gstub.spawned_homes[7]["type"]) == int(EnemyS.EnemyType.RAT) and int(gstub.spawned_homes[8]["type"]) == int(EnemyS.EnemyType.ROAD_RAIDER) and int(gstub.spawned_homes[9]["type"]) == int(EnemyS.EnemyType.ARCHER) and int(gstub.spawned_homes[10]["type"]) == int(EnemyS.EnemyType.BRUTE), "guards fix: cage 2 pack is rat+road_raider+archer+brute (4)")
+	var guard_lvls_ok: bool = gstub.spawned_enemies.size() == 11
+	for ge9: Variant in gstub.spawned_enemies:
+		if int(ge9.level) != 3 or int(ge9.hp) != int(ge9.max_hp):
+			guard_lvls_ok = false
+	_assert(guard_lvls_ok, "guards fix: guard pack level = ceil(squad avg level)+1 (2.0 -> 3) and full HP")
+	# Динамическая подстройка: пока отряд рядом с клеткой (в 350 px), уровень не меняется (без хила в бою).
+	squad_lvl1.level = 5
+	squad_lvl3.level = 5
+	squad_lvl1.global_position = Vector2(300, 100)
+	exp._guard_scale_timer = 0.0
+	exp._update_guard_pack(0.1)
+	var frozen_ok: bool = gstub.spawned_enemies.size() == 11
+	for ge10: Variant in gstub.spawned_enemies:
+		if int(ge10.level) != 3:
+			frozen_ok = false
+	_assert(frozen_ok, "guards fix: no mid-fight rescale/heal while squad is within 350px of cage")
+	# Отряд ушёл далеко -> стражи подтягиваются к ceil(avg)+1 с капом 5.
+	squad_lvl1.global_position = Vector2(6000, 6000)
+	squad_lvl3.global_position = Vector2(6200, 6000)
+	exp._guard_scale_timer = 0.0
+	exp._update_guard_pack(0.1)
+	var scaled_ok: bool = gstub.spawned_enemies.size() == 11
+	for ge11: Variant in gstub.spawned_enemies:
+		if int(ge11.level) != 5:
+			scaled_ok = false
+	_assert(scaled_ok, "guards fix: guards rescale to ceil(avg)+1 with cap 5 when squad is away")
+	squad_lvl1.level = 1
+	squad_lvl3.level = 3
+	squad_lvl1.global_position = Vector2.ZERO
+	squad_lvl3.global_position = Vector2.ZERO
+	gstub.spawned_homes.clear()
+	gstub.spawned_enemies.clear()
+	# Стражи ключей: пачки 2/3/4 (крыса+лучник; +паук; +разбойник+громила), уровень выше среднего.
+	gstub.goblins_list = [squad_lvl1, squad_lvl3]
+	exp.key_points = [{"pos": Vector2(120, 320), "taken": false}, {"pos": Vector2(320, 320), "taken": false}, {"pos": Vector2(520, 320), "taken": false}]
+	exp._spawn_key_guards()
+	_assert(gstub.spawned_homes.size() == 9, "guards fix: key guard packs 2/3/4 (9 guards for 3 keys)")
+	_assert(int(gstub.spawned_homes[0]["type"]) == int(EnemyS.EnemyType.RAT) and int(gstub.spawned_homes[1]["type"]) == int(EnemyS.EnemyType.ARCHER), "guards fix: key 0 guards are rat+archer")
+	_assert(int(gstub.spawned_homes[2]["type"]) == int(EnemyS.EnemyType.RAT) and int(gstub.spawned_homes[3]["type"]) == int(EnemyS.EnemyType.FOREST_SPIDER) and int(gstub.spawned_homes[4]["type"]) == int(EnemyS.EnemyType.ARCHER), "guards fix: key 1 guards are rat+forest_spider+archer")
+	_assert(int(gstub.spawned_homes[8]["type"]) == int(EnemyS.EnemyType.BRUTE), "guards fix: key 2 pack ends with brute")
+	var key_lvl_ok: bool = gstub.spawned_enemies.size() == 9
+	for ge12: Variant in gstub.spawned_enemies:
+		if int(ge12.level) != 3 or str(ge12.role) != "guard":
+			key_lvl_ok = false
+	_assert(key_lvl_ok, "guards fix: key guards are role=guard and level ceil(avg)+1 (2 -> 3)")
+	gstub.spawned_homes.clear()
+	gstub.spawned_enemies.clear()
+	gstub.goblins_list = [squad_lvl1]
+	gstub.spawned_homes.clear()
+	exp.key_points = [{"pos": Vector2(40, 40), "taken": false}]
+	exp.required_keys = 3
+	var kg = G.new()
+	kg.goblin_name = "Ключник"
+	kg._apply_type_base_stats()
+	exp._collect_key(0, kg)
+	var has_by: bool = false
+	for ev: Variant in gstub.world_events:
+		if str((ev as Dictionary).get("event", "")) == "key_fragment_collected":
+			var meta: Dictionary = (ev as Dictionary).get("meta", {})
+			if str(meta.get("by", "")) == "Ключник" and str(meta.get("by_id", "")) != "":
+				has_by = true
+	_assert(has_by, "P0 exp: key_fragment_collected event records by/by_id")
+	exp._rng.seed = 4242
+	exp.cages = [{"pos": Vector2(70, 70), "taken": false, "channel": 5.0, "by": kg}]
+	exp.required_rescues = 2
+	gstub.goblins_list = [kg]
+	gstub.spawned_goblin_types.clear()
+	exp._rescue_cage(0)
+	var has_rby: bool = false
+	for ev2: Variant in gstub.world_events:
+		if str((ev2 as Dictionary).get("event", "")) == "goblin_rescued":
+			var meta2: Dictionary = (ev2 as Dictionary).get("meta", {})
+			if str(meta2.get("by", "")) == "Ключник" and str(meta2.get("by_id", "")) != "" and str(meta2.get("type", "")) != "":
+				has_rby = true
+	_assert(has_rby, "P0 exp: goblin_rescued event records by/by_id/type")
+	_assert(gstub.spawned_goblin_types.size() == 1 and int(gstub.spawned_goblin_types[0]) >= 0 and int(gstub.spawned_goblin_types[0]) <= 5, "prisoner fix: rescued goblin spawned with a valid profession type")
+	# Случайная профессия: за 40 освобождений встречается не только пеон.
+	var seen_types: Dictionary = {}
+	for ri in range(40):
+		exp.cages = [{"pos": Vector2(70, 70), "taken": false, "channel": 5.0, "by": kg}]
+		exp._rescue_cage(0)
+		var last_t: int = int(gstub.spawned_goblin_types[gstub.spawned_goblin_types.size() - 1])
+		seen_types[last_t] = true
+	_assert(seen_types.size() >= 3 and not (seen_types.size() == 1 and seen_types.has(0)), "prisoner fix: rescued professions are randomized (not only peon)")
+	exp.free()
+	kg.free()
+	squad_lvl1.free()
+	squad_lvl3.free()
+	gstub.free()
+
+	# 7) Страж (guard) не мигрирует/не уходит в падальщики.
+	var guard = EnemyS.new()
+	guard.enemy_type = EnemyS.EnemyType.ROAD_RAIDER
+	guard.role = "guard"
+	guard.lair_id = -1
+	guard.map = StraightLineMap.new()
+	guard.home_pos = Vector2(330, 330)
+	guard._migrate_home()
+	_assert(guard.home_pos == Vector2(330, 330), "P0 guard: does not migrate home")
+	_assert(guard._pick_life_substate() == "idle_none", "P0 guard: melee guard has no scavenge/hoard life substate")
+	guard.enemy_type = EnemyS.EnemyType.ARCHER
+	_assert(guard._pick_life_substate() == "train", "P0 guard: archer guard trains")
+	guard._start_life_substate("hoard")
+	_assert(guard.life_substate != "hoard" and guard.life_substate != "scavenge", "P0 guard: hoard/scavenge life substate blocked")
+	guard.free()
+
+	# 8) Лимит активных вылазок логова: ≤2 (promote), ≤3 (revenge).
+	var m = MainScript.new()
+	var slair = StubSallyLair.new()
+	slair.bound = 0
+	var squad: Array = []
+	for _i in range(8):
+		var en = EnemyS.new()
+		en.lair_id = 7
+		en.role = "resident"
+		en.alive = true
+		en.enemy_type = EnemyS.EnemyType.RAT
+		en.state = EnemyS.EnemyState.HOME_IDLE
+		m.add_child(en)
+		squad.append(en)
+	m.enemies = squad
+	var ok1: bool = m.promote_lair_sally(slair, 0, "promote")
+	var active1: int = 0
+	for en2: Variant in squad:
+		if str(en2.role) == "sally":
+			active1 += 1
+	_assert(ok1 == true and active1 == 2, "P0 sally: promote spawns at most 2 active sallies")
+	var ok2: bool = m.promote_lair_sally(slair, 0, "promote")
+	_assert(ok2 == false, "P0 sally: promote blocked while 2 active sallies exist")
+	slair.bound = 6
+	var ok3: bool = m.promote_lair_sally(slair, 0, "revenge")
+	var active2: int = 0
+	for en3: Variant in squad:
+		if str(en3.role) == "sally":
+			active2 += 1
+	_assert(ok3 == true and active2 == 3, "P0 sally: revenge may add a third active sally")
+	var ok4: bool = m.promote_lair_sally(slair, 0, "revenge")
+	_assert(ok4 == false, "P0 sally: revenge capped at 3 active sallies")
+	m.free()
+	slair.free()
+
+	# 9) Волна давления: размер 3+уровень/2 (clamp 3..7), охотники ≤ ceil(40%) и ≤3, лучников ≤2.
+	var K = load("res://scripts/king_stretcher.gd")
+	var MapGen = load("res://scripts/map_generator.gd")
+	var mw = MainScript.new()
+	var pmap = MapGen.new()
+	pmap.map_width = 24
+	pmap.map_height = 18
+	pmap.map_seed = 12345
+	pmap.generate()
+	mw.map = pmap
+	var k = K.new()
+	var rc0: Vector2i = pmap.route_cells[pmap.route_cells.size() / 2]
+	k.global_position = pmap.grid_to_world(rc0) + Vector2(pmap.tile_size / 2.0, pmap.tile_size / 2.0)
+	k.has_target = false
+	mw.king = k
+	mw.world_pressure_level = 0
+	mw._spawn_pressure_wave()
+	_assert(mw.enemies.size() == 5, "P5 wave: pressure 0 wave size is 5")
+	var hun0: int = 0
+	var rng0: int = 0
+	var bad_role: bool = false
+	for e0: Variant in mw.enemies:
+		if bool(e0.hunts_king): hun0 += 1
+		if int(e0.enemy_type) == int(EnemyS.EnemyType.ARCHER): rng0 += 1
+		if str(e0.role) != "raider": bad_role = true
+	_assert(hun0 == 5 and hun0 <= int(ceil(5.0 * 1.0)), "P5 wave: level0 all enemies are hunters")
+	_assert(rng0 <= 3 and not bad_role, "P3 wave: level0 ranged <=3 and all marked raider")
+	mw.free()
+	k.free()
+	pmap.free()
+	var mw2 = MainScript.new()
+	var pmap2 = MapGen.new()
+	pmap2.map_width = 24
+	pmap2.map_height = 18
+	pmap2.map_seed = 54321
+	pmap2.generate()
+	mw2.map = pmap2
+	var k2 = K.new()
+	var rc2: Vector2i = pmap2.route_cells[pmap2.route_cells.size() / 2]
+	k2.global_position = pmap2.grid_to_world(rc2) + Vector2(pmap2.tile_size / 2.0, pmap2.tile_size / 2.0)
+	k2.has_target = false
+	mw2.king = k2
+	mw2.world_pressure_level = 6
+	mw2._spawn_pressure_wave()
+	_assert(mw2.enemies.size() == 9, "P5 wave: pressure 6 wave size is 9")
+	var hun6: int = 0
+	var rng6: int = 0
+	var archers_hunt: bool = true
+	for e6: Variant in mw2.enemies:
+		if bool(e6.hunts_king): hun6 += 1
+		if int(e6.enemy_type) == int(EnemyS.EnemyType.ARCHER):
+			rng6 += 1
+			if not bool(e6.hunts_king):
+				archers_hunt = false
+	_assert(hun6 <= 9 and hun6 <= int(ceil(9.0 * 1.0)), "P5 wave: hunters <= 9")
+	_assert(rng6 <= 3 and archers_hunt, "P3 wave: ranged cap 3 and archers are hunters")
+	_assert(int(mw2.sim_stats.get("pressure_wave_enemies", 0)) == 9, "P5 wave: pressure_wave_enemies counter")
+	mw2.free()
+	k2.free()
+	pmap2.free()
+
+	# 9b) _spawn_enemy_home не затирает is_smart (ROAD_RAIDER из setup уже умный), логова стартуют полными,
+	#     а roam_radius масштабируется не более чем на x1.25.
+	var MapGen2 = load("res://scripts/map_generator.gd")
+	var ms = MainScript.new()
+	var mmap = MapGen2.new()
+	mmap.map_width = 112
+	mmap.map_height = 84
+	mmap.map_seed = 777
+	mmap.generate()
+	ms.map = mmap
+	var mk = K.new()
+	mk.global_position = mmap.grid_to_world(mmap.start_cell) + Vector2(16, 16)
+	mk.has_target = false
+	ms.king = mk
+	var no_patrol9: Array[Vector2] = []
+	var rr: Variant = ms._spawn_enemy_home(EnemyS.EnemyType.ROAD_RAIDER, mk.global_position + Vector2(80, 0), mk.global_position, no_patrol9, false, null, "stray")
+	_assert(rr != null and bool(rr.is_smart) == true, "P3 spawn: _spawn_enemy_home preserves smart flag from enemy setup")
+	var spawn_center: Vector2 = mmap.grid_to_world(mmap.route_cells[mmap.route_cells.size() / 2]) + Vector2(16, 16)
+	ms._place_poi("rat_nest", spawn_center)
+	var placed: Variant = ms.lairs[0] if ms.lairs.size() > 0 else null
+	_assert(placed != null and int(placed.get_bound_count()) == int(placed.effective_bound_cap()), "P3 lair: lairs start at full effective bound cap")
+	var exp_roam: float = float(placed.roam_radius) * 1.25
+	var roam_ok: bool = true
+	for e9: Variant in ms.enemies:
+		if int(e9.lair_id) == int(placed.lair_id):
+			if absf(float(e9.roam_radius) - exp_roam) > 0.01:
+				roam_ok = false
+	_assert(roam_ok and exp_roam > 0.0, "P3 lair: lair enemy roam_radius capped at x1.25 of lair radius")
+	ms.free()
+	mk.free()
+	mmap.free()
+
+	# 10) Дерево навыков: нормировка предпочтений и градиентный бонус золота.
+	var gt = G.new()
+	gt.goblin_type = G.GoblinType.PEON
+	gt._apply_type_base_stats()
+	gt.alive = true
+	gt.level = 2
+	var pref_ql: float = gt.tree_node_preference("peon_quick_learner")
+	var pref_res: float = gt.tree_node_preference("peon_resilient")
+	_assert(pref_ql > 0.0 and pref_res > 0.0, "P0 tree: preferences positive")
+	_assert(pref_res / pref_ql < 10.0, "P0 tree: hp_flat/armor normalized (not dominating by tens of times)")
+	_assert(pref_res < 4.0, "P0 tree: normalized hp node preference stays bounded")
+	gt.free()
+	var ga = G.new()
+	ga.goblin_type = G.GoblinType.ARCHER
+	ga._apply_type_base_stats()
+	ga.alive = true
+	ga.level = 4
+	ga.aptitude["ranged"] = 3.0
+	ga.personality = "normal"
+	ga.talent_tree["archer_precise"] = true
+	ga.personal_gold = 0
+	var b0: float = ga._skill_gold_desire_bonus()
+	ga.personal_gold = 4
+	var b1: float = ga._skill_gold_desire_bonus()
+	_assert(b0 > b1 and b1 > 0.04 and b0 <= 0.141, "P0 tree: skill gold desire is gradient by deficit")
+	ga.personal_gold = 0
+	var best_aff: String = ga.best_tree_node_available()
+	ga.personal_gold = 5
+	var best_with_gold: String = ga.best_tree_node_available()
+	_assert(best_aff != "" and best_with_gold != "" and ga.can_learn_tree_talent(best_with_gold), "P0 tree: auto-pick prefers an affordable node")
+	ga.free()

@@ -9,6 +9,22 @@
     "cols": 1,
     "rows": 1
   },
-  "cell_final": 128,
-  "image": "icon_star_seal.png"
+  "image": "icon_star_seal.png",
+  "source_cell_centers": {
+    "x": [
+      511.0
+    ],
+    "y": [
+      491.0
+    ]
+  },
+  "cell_size": [
+    722,
+    638
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "sheet": "icon_star_seal.png",
+  "preview": "icon_star_seal.png",
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }

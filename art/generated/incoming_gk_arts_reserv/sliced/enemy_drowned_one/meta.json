@@ -9,7 +9,6 @@
     "cols": 6,
     "rows": 6
   },
-  "cell_final": 64,
   "canonical_grid": {
     "cols": 4,
     "rows": [
@@ -30,5 +29,32 @@
     ]
   },
   "sheet": "enemy_drowned_one_sheet.png",
-  "preview": "enemy_drowned_one_preview.png"
+  "preview": "enemy_drowned_one_preview.png",
+  "source_cell_centers": {
+    "x": [
+      81.1,
+      252.1,
+      424.1,
+      592.1,
+      764.3,
+      938.6
+    ],
+    "y": [
+      89.6,
+      258.8,
+      430.1,
+      597.4,
+      773.2,
+      967.2
+    ]
+  },
+  "cell_size": [
+    170,
+    177
+  ],
+  "scale": 1.0,
+  "native_resolution": true,
+  "mapped_columns": 4,
+  "mapped_rows": 6,
+  "slicer": "tools/art/slice_gk_arts_reserv.py"
 }
