@@ -643,6 +643,600 @@
       ],
       "source": "ai_kartinochki",
       "style": "Kartinochki generated cartoon (4×4 sheet)"
+    },
+    "enemy_bog_kraken": {
+      "category": "enemies",
+      "dir": "enemies/enemy_bog_kraken",
+      "sheet": "enemies/enemy_bog_kraken/enemy_bog_kraken_sheet.png",
+      "meta": "enemies/enemy_bog_kraken/enemy_bog_kraken_sheet.json",
+      "preview": "enemies/enemy_bog_kraken/enemy_bog_kraken_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        96,
+        96
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bog_kraken/enemy_bog_kraken_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 96)"
+    },
+    "enemy_bone_dragonkin": {
+      "category": "enemies",
+      "dir": "enemies/enemy_bone_dragonkin",
+      "sheet": "enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png",
+      "meta": "enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.json",
+      "preview": "enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        96,
+        96
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 96)"
+    },
+    "enemy_bone_slime": {
+      "category": "enemies",
+      "dir": "enemies/enemy_bone_slime",
+      "sheet": "enemies/enemy_bone_slime/enemy_bone_slime_sheet.png",
+      "meta": "enemies/enemy_bone_slime/enemy_bone_slime_sheet.json",
+      "preview": "enemies/enemy_bone_slime/enemy_bone_slime_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/enemy_bone_slime_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_crowned_spider": {
+      "category": "enemies",
+      "dir": "enemies/enemy_crowned_spider",
+      "sheet": "enemies/enemy_crowned_spider/enemy_crowned_spider_sheet.png",
+      "meta": "enemies/enemy_crowned_spider/enemy_crowned_spider_sheet.json",
+      "preview": "enemies/enemy_crowned_spider/enemy_crowned_spider_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        96,
+        96
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider/enemy_crowned_spider_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 96)"
+    },
+    "enemy_drowned_one": {
+      "category": "enemies",
+      "dir": "enemies/enemy_drowned_one",
+      "sheet": "enemies/enemy_drowned_one/enemy_drowned_one_sheet.png",
+      "meta": "enemies/enemy_drowned_one/enemy_drowned_one_sheet.json",
+      "preview": "enemies/enemy_drowned_one/enemy_drowned_one_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/enemy_drowned_one_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_fallen_druid": {
+      "category": "enemies",
+      "dir": "enemies/enemy_fallen_druid",
+      "sheet": "enemies/enemy_fallen_druid/enemy_fallen_druid_sheet.png",
+      "meta": "enemies/enemy_fallen_druid/enemy_fallen_druid_sheet.json",
+      "preview": "enemies/enemy_fallen_druid/enemy_fallen_druid_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_druid/enemy_fallen_druid_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_fallen_knight": {
+      "category": "enemies",
+      "dir": "enemies/enemy_fallen_knight",
+      "sheet": "enemies/enemy_fallen_knight/enemy_fallen_knight_sheet.png",
+      "meta": "enemies/enemy_fallen_knight/enemy_fallen_knight_sheet.json",
+      "preview": "enemies/enemy_fallen_knight/enemy_fallen_knight_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight/enemy_fallen_knight_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_field_harrier": {
+      "category": "enemies",
+      "dir": "enemies/enemy_field_harrier",
+      "sheet": "enemies/enemy_field_harrier/enemy_field_harrier_sheet.png",
+      "meta": "enemies/enemy_field_harrier/enemy_field_harrier_sheet.json",
+      "preview": "enemies/enemy_field_harrier/enemy_field_harrier_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/enemy_field_harrier_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_goliath_snail": {
+      "category": "enemies",
+      "dir": "enemies/enemy_goliath_snail",
+      "sheet": "enemies/enemy_goliath_snail/enemy_goliath_snail_sheet.png",
+      "meta": "enemies/enemy_goliath_snail/enemy_goliath_snail_sheet.json",
+      "preview": "enemies/enemy_goliath_snail/enemy_goliath_snail_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        96,
+        96
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/enemy_goliath_snail_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 96)"
+    },
+    "enemy_moss_troll": {
+      "category": "enemies",
+      "dir": "enemies/enemy_moss_troll",
+      "sheet": "enemies/enemy_moss_troll/enemy_moss_troll_sheet.png",
+      "meta": "enemies/enemy_moss_troll/enemy_moss_troll_sheet.json",
+      "preview": "enemies/enemy_moss_troll/enemy_moss_troll_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/enemy_moss_troll_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_mud_elemental": {
+      "category": "enemies",
+      "dir": "enemies/enemy_mud_elemental",
+      "sheet": "enemies/enemy_mud_elemental/enemy_mud_elemental_sheet.png",
+      "meta": "enemies/enemy_mud_elemental/enemy_mud_elemental_sheet.json",
+      "preview": "enemies/enemy_mud_elemental/enemy_mud_elemental_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mud_elemental/enemy_mud_elemental_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_mushroom_sprout": {
+      "category": "enemies",
+      "dir": "enemies/enemy_mushroom_sprout",
+      "sheet": "enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_sheet.png",
+      "meta": "enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_sheet.json",
+      "preview": "enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mushroom_sprout/enemy_mushroom_sprout_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_ogre_flame": {
+      "category": "enemies",
+      "dir": "enemies/enemy_ogre_flame",
+      "sheet": "enemies/enemy_ogre_flame/enemy_ogre_flame_sheet.png",
+      "meta": "enemies/enemy_ogre_flame/enemy_ogre_flame_sheet.json",
+      "preview": "enemies/enemy_ogre_flame/enemy_ogre_flame_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/enemy_ogre_flame_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_rot_sapling": {
+      "category": "enemies",
+      "dir": "enemies/enemy_rot_sapling",
+      "sheet": "enemies/enemy_rot_sapling/enemy_rot_sapling_sheet.png",
+      "meta": "enemies/enemy_rot_sapling/enemy_rot_sapling_sheet.json",
+      "preview": "enemies/enemy_rot_sapling/enemy_rot_sapling_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling/enemy_rot_sapling_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_shadow_archer": {
+      "category": "enemies",
+      "dir": "enemies/enemy_shadow_archer",
+      "sheet": "enemies/enemy_shadow_archer/enemy_shadow_archer_sheet.png",
+      "meta": "enemies/enemy_shadow_archer/enemy_shadow_archer_sheet.json",
+      "preview": "enemies/enemy_shadow_archer/enemy_shadow_archer_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer/enemy_shadow_archer_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_sickle_bandit": {
+      "category": "enemies",
+      "dir": "enemies/enemy_sickle_bandit",
+      "sheet": "enemies/enemy_sickle_bandit/enemy_sickle_bandit_sheet.png",
+      "meta": "enemies/enemy_sickle_bandit/enemy_sickle_bandit_sheet.json",
+      "preview": "enemies/enemy_sickle_bandit/enemy_sickle_bandit_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit/enemy_sickle_bandit_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_straw_golem": {
+      "category": "enemies",
+      "dir": "enemies/enemy_straw_golem",
+      "sheet": "enemies/enemy_straw_golem/enemy_straw_golem_sheet.png",
+      "meta": "enemies/enemy_straw_golem/enemy_straw_golem_sheet.json",
+      "preview": "enemies/enemy_straw_golem/enemy_straw_golem_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem/enemy_straw_golem_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
+    },
+    "enemy_wandering_scarecrow": {
+      "category": "enemies",
+      "dir": "enemies/enemy_wandering_scarecrow",
+      "sheet": "enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_sheet.png",
+      "meta": "enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_sheet.json",
+      "preview": "enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_preview.png",
+      "grid": [
+        4,
+        8
+      ],
+      "cell": [
+        64,
+        64
+      ],
+      "columns": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "rows": [
+        "idle",
+        "move",
+        "run",
+        "attack",
+        "shot",
+        "sniff",
+        "flee",
+        "rest"
+      ],
+      "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_wandering_scarecrow/enemy_wandering_scarecrow_sheet.png",
+      "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 64)"
     }
   }
 }

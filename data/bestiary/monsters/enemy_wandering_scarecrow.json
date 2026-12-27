@@ -3,7 +3,7 @@
   "id": "enemy_wandering_scarecrow",
   "enemy_type": "WANDERING_SCARECROW",
   "enum_index": 8,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Пугало-блуждун",
   "biome": "meadow",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 2,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "needs_work",
   "role": "ambusher",
   "tags": [

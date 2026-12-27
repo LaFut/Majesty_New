@@ -362,6 +362,7 @@ func _init() -> void:
 	_test_expedition_and_new_goals()
 	_test_talent_tree_p1()
 	_test_p0_p1_world_sync()
+	_test_stage_a_catalog_and_sprites()
 	_test_pause_and_reward_split()
 	_test_carrier_need_antideadlock()
 	_test_king_survivability_p0()
@@ -644,7 +645,7 @@ func _test_peon_sheet_asset() -> void:
 	g.free()
 	var E = load("res://scripts/enemy.gd")
 	var e = E.new()
-	for et: int in [E.EnemyType.RAT, E.EnemyType.ARCHER, E.EnemyType.BRUTE, E.EnemyType.WILD_BOAR, E.EnemyType.FOREST_SPIDER, E.EnemyType.ROAD_RAIDER]:
+	for et: int in range(E.EnemyType.size()):
 		e.enemy_type = et
 		var eid: String = e._enemy_sheet_id()
 		_assert(ResourceLoader.exists(SpriteStorage.sheet_path(eid)), "enemy type sheet mapped: " + eid)
@@ -3977,8 +3978,8 @@ func _test_sprite_storage_layout() -> void:
 	var manifest: Dictionary = SpriteStorage.load_manifest()
 	_assert(not manifest.is_empty(), "sprite manifest loads")
 	var entries: Dictionary = manifest.get("characters", {})
-	_assert(entries.size() == 20, "manifest lists all 20 characters")
-	for cid: String in ["goblin_peon", "goblin_carrier", "goblin_warrior", "goblin_gatherer", "goblin_archer", "goblin_drummer", "enemy_rat", "enemy_archer", "enemy_brute", "enemy_wild_boar", "enemy_forest_spider", "enemy_road_raider", "king", "royal_guard_swordsman", "royal_guard_captain", "royal_guard_crossbowman", "royal_guard_standard_bearer", "villager_farmer", "villager_woman", "villager_elder"]:
+	_assert(entries.size() == 38, "manifest lists all 38 characters")
+	for cid: String in ["goblin_peon", "goblin_carrier", "goblin_warrior", "goblin_gatherer", "goblin_archer", "goblin_drummer", "enemy_rat", "enemy_archer", "enemy_brute", "enemy_wild_boar", "enemy_forest_spider", "enemy_road_raider", "enemy_field_harrier", "enemy_mushroom_sprout", "enemy_wandering_scarecrow", "enemy_bone_slime", "enemy_drowned_one", "enemy_straw_golem", "enemy_sickle_bandit", "enemy_shadow_archer", "enemy_mud_elemental", "enemy_ogre_flame", "enemy_rot_sapling", "enemy_moss_troll", "enemy_fallen_druid", "enemy_fallen_knight", "enemy_bone_dragonkin", "enemy_goliath_snail", "enemy_crowned_spider", "enemy_bog_kraken", "king", "royal_guard_swordsman", "royal_guard_captain", "royal_guard_crossbowman", "royal_guard_standard_bearer", "villager_farmer", "villager_woman", "villager_elder"]:
 		var ok: bool = entries.has(cid)
 		_assert(ok, "manifest entry: " + cid)
 		if not ok:
@@ -3994,7 +3995,7 @@ func _test_sprite_storage_layout() -> void:
 		_assert(ResourceLoader.exists(SpriteStorage.sheet_path(cid)), "storage path matches manifest: " + cid)
 
 func _test_all_scripts_load() -> void:
-	for f: String in ["goblin.gd", "enemy.gd", "main.gd", "lair.gd", "camp.gd", "watchtower.gd", "stimulus.gd", "king_stretcher.gd", "map_generator.gd", "poi_marker.gd", "sprite_storage.gd", "village.gd", "villager.gd", "human_squad.gd", "human_soldier.gd", "punitive_marker.gd", "run_metrics.gd", "game_economy.gd", "telemetry_log.gd", "campaign.gd", "navigation.gd", "game_hud.gd", "game_input.gd", "hud_resize_handle.gd", "goblin_brain.gd", "goblin_progression.gd", "goblin_combat_planner.gd", "meat_drops.gd", "hud_bar.gd", "hud_route.gd", "hud_minimap.gd"]:
+	for f: String in ["goblin.gd", "enemy.gd", "main.gd", "lair.gd", "camp.gd", "watchtower.gd", "stimulus.gd", "king_stretcher.gd", "map_generator.gd", "poi_marker.gd", "sprite_storage.gd", "village.gd", "villager.gd", "human_squad.gd", "human_soldier.gd", "punitive_marker.gd", "run_metrics.gd", "game_economy.gd", "telemetry_log.gd", "campaign.gd", "navigation.gd", "game_hud.gd", "game_input.gd", "hud_resize_handle.gd", "goblin_brain.gd", "goblin_progression.gd", "goblin_combat_planner.gd", "enemy_catalog.gd", "meat_drops.gd", "hud_bar.gd", "hud_route.gd", "hud_minimap.gd"]:
 		var sc: Variant = load("res://scripts/" + f)
 		_assert(sc != null, "script loads: " + f)
 
@@ -4584,6 +4585,50 @@ func _test_talent_tree_p1() -> void:
 	_assert((snap.get("talent_tree", {}) as Dictionary).is_empty() and int(snap.get("personal_gold", -1)) == 0, "tree: snapshot stores tree and wallet")
 	g.free(); g_auto.free()
 
+
+
+func _test_stage_a_catalog_and_sprites() -> void:
+	var E = load("res://scripts/enemy.gd")
+	var Cat = load("res://scripts/enemy_catalog.gd")
+	var TT = load("res://scripts/talent_trees.gd")
+	_assert(E.EnemyType.size() == 24 and Cat.count() == 24, "Stage A: enum and catalog have 24 enemy types")
+	_assert(E.EnemyType.FIELD_HARRIER == 6 and E.EnemyType.BOG_KRAKEN == 23, "Stage A: append-only enum indexes 6-23")
+	_assert(Cat.def_for(int(E.EnemyType.RAT)).get("sheet_id", "") == "enemy_rat", "Stage A: anchor sheet id kept")
+	var e = E.new()
+	var ok_stats: bool = true
+	var ok_sprites: bool = true
+	for et: int in range(E.EnemyType.size()):
+		var d: Dictionary = Cat.def_for(et)
+		e.enemy_type = et
+		e._apply_type_stats()
+		if e.strength != int(d["strength"]) or e.agility != int(d["agility"]) or e.armor != int(d["armor"]) \
+				or e.armor_pen != int(d["armor_pen"]) or e.aggro_range != float(d["aggro_range"]) \
+				or absf(e.attack_range - float(d["attack_range"])) > 0.01:
+			ok_stats = false
+		var sid: String = e._enemy_sheet_id()
+		var path: String = SpriteStorage.sheet_path(sid)
+		if not ResourceLoader.exists(path):
+			ok_sprites = false
+			continue
+		var tex: Texture2D = load(path) as Texture2D
+		if tex == null:
+			ok_sprites = false
+			continue
+		var meta_txt: String = FileAccess.get_file_as_string(SpriteStorage.meta_path(sid))
+		var meta: Variant = JSON.parse_string(meta_txt)
+		if not (meta is Dictionary):
+			ok_sprites = false
+			continue
+		var cell: int = int(meta.get("cell", [0])[0])
+		var want_cell: int = int(d.get("cell_px_game", 64))
+		if cell != want_cell and not (sid == "enemy_brute" and cell == 80):
+			ok_sprites = false
+		if tex.get_width() != cell * 4 or tex.get_height() != cell * 8:
+			ok_sprites = false
+	_assert(ok_stats, "Stage A: all 24 types apply catalog stats")
+	_assert(ok_sprites, "Stage A: all 24 sprites exist with 4x8 sheet of 64/96 cells (brute anchor 80)")
+	_assert(TT.total_nodes(2) == 14 and TT.total_nodes(0) == 9, "Stage A: tree totals preserved")
+	e.free()
 
 func _test_p0_p1_world_sync() -> void:
 	var G = load("res://scripts/goblin.gd")

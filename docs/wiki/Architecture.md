@@ -54,7 +54,9 @@
 | `tests/living_series.gd` | Серия из 20 кампаний по 120 хозяйственных ходов и проход всех развилок |
 | `tests/campaign_player.gd` | Прохождение кампании ботом в реальных сценах и сравнение режимов хозяйства `on`/`off`/`frozen` (`./tools/godot player`) |
 | `tools/godot` | Единая POSIX-обёртка запуска (`play/version/check/test/journey/maps/ui/living/series/sim/player`); на Windows Godot запускается напрямую |
-| `data/bestiary/`, `tools/bestiary/` | Бестиарий: JSON-карточки монстров (`monsters/<id>.json`), схема, пулы/логова/охрана, валидатор и генератор вики (`Bestiary.md`, страницы биомов и карточки) |
+| `data/bestiary/`, `tools/bestiary/` | Бестиарий: JSON-карточки монстров (`monsters/<id>.json`), схема, пулы/логова/охрана, валидатор и генератор вики (`Bestiary.md`, страницы биомов и карточки); `export_enemy_catalog.py` генерирует `scripts/enemy_catalog.gd` (24 типа) |
+| `scripts/enemy_catalog.gd` | Автогенерируемый каталог статов и AI-профилей всех 24 типов врагов (источник — `data/bestiary`); используется `enemy.gd`, `main.gd` |
+| `tools/art/resize_bestiary_sheets.py` | Готовит игровые листы 4×8 для 18 новых монстров (64/96 px), `assets/sprites/enemies/<id>/` и записи manifest |
 | `tests/sim_stats.gd` | Headless-симуляция, `[SIM_JSON]` |
 | `tests/blind_playthrough.gd` | Интерактивный слепой прогон через `obs.json`/`cmd.json` (пауза сцены между командами) |
 | `tests/blind_batch.gd` | Серия слепых прогонов по сидам |

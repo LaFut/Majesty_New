@@ -3,7 +3,7 @@
   "id": "enemy_rot_sapling",
   "enemy_type": "ROT_SAPLING",
   "enum_index": 16,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Гнилой энтинг",
   "biome": "dark_forest",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 6,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "accepted",
   "role": "controller",
   "tags": [

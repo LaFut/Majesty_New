@@ -2,9 +2,9 @@
 
 [← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · Биомы: [Луга](../Bestiary-meadow.md) · [Ростер](../MonsterRoster.md)
 
-**Tier 2** · роль: **засадник** · статус: **готов (не внедрён)** · ассет: **доработать** · в игре: **нет**
+**Tier 2** · роль: **засадник** · статус: **готов (не внедрён)** · ассет: **доработать** · в игре: **да**
 
-`enemy_type`: `WANDERING_SCARECROW` (индекс 8, planned_append_only)
+`enemy_type`: `WANDERING_SCARECROW` (индекс 8, existing)
 
 ## Описание
 

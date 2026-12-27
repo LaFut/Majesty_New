@@ -3,7 +3,7 @@
   "id": "enemy_fallen_druid",
   "enemy_type": "FALLEN_DRUID",
   "enum_index": 18,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Друид-отступник",
   "biome": "dark_forest",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 7,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "needs_work",
   "role": "elite_boss",
   "tags": [
@@ -23,14 +23,14 @@
     "dark_forest"
   ],
   "description_ru": "Друид-отступник — уникальный босс каменного круга: дальний кастер с пробитием брони; в v2 задуман как хилер/призыватель зверей.",
-  "design_notes_ru": "T7 уникальный POI-босс: 150 HP/21 dmg/броня 1/pen 2 (×2.5 HP и ×1.5 урона), не в волнах; каменный круг — арена, лечение/шипы в v2.",
+  "design_notes_ru": "T7 уникальный босс: 190 HP/25 dmg (поднят повторно); не в волнах/логовах.",
   "stats": {
-    "base_hp": 144,
+    "base_hp": 184,
     "strength": 6,
     "agility": 4,
     "armor": 1,
     "armor_pen": 2,
-    "base_dmg": 18,
+    "base_dmg": 22,
     "base_speed": 42,
     "base_cooldown": 1.68,
     "attack_range": 150,

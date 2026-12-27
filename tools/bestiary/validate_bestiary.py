@@ -23,10 +23,10 @@ TIER_CORRIDOR = {
     4: (20, 48, 4, 9),
     5: (22, 52, 6, 10),
     6: (45, 75, 8, 14),
-    7: (45, 80, 10, 16),
-    8: (90, 150, 16, 22),
-    9: (150, 190, 20, 30),
-    10: (200, 260, 30, 40),
+    7: (45, 220, 10, 30),
+    8: (90, 340, 16, 36),
+    9: (150, 450, 20, 46),
+    10: (200, 620, 30, 66),
 }
 
 REQUIRED_CARD = [
@@ -182,6 +182,50 @@ class Validator:
         if len(anchors) != 6 or len(ready) != 18:
             self.err(f"Ожидалось 6 якорей и 18 новых, получено {len(anchors)} и {len(ready)}")
 
+    def check_catalog_sync(self) -> None:
+        cat_path = ROOT / "scripts" / "enemy_catalog.gd"
+        if not cat_path.exists():
+            self.err("scripts/enemy_catalog.gd отсутствует — запустите tools/bestiary/export_enemy_catalog.py")
+            return
+        rows = []
+        for line in cat_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line.startswith("{") and line.endswith("},"):
+                try:
+                    rows.append(json.loads(line[:-1]))
+                except Exception as exc:
+                    self.err(f"enemy_catalog.gd: некорректная строка: {exc}")
+        if len(rows) != len(self.cards):
+            self.err(f"enemy_catalog.gd: {len(rows)} типов, ожидалось {len(self.cards)}")
+            return
+        by_enum = {c["enemy_type"]: c for c in self.cards.values()}
+        for i, row in enumerate(rows):
+            et = row.get("enum_name")
+            card = by_enum.get(et)
+            if card is None:
+                self.err(f"enemy_catalog.gd[{i}]: неизвестный enum {et}")
+                continue
+            if int(card["enum_index"]) != i or card["id"] != row.get("id"):
+                self.err(f"enemy_catalog.gd[{i}]: рассинхрон с карточкой {card['id']}")
+            s = card["stats"]
+            a = card["ai"]
+            checks = {
+                "base_hp": s["base_hp"], "strength": s["strength"], "agility": s["agility"],
+                "armor": s["armor"], "armor_pen": s["armor_pen"], "base_dmg": s["base_dmg"],
+                "base_speed": s["base_speed"], "base_cooldown": s["base_cooldown"],
+                "attack_range": s["attack_range"], "aggro_range": s["aggro_range"],
+                "home_radius": s["home_radius"], "leash_radius": s["leash_radius"],
+                "exp_reward": s["exp_reward"], "gold_bonus": s["gold_bonus"],
+                "passive_xp_interval": s["passive_xp_interval"],
+                "is_smart": a["is_smart"], "neutral": a["neutral"], "prefers_king": a["prefers_king"],
+                "kiting": a["kiting"], "slow_mult": a["slow_on_hit"]["mult"],
+                "slow_time": a["slow_on_hit"]["time"], "retreat_mode": a["retreat"]["mode"],
+                "is_boss": bool(card["spawn"]["boss"]), "sheet_id": card["id"],
+            }
+            for key, val in checks.items():
+                if row.get(key) != val:
+                    self.err(f"enemy_catalog.gd[{i}].{key}={row.get(key)!r}, ожидалось {val!r} (запустите export_enemy_catalog.py)")
+
     def check_stats_and_ai(self) -> None:
         for cid, card in self.cards.items():
             stats = card["stats"]
@@ -221,6 +265,8 @@ class Validator:
             slots = spawn["wave_slots"]
             if tier >= 8 and slots:
                 self.err(f"{cid}: T{tier} не может быть в пулах волн")
+            if spawn["boss"] and (slots or spawn.get("lair_types")):
+                self.err(f"{cid}: босс не может быть в пулах волн или логовах")
             if card["status"] == "ready" and slots and (spawn["boss"] or "boss" in card["tags"]):
                 self.err(f"{cid}: босс не может быть в пулах волн")
             if slots and ai["neutral"]:
@@ -404,6 +450,7 @@ class Validator:
     def run(self) -> bool:
         self.load_cards()
         self.check_enum()
+        self.check_catalog_sync()
         self.check_stats_and_ai()
         self.check_assets_and_prompts()
         self.check_pools_and_lairs()

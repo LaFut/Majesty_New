@@ -31,6 +31,7 @@ const Generator = preload("res://scripts/world/world_generator.gd")
 const EnemySpawner = preload("res://scripts/tactical/enemy_spawner.gd")
 const RegionLoader = preload("res://scripts/tactical/region_loader.gd")
 const TalentTreesScript = preload("res://scripts/talent_trees.gd")
+const EnemyCatalog = preload("res://scripts/enemy_catalog.gd")
 var mission: Mission
 var expedition = null
 var paused: bool = false
@@ -2157,6 +2158,22 @@ func _spawn_biome_inhabitants() -> void:
 	var pbr := map.get_random_walkable_in_biome(rng, "rocky_ridge")
 	if pbr != Vector2.ZERO and pbr.distance_to(king.global_position) > 220.0:
 		_spawn_enemy_home(Enemy.EnemyType.BRUTE, pbr, pbr, [])
+	# P0/P1 этап A: новые T1–T2 монстры в биом-населении (без волн).
+	for _i in range(2):
+		var ph := map.get_random_walkable_in_biome(rng, "meadow")
+		if ph != Vector2.ZERO and ph.distance_to(king.global_position) > 180.0:
+			_spawn_enemy_home(Enemy.EnemyType.FIELD_HARRIER, ph, ph, [])
+	for _i in range(2):
+		var pm := map.get_random_walkable_in_biome(rng, "dark_forest")
+		if pm != Vector2.ZERO and pm.distance_to(king.global_position) > 200.0:
+			_spawn_enemy_home(Enemy.EnemyType.MUSHROOM_SPROUT, pm, pm, [], true)
+	for _i in range(1):
+		var ps := map.get_random_walkable_in_biome(rng, "meadow")
+		if ps != Vector2.ZERO and ps.distance_to(king.global_position) > 220.0:
+			_spawn_enemy_home(Enemy.EnemyType.WANDERING_SCARECROW, ps, ps, [])
+	var pst := map.get_random_walkable_in_biome(rng, "meadow")
+	if pst != Vector2.ZERO and pst.distance_to(king.global_position) > 240.0:
+		_spawn_enemy_home(Enemy.EnemyType.STRAW_GOLEM, pst, pst, [])
 
 func _record_map_report() -> void:
 	if map == null or not map.has_method("get_generation_report"):
@@ -2735,19 +2752,7 @@ func on_enemy_died(e: Node, killer: Node = null) -> void:
 		var strv: int = e.strength if "strength" in e else 1
 		drop_amount = 3 + lvl * 2 + strv
 		if "enemy_type" in e:
-			match e.enemy_type:
-				Enemy.EnemyType.RAT:
-					drop_amount += 1
-				Enemy.EnemyType.ARCHER:
-					drop_amount += 4
-				Enemy.EnemyType.BRUTE:
-					drop_amount += 8
-				Enemy.EnemyType.WILD_BOAR:
-					drop_amount += 2
-				Enemy.EnemyType.FOREST_SPIDER:
-					drop_amount += 2
-				Enemy.EnemyType.ROAD_RAIDER:
-					drop_amount += 5
+			drop_amount += int(EnemyCatalog.def_for(int(e.enemy_type)).get("gold_bonus", 0))
 		# M1: мясо с убитых по таблице (пауки и крысы стоянки исключены; привязанные к логову — шанс ×0.6).
 		_drop_meat_for_enemy(e)
 		_spawn_gold_drop(e.global_position, drop_amount)

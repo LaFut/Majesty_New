@@ -3,7 +3,7 @@
   "id": "enemy_drowned_one",
   "enemy_type": "DROWNED_ONE",
   "enum_index": 10,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Утопленник-бродяга",
   "biome": "bog",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 3,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "needs_work",
   "role": "grappler",
   "tags": [

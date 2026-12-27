@@ -1,0 +1,38 @@
+{
+  "name": "enemy_bog_kraken",
+  "category": "enemies",
+  "style": "AI-generated (GK_Arts_Reserv, нативный лист адаптирован под клетку 96)",
+  "cell": [
+    96,
+    96
+  ],
+  "columns": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "rows": [
+    "idle",
+    "move",
+    "run",
+    "attack",
+    "shot",
+    "sniff",
+    "flee",
+    "rest"
+  ],
+  "grid": [
+    4,
+    8
+  ],
+  "pivot": "bottom-center",
+  "pivot_ratio": [
+    0.5,
+    0.89
+  ],
+  "transparent": true,
+  "order": "row-major, column = facing, row = action",
+  "source": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bog_kraken/enemy_bog_kraken_sheet.png",
+  "notes": "Сгенерировано tools/art/resize_bestiary_sheets.py из нативного листа 4×8."
+}

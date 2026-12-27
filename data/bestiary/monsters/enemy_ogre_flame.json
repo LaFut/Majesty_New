@@ -3,7 +3,7 @@
   "id": "enemy_ogre_flame",
   "enemy_type": "OGRE_FLAME",
   "enum_index": 15,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Огр-камнелом",
   "biome": "rocky_ridge",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 5,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "needs_work",
   "role": "brute",
   "tags": [

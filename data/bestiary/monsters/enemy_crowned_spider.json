@@ -3,7 +3,7 @@
   "id": "enemy_crowned_spider",
   "enemy_type": "CROWNED_SPIDER",
   "enum_index": 22,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Король пауков",
   "biome": "dark_forest",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 9,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "needs_work",
   "role": "boss",
   "tags": [
@@ -24,14 +24,14 @@
     "needs_decision"
   ],
   "description_ru": "Король пауков: босс-засадник тёмного леса с паутиной-замедлением, высокой броней и скоростью; призыв паучат в v2.",
-  "design_notes_ru": "T9 уникальный босс-засадник: 340 HP/36 dmg/броня 4/pen 4/скорость 78 (×2 HP и ×1.5 урона); паутина замедляет, призыв паучат в v2. Ассет требует решения T9 Король пауков / T3 Грязекраб.",
+  "design_notes_ru": "T9 уникальный босс: 420 HP/42 dmg (поднят повторно); не в волнах/логовах.",
   "stats": {
-    "base_hp": 328,
+    "base_hp": 408,
     "strength": 12,
     "agility": 10,
     "armor": 4,
     "armor_pen": 4,
-    "base_dmg": 30,
+    "base_dmg": 36,
     "base_speed": 68,
     "base_cooldown": 1.2,
     "attack_range": 18,

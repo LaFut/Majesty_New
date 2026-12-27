@@ -3,7 +3,7 @@
   "id": "enemy_goliath_snail",
   "enemy_type": "GOLIATH_SNAIL",
   "enum_index": 21,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Голиаф-улитка",
   "biome": "meadow",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 8,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "needs_work",
   "role": "siege_boss",
   "tags": [
@@ -22,14 +22,14 @@
     "meadow"
   ],
   "description_ru": "Голиаф-улитка лугов: осадный босс-стена с огромным запасом HP, слизью-замедлением и медленным давлением.",
-  "design_notes_ru": "T8 осадный уникальный босс: 260 HP/27 dmg/броня 3/скорость 30 (×2.5 HP и ×1.5 урона) — POI-страж, а не преследователь; кислотная дорожка в v2.",
+  "design_notes_ru": "T8 уникальный босс: 320 HP/32 dmg (поднят повторно); не в волнах/логовах.",
   "stats": {
-    "base_hp": 250,
+    "base_hp": 310,
     "strength": 10,
     "agility": 1,
     "armor": 3,
     "armor_pen": 0,
-    "base_dmg": 22,
+    "base_dmg": 27,
     "base_speed": 29,
     "base_cooldown": 1.72,
     "attack_range": 26,

@@ -3,7 +3,7 @@
   "id": "enemy_field_harrier",
   "enemy_type": "FIELD_HARRIER",
   "enum_index": 6,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Полевой сарычок",
   "biome": "meadow",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 1,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "accepted",
   "role": "skirmisher",
   "tags": [

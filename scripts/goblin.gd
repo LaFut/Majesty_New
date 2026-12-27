@@ -3581,15 +3581,19 @@ func take_damage(amount: int, _attacker: Node = null) -> void:
 	if hp > 0 and _attacker != null and is_instance_valid(_attacker) and _is_hostile_human_target(_attacker):
 		if _raid_village != null and (state == State.LOOTING or state == State.MOVE_TO_TARGET):
 			_abort_loot(true)
-	# статус от лесного паука / кабана
+	# статус от врага: slow_on_hit из каталога (паук/кабан/слизни/кракен и т.д.)
 	if _attacker != null and is_instance_valid(_attacker) and ("enemy_type" in _attacker):
-		var et := int(_attacker.enemy_type)
-		if et == 4: # FOREST_SPIDER (паук)
-			slow_timer = maxf(slow_timer, 2.0)
-			slow_mult = 0.7
-		if et == 3: # WILD_BOAR (кабан)
-			slow_timer = maxf(slow_timer, 0.8)
-			slow_mult = minf(slow_mult, 0.85)
+		if "slow_time_on_hit" in _attacker and float(_attacker.slow_time_on_hit) > 0.0:
+			slow_timer = maxf(slow_timer, float(_attacker.slow_time_on_hit))
+			slow_mult = minf(slow_mult, float(_attacker.slow_mult_on_hit))
+		else:
+			var et := int(_attacker.enemy_type)
+			if et == 4:
+				slow_timer = maxf(slow_timer, 2.0)
+				slow_mult = minf(slow_mult, 0.7)
+			if et == 3:
+				slow_timer = maxf(slow_timer, 0.8)
+				slow_mult = minf(slow_mult, 0.85)
 	var main_node := get_parent()
 	if main_node != null and main_node.has_method("spawn_damage_number"):
 		main_node.spawn_damage_number(global_position + Vector2(0, -18), reduced, Color(1.0,0.5,0.3))

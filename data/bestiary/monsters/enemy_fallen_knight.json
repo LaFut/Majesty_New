@@ -3,7 +3,7 @@
   "id": "enemy_fallen_knight",
   "enemy_type": "FALLEN_KNIGHT",
   "enum_index": 19,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Падший рыцарь-труп",
   "biome": "meadow",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 7,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "accepted",
   "role": "elite_boss",
   "tags": [
@@ -23,14 +23,14 @@
     "meadow"
   ],
   "description_ru": "Падший рыцарь-труп — уникальный босс старого поля боя: тяжёлый пехотинец со щитом, высокой бронёй и медленным разворотом; не отступает.",
-  "design_notes_ru": "T7 уникальный POI-босс: 165 HP/21 dmg/броня 3/pen 2 (×2.5 HP и ×1.5 урона к рядовому T7), не в волнах; арена — старое поле боя.",
+  "design_notes_ru": "T7 уникальный босс: 200 HP/25 dmg (поднят повторно); не в волнах/логовах.",
   "stats": {
-    "base_hp": 155,
+    "base_hp": 190,
     "strength": 10,
     "agility": 2,
     "armor": 3,
     "armor_pen": 2,
-    "base_dmg": 16,
+    "base_dmg": 20,
     "base_speed": 34,
     "base_cooldown": 1.24,
     "attack_range": 22,

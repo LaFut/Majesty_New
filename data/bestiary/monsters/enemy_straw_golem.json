@@ -3,7 +3,7 @@
   "id": "enemy_straw_golem",
   "enemy_type": "STRAW_GOLEM",
   "enum_index": 11,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Соломенный голем",
   "biome": "meadow",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 4,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "accepted",
   "role": "tank",
   "tags": [

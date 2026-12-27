@@ -4,8 +4,9 @@ class_name Enemy
 
 const SpriteStorage = preload("res://scripts/sprite_storage.gd")
 const NavigationScript = preload("res://scripts/navigation.gd")
+const EnemyCatalog = preload("res://scripts/enemy_catalog.gd")
 
-enum EnemyType { RAT, ARCHER, BRUTE, WILD_BOAR, FOREST_SPIDER, ROAD_RAIDER }
+enum EnemyType { RAT, ARCHER, BRUTE, WILD_BOAR, FOREST_SPIDER, ROAD_RAIDER, FIELD_HARRIER, MUSHROOM_SPROUT, WANDERING_SCARECROW, BONE_SLIME, DROWNED_ONE, STRAW_GOLEM, SICKLE_BANDIT, SHADOW_ARCHER, MUD_ELEMENTAL, OGRE_FLAME, ROT_SAPLING, MOSS_TROLL, FALLEN_DRUID, FALLEN_KNIGHT, BONE_DRAGONKIN, GOLIATH_SNAIL, CROWNED_SPIDER, BOG_KRAKEN }
 enum EnemyState { HOME_IDLE, WANDER_HOME, SLEEP, PATROL, GUARD, ALERT, CHASE, RETURN_HOME, ROAM, RETREAT }
 
 @export var enemy_type: EnemyType = EnemyType.RAT
@@ -112,14 +113,7 @@ func setup(_map: Node, _king: Node, _world: Node, home: Vector2 = Vector2.ZERO, 
 	_enter_state(_default_idle_state())
 
 func _enemy_sheet_id() -> String:
-	match enemy_type:
-		EnemyType.RAT: return "enemy_rat"
-		EnemyType.ARCHER: return "enemy_archer"
-		EnemyType.BRUTE: return "enemy_brute"
-		EnemyType.WILD_BOAR: return "enemy_wild_boar"
-		EnemyType.FOREST_SPIDER: return "enemy_forest_spider"
-		EnemyType.ROAD_RAIDER: return "enemy_road_raider"
-	return "enemy_rat"
+	return EnemyCatalog.sheet_id(int(enemy_type))
 
 func _load_sprite_texture() -> Texture2D:
 	var cid: String = _enemy_sheet_id()
@@ -151,7 +145,7 @@ func _sprite_action_row() -> int:
 			if _target != null and is_instance_valid(_target):
 				var d: float = global_position.distance_to(_target.global_position)
 				if d <= attack_range + 16.0:
-					if (enemy_type == EnemyType.ARCHER or enemy_type == EnemyType.ROAD_RAIDER) and d > 42.0:
+					if attack_range > 60.0 and d > 42.0:
 						return 4
 					return 3
 			return 1
@@ -213,6 +207,18 @@ var _base_move_speed: float = 55.0
 var _base_attack_cooldown: float = 1.0
 var _base_exp_reward: int = 10
 var provoked: bool = false
+var prefers_king: bool = false
+var kiting_mode: String = "none"
+var kite_min_range: float = 0.0
+var slow_mult_on_hit: float = 1.0
+var slow_time_on_hit: float = 0.0
+var charge_speed_mult: float = 1.0
+var regen_pct_per_sec: float = 0.0
+var retreat_mode_cfg: String = "default"
+var retreat_ratio_cfg: float = 0.3
+var gold_bonus: int = 0
+var passive_interval_cfg: float = 45.0
+var is_boss: bool = false
 var neutral: bool = false
 # Множители, которые сохраняются при пересчёте статов (давление мира / крысы стоянки)
 var hp_mult: float = 1.0
@@ -234,35 +240,34 @@ func _apply_type_stats() -> void:
 	neutral = false
 	provoked = false
 	armor_pen = 0
-	match enemy_type:
-		EnemyType.RAT:
-			_base_move_speed = 58.0; _base_max_hp = 12; _base_attack_damage = 2; attack_range = 16.0; _base_attack_cooldown = 0.7; aggro_range = 180.0
-			strength = 2; agility = 5; armor = 0; _base_exp_reward = 8
-			home_radius = 90.0; leash_radius = 220.0; is_smart = false
-		EnemyType.ARCHER:
-			_base_move_speed = 36.0; _base_max_hp = 16; _base_attack_damage = 5; attack_range = 140.0; _base_attack_cooldown = 1.4; aggro_range = 260.0
-			strength = 4; agility = 3; armor = 1; _base_exp_reward = 14
-			home_radius = 120.0; leash_radius = 320.0; is_smart = true
-		EnemyType.BRUTE:
-			_base_move_speed = 32.0; _base_max_hp = 40; _base_attack_damage = 8; attack_range = 20.0; _base_attack_cooldown = 1.2; aggro_range = 300.0
-			strength = 7; agility = 1; armor = 3; _base_exp_reward = 25
-			home_radius = 110.0; leash_radius = 280.0; is_smart = false
-			armor_pen = 2
-		EnemyType.WILD_BOAR:
-			_base_move_speed = 72.0; _base_max_hp = 28; _base_attack_damage = 6; attack_range = 14.0; _base_attack_cooldown = 0.9; aggro_range = 90.0
-			strength = 5; agility = 4; armor = 1; _base_exp_reward = 18
-			home_radius = 120.0; leash_radius = 260.0; is_smart = false
-			neutral = true
-		EnemyType.FOREST_SPIDER:
-			_base_move_speed = 92.0; _base_max_hp = 16; _base_attack_damage = 5; attack_range = 14.0; _base_attack_cooldown = 0.8; aggro_range = 140.0
-			strength = 3; agility = 6; armor = 0; _base_exp_reward = 16
-			home_radius = 70.0; leash_radius = 220.0; is_smart = false
-			armor_pen = 2
-		EnemyType.ROAD_RAIDER:
-			_base_move_speed = 62.0; _base_max_hp = 18; _base_attack_damage = 5; attack_range = 170.0; _base_attack_cooldown = 1.3; aggro_range = 240.0
-			strength = 4; agility = 4; armor = 1; _base_exp_reward = 16
-			home_radius = 150.0; leash_radius = 340.0; is_smart = true
-			armor_pen = 1
+	var d: Dictionary = EnemyCatalog.def_for(int(enemy_type))
+	_base_move_speed = float(d.get("base_speed", 55.0))
+	_base_max_hp = int(d.get("base_hp", 18))
+	_base_attack_damage = int(d.get("base_dmg", 4))
+	attack_range = float(d.get("attack_range", 18.0))
+	_base_attack_cooldown = float(d.get("base_cooldown", 1.0))
+	aggro_range = float(d.get("aggro_range", 220.0))
+	strength = int(d.get("strength", 2))
+	agility = int(d.get("agility", 2))
+	armor = int(d.get("armor", 0))
+	armor_pen = int(d.get("armor_pen", 0))
+	_base_exp_reward = int(d.get("exp_reward", 10))
+	home_radius = float(d.get("home_radius", 120.0))
+	leash_radius = float(d.get("leash_radius", 260.0))
+	is_smart = bool(d.get("is_smart", false))
+	neutral = bool(d.get("neutral", false))
+	prefers_king = bool(d.get("prefers_king", false))
+	kiting_mode = str(d.get("kiting", "none"))
+	kite_min_range = float(d.get("kite_min_range", 0.0))
+	slow_mult_on_hit = float(d.get("slow_mult", 1.0))
+	slow_time_on_hit = float(d.get("slow_time", 0.0))
+	charge_speed_mult = float(d.get("charge_speed_mult", 1.0))
+	regen_pct_per_sec = float(d.get("regen_pct_per_sec", 0.0))
+	retreat_mode_cfg = str(d.get("retreat_mode", "default"))
+	retreat_ratio_cfg = float(d.get("retreat_ratio", 0.3))
+	gold_bonus = int(d.get("gold_bonus", 0))
+	passive_interval_cfg = float(d.get("passive_xp_interval", 45.0))
+	is_boss = bool(d.get("is_boss", false))
 	_recalc_stats()
 
 func _recalc_stats() -> void:
@@ -277,14 +282,7 @@ func _recalc_stats() -> void:
 	exp_reward = _base_exp_reward + (level - 1) * 5
 
 func passive_xp_rate() -> float:
-	var base_interval: float = 45.0
-	match enemy_type:
-		EnemyType.RAT: base_interval = 30.0
-		EnemyType.ARCHER: base_interval = 45.0
-		EnemyType.BRUTE: base_interval = 60.0
-		EnemyType.WILD_BOAR: base_interval = 40.0
-		EnemyType.FOREST_SPIDER: base_interval = 35.0
-		EnemyType.ROAD_RAIDER: base_interval = 50.0
+	var base_interval: float = passive_interval_cfg
 	if lair_id >= 0:
 		base_interval *= 0.75
 	if lair != null and is_instance_valid(lair) and lair.has_method("is_leader") and lair.is_leader(self):
@@ -917,7 +915,7 @@ func _think() -> void:
 		if role == "raider":
 			effective_leash = maxf(effective_leash, 1200.0)
 		if global_position.distance_to(home_pos) > effective_leash:
-			var allow_overleash := (enemy_type == EnemyType.BRUTE and _target != null and is_instance_valid(_target) and _target == king and global_position.distance_to(king.global_position) < 120.0)
+			var allow_overleash := (prefers_king and role != "guard" and _target != null and is_instance_valid(_target) and _target == king and global_position.distance_to(king.global_position) < 120.0)
 			if not allow_overleash:
 				_target = null
 				if role == "sally" and roam_radius > 0.0:
@@ -1109,7 +1107,7 @@ func _sense_target() -> Node2D:
 	if king != null and is_instance_valid(king):
 		var dk: float = global_position.distance_to(king.global_position)
 		if dk < r:
-			if (enemy_type == EnemyType.BRUTE and role != "guard") or hunts_king:
+			if (prefers_king and role != "guard") or hunts_king:
 				return king
 			if best == null and not (neutral and not provoked):
 				best = king

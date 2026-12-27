@@ -3,7 +3,7 @@
   "id": "enemy_moss_troll",
   "enemy_type": "MOSS_TROLL",
   "enum_index": 17,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Заросший тролль",
   "biome": "meadow",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 6,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "accepted",
   "role": "regen_tank",
   "tags": [

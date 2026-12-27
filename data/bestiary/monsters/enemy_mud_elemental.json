@@ -3,7 +3,7 @@
   "id": "enemy_mud_elemental",
   "enemy_type": "MUD_ELEMENTAL",
   "enum_index": 14,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Илистый элементаль",
   "biome": "bog",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 5,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "needs_work",
   "role": "controller_tank",
   "tags": [

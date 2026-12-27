@@ -3,7 +3,7 @@
   "id": "enemy_bone_slime",
   "enemy_type": "BONE_SLIME",
   "enum_index": 9,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Лесной вор-слизень",
   "biome": "dark_forest",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 3,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "accepted",
   "role": "controller",
   "tags": [

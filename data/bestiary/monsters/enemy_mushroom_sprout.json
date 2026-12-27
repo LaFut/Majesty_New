@@ -3,7 +3,7 @@
   "id": "enemy_mushroom_sprout",
   "enemy_type": "MUSHROOM_SPROUT",
   "enum_index": 7,
-  "enum_status": "planned_append_only",
+  "enum_status": "existing",
   "name_ru": "Грибной шмыг",
   "biome": "dark_forest",
   "biomes": [
@@ -11,7 +11,7 @@
   ],
   "tier": 1,
   "status": "ready",
-  "in_game": false,
+  "in_game": true,
   "asset_status": "accepted",
   "role": "ranged_controller",
   "tags": [

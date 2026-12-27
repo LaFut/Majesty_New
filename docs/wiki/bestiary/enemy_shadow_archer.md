@@ -2,9 +2,9 @@
 
 [← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · Биомы: [Тёмный лес](../Bestiary-dark_forest.md) · [Ростер](../MonsterRoster.md)
 
-**Tier 4** · роль: **ranged_damage** · статус: **готов (не внедрён)** · ассет: **принят** · в игре: **нет**
+**Tier 4** · роль: **ranged_damage** · статус: **готов (не внедрён)** · ассет: **принят** · в игре: **да**
 
-`enemy_type`: `SHADOW_ARCHER` (индекс 13, planned_append_only)
+`enemy_type`: `SHADOW_ARCHER` (индекс 13, existing)
 
 ## Описание
 
