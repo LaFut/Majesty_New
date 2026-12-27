@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/balance.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+raid_chance = 22
+guarded_raid_chance = 4
+interception_chance = 45
+raid_cooldown = 4
+hunt_chance = 55
+bandit_hunt_chance = 25
+fortification_cost = 6
+training_limit = 3
+construction_cost = 3
+drill_cost = 3
+militia_health = 3
+militia_damage = 1

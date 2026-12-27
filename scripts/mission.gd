@@ -10,6 +10,10 @@ var result := Journey.Result.new()
 var goal: int
 
 var journey: Journey
+const Living = preload("res://scripts/living_world.gd")
+const RaidController = preload("res://scripts/tactical/raid_controller.gd")
+var local := Journey.State.Region.new()
+var patrols := RaidController.new()
 var region: Dictionary
 var destination: Vector2
 var finish: Vector2
@@ -27,6 +31,9 @@ var _panel_world: Node = null
 func _init(run: Journey) -> void:
 	journey = run
 	region = run.nodes[run.active]
+	if run.living != null:
+		result.living = run.living.fork()
+		local = result.living.regions[run.active]
 	goal = run.goal(run.active)
 	profile.biome = region.biome
 	profile.require_crossing = goal == Goal.CROSSING
@@ -169,3 +176,34 @@ func _draw() -> void:
 	draw_arc(destination, 37, 0, TAU, 48, gold, 3.0, true)
 	draw_rect(Rect2(destination + Vector2(-63,-69), Vector2(126,28)), Color("192d2b"))
 	draw_string(ThemeDB.fallback_font, destination + Vector2(-63,-49), marker, HORIZONTAL_ALIGNMENT_CENTER, 126, 17, gold)
+
+func capture(world) -> void:
+	for village in world.villages:
+		village.capture_farm()
+
+func update_living_world(world, delta: float) -> void:
+	if result.living == null or not world.is_sim_active():
+		return
+	patrols.update(world)
+	var state := result.living
+	if state.elapsed + delta + 0.00000001 < Living.PERIOD:
+		state.elapsed += delta
+		return
+	capture(world)
+	Living.advance(state, journey.nodes, delta, region.id, _apply_turn.bind(world))
+
+func _apply_turn(world) -> void:
+	var state := result.living
+	for village in world.villages:
+		village.apply_harvest()
+	for camp in world.lairs:
+		camp.apply_training()
+	for event in local.events.duplicate():
+		if event.kind == "raid_order":
+			patrols.send_raid(world, local.villages[event.subject])
+	for id in [region.id] + region.next:
+		var events: Array = state.regions[id].events
+		for i in range(events.size()-1,-1,-1):
+			if not events[i].text.is_empty():
+				world._show_note(journey.nodes[id].title + " · " + events[i].text)
+				return

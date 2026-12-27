@@ -91,6 +91,9 @@ func _get_arg(name: String, default_val: String) -> String:
 	return default_val
 
 func _init() -> void:
+	_run_bot()
+
+func _run_bot() -> void:
 	seed_val = int(_get_arg("seed", "101"))
 	mode = _get_arg("mode", "balanced").to_lower()
 	if not MODES.has(mode):

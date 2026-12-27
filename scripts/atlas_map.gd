@@ -7,6 +7,7 @@ const INK := Color("182f2a")
 const PAPER := Color("ffedbf")
 
 signal chosen(id: int)
+signal inspected(id: int)
 var run: Journey
 var selected: int
 var polygons := {}
@@ -24,12 +25,16 @@ func _line(a: Vector2, b: Vector2) -> PackedVector2Array:
 	return result
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		for id in run.choices():
-			if polygons.has(id) and Geometry2D.is_point_in_polygon(event.position, polygons[id]):
+	if not event is InputEventMouseButton or not event.pressed or event.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		return
+	for id in range(1,run.nodes.size()):
+		if polygons.has(id) and Geometry2D.is_point_in_polygon(event.position, polygons[id]):
+			if event.button_index == MOUSE_BUTTON_LEFT and id in run.choices():
 				chosen.emit(id)
-				accept_event()
-				return
+			else:
+				inspected.emit(id)
+			accept_event()
+			return
 
 func _land(n: Dictionary) -> void:
 	var a: Rect2 = n.area
@@ -90,6 +95,13 @@ func _draw() -> void:
 			else:
 				for k in range(1,path.size(),3):
 					draw_line(path[k-1],path[mini(k+1,path.size()-1)],PAPER,4,true)
+	if run.living != null:
+		for trip in run.living.trips:
+			var src: Rect2 = run.nodes[mini(trip.a,trip.b)].area
+			var dst: Rect2 = run.nodes[maxi(trip.a,trip.b)].area
+			var center := _point(Vector2(src.end.x,(maxf(src.position.y,dst.position.y)+minf(src.end.y,dst.end.y))/2))
+			draw_circle(center,11,INK)
+			draw_string(ThemeDB.fallback_font,center+Vector2(-10,5),"→" if trip.a < trip.b else "←",HORIZONTAL_ALIGNMENT_CENTER,20,16,PAPER)
 	for n in run.nodes:
 		var p := _point(n.area.get_center())
 		var available := run.choices().has(n.id)
@@ -101,4 +113,12 @@ func _draw() -> void:
 			draw_string(ThemeDB.fallback_font,p+Vector2(-19,7),str(n.stage),HORIZONTAL_ALIGNMENT_CENTER,38,20,PAPER)
 		_text(p+Vector2(0,-35),Journey.BIOMES[n.biome][0],15)
 		_text(p+Vector2(0,50),n.title,17)
+		if n.id > 0 and run.living != null:
+			var r: Journey.State.Region = run.living.regions[n.id]
+			var risk := r.dangerous()
+			var dot := p + Vector2(21, -17)
+			draw_circle(dot,9,INK)
+			draw_circle(dot,7,Color("fa8962") if risk else Color("a9de86"))
+			if risk:
+				draw_string(ThemeDB.fallback_font,dot+Vector2(-7,5),"!",HORIZONTAL_ALIGNMENT_CENTER,14,14,INK)
 	draw_rect(Rect2(Vector2.ZERO,size),Color("c69856"),false,3)

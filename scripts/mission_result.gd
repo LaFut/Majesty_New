@@ -1,6 +1,8 @@
 extends RefCounted
 class_name MissionResult
 ## Игровые последствия одной попытки. Повтор создаёт новый результат.
+const State = preload("res://scripts/world/world_state.gd")
+var living: State
 var won := false
 var gold := 0
 var leaders: Array[Dictionary] = []

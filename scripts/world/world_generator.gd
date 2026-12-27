@@ -1,0 +1,297 @@
+extends RefCounted
+## Одинаковая расстановка в атласе и бою. Генератор не добавляет узлы в дерево.
+const Terrain = preload("res://scripts/map_generator.gd")
+const Layout = preload("res://scripts/world/village_layout.gd")
+const State = preload("res://scripts/world/world_state.gd")
+const Profile = preload("res://scripts/map_profile.gd")
+const Goal = preload("res://scripts/campaign_definition.gd").Goal
+
+var map: Terrain
+var tile_size: int
+var title: String
+var villages: Array[Dictionary] = []
+var lairs: Array[State.LairData] = []
+var skipped: Array[Dictionary] = []
+
+func _init(terrain: Terrain, region_title := "") -> void:
+	map = terrain
+	tile_size = map.tile_size
+	title = region_title
+
+static func campaign(run) -> State:
+	var state := State.new()
+	for id in range(1,run.nodes.size()):
+		var terrain := Terrain.new()
+		terrain.map_seed = run.nodes[id].map_seed
+		terrain.profile = Profile.new()
+		terrain.profile.biome = run.nodes[id].biome
+		terrain.profile.require_crossing = run.goal(id) == Goal.CROSSING
+		terrain.generate()
+		var plan = new(terrain, run.nodes[id].title)
+		plan.generate()
+		state.regions[id] = plan.initial_state()
+		terrain.free()
+	return state
+
+func initial_state() -> State.Region:
+	var region := State.Region.new()
+	for site in villages:
+		var v := State.VillageData.new()
+		v.id = site.id
+		v.name = site.name
+		v.pos = site.pos
+		v.base = site.peasants
+		v.families = v.base
+		v.grain = 12 if site.rich else (4 if v.base == 3 else 8)
+		region.villages[v.id] = v
+	for camp in lairs:
+		region.lairs[camp.id] = camp
+	return region
+
+func generate() -> void:
+	_spawn_villages()
+	var lair_defs: Array = [
+		{"type": "rat_nest", "biomes": ["meadow", "old_road"]},
+		{"type": "bandit_camp", "biomes": ["dark_forest", "old_road"]},
+		{"type": "brute_den", "biomes": ["rocky_ridge"]},
+	]
+	var count: int = mini(10, 5 + int(round((_world_scale() - 1.0) * 5.0)))
+	for i in range(count):
+		var t: float = 0.20 + 0.68 * (float(i) / float(maxi(1, count - 1)))
+		var def: Dictionary = lair_defs[i % lair_defs.size()]
+		var p: Vector2 = _find_poi_spot(t, i, def["biomes"])
+		if p == Vector2.ZERO:
+			p = _find_poi_spot(t, i, [])
+		if p != Vector2.ZERO:
+			var camp := State.LairData.new(lairs.size()+1, _snap_world_pos(p), def.type)
+			lairs.append(camp)
+			map.reserve_site("lair:" + camp.kind, map.world_to_grid(camp.pos), 4)
+
+func footprint_clear(pos: Vector2) -> bool:
+	# Текстура логова — 88×88 (Rect2(-44,-56,88,88)): центр и соседние клетки
+	# под спрайтом должны быть проходимыми, чтобы логово не «наезжало» на горы.
+	if map == null:
+		return true
+	var c: Vector2i = map.world_to_grid(pos)
+	for dy in range(-2, 2):
+		for dx in range(-1, 2):
+			if not map.is_walkable(Vector2i(c.x + dx, c.y + dy)):
+				return false
+	return true
+
+func _find_poi_spot(t: float, index: int = 0, preferred_biomes: Array = []) -> Vector2:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = map.map_seed + int(t * 1000) + index * 131
+	var sc := _world_scale()
+	var start_w: Vector2 = map.grid_to_world(map.start_cell) + Vector2(tile_size/2.0,tile_size/2.0)
+	var finish_w: Vector2 = map.grid_to_world(map.finish_cell) + Vector2(tile_size/2.0,tile_size/2.0)
+	var route_pts: PackedVector2Array = map.get_route_world() if map != null and map.has_method("get_route_world") else PackedVector2Array()
+	if route_pts.is_empty():
+		route_pts = PackedVector2Array([start_w, finish_w])
+	var side: float = 1.0 if (index % 2 == 0) else -1.0
+	for attempt in range(260):
+		var tt: float = clampf(t + rng.randf_range(-0.06, 0.06), 0.08, 0.92)
+		var sample: Array = _route_sample(tt, route_pts)
+		var base: Vector2 = sample[0]
+		var route_dir: Vector2 = sample[1]
+		var perp: Vector2 = Vector2(-route_dir.y, route_dir.x)
+		var off: Vector2
+		if attempt < 180:
+			if attempt > 0 and attempt % 45 == 0:
+				side = -side
+			# Вбок от тракта: логова стоят на флангах в своих биомах, а не на линии движения короля.
+			off = perp * side * rng.randf_range(280.0 * sc, 520.0 * sc) + route_dir * rng.randf_range(-140.0 * sc, 140.0 * sc)
+		else:
+			off = Vector2(rng.randf_range(-360.0 * sc, 360.0 * sc), rng.randf_range(-360.0 * sc, 360.0 * sc))
+		var pos: Vector2 = _snap_world_pos(base + off)
+		if not footprint_clear(pos):
+			continue
+		var cell: Vector2i = map.world_to_grid(pos)
+		if map.has_method("get_route_distance_cell") and map.get_route_distance_cell(cell) < 8:
+			continue
+		if map.has_method("is_site_reserved") and map.is_site_reserved(cell, 2):
+			continue
+		if not preferred_biomes.is_empty():
+			var b_here: String = map.get_biome_at_cell(cell)
+			if not preferred_biomes.has(b_here):
+				continue
+		if pos.distance_to(start_w) < 170 * sc or pos.distance_to(finish_w) < 170 * sc:
+			continue
+		# Не ставим логова слишком близко друг к другу и к деревням.
+		var min_sep: float = (230.0 if attempt < 180 else 150.0) * sc
+		var too_close: bool = false
+		for l: Variant in lairs:
+			if pos.distance_to(l.pos) < min_sep:
+				too_close = true
+				break
+		if not too_close:
+			for vv: Variant in villages:
+				if pos.distance_to(vv.pos) < 200.0 * sc:
+					too_close = true
+					break
+		if too_close:
+			continue
+		return pos
+	# Фолбэк для регионов в стороне от тракта (например, кряж): ищем клетку в нужном биоме,
+	# достижимую от маршрута по сети дорог AStar.
+	if not preferred_biomes.is_empty():
+		var route_mid: Vector2 = map.sample_route(0.5)[0] if map.has_method("sample_route") else (start_w + finish_w) * 0.5
+		for _try in range(320):
+			var cell2 := Vector2i(rng.randi_range(5, map.map_width - 6), rng.randi_range(5, map.map_height - 6))
+			if not map.is_walkable(cell2):
+				continue
+			if not preferred_biomes.has(map.get_biome_at_cell(cell2)):
+				continue
+			if map.has_method("get_route_distance_cell") and map.get_route_distance_cell(cell2) < 6:
+				continue
+			if map.has_method("is_site_reserved") and map.is_site_reserved(cell2, 3):
+				continue
+			var pos2: Vector2 = map.grid_to_world(cell2) + Vector2(tile_size / 2.0, tile_size / 2.0)
+			if not footprint_clear(pos2):
+				continue
+			if pos2.distance_to(start_w) < 170 * sc or pos2.distance_to(finish_w) < 170 * sc:
+				continue
+			var close2: bool = false
+			for l2: Variant in lairs:
+				if pos2.distance_to(l2.pos) < 200.0 * sc:
+					close2 = true
+					break
+			if not close2:
+				for vv2: Variant in villages:
+					if pos2.distance_to(vv2.pos) < 180.0 * sc:
+						close2 = true
+						break
+			if close2:
+				continue
+			if map.has_method("get_path_world") and not map.get_path_world(pos2, route_mid).is_empty():
+				return pos2
+	return Vector2.ZERO
+
+func clear_pos_near(pos: Vector2, radius_cells: int = 10) -> Vector2:
+	var base: Vector2i = map.world_to_grid(pos)
+	var best := Vector2.ZERO
+	var best_d: float = 1e18
+	for dy in range(-radius_cells, radius_cells + 1):
+		for dx in range(-radius_cells, radius_cells + 1):
+			if absi(dx) + absi(dy) > radius_cells:
+				continue
+			var cell: Vector2i = base + Vector2i(dx, dy)
+			if not map.is_walkable(cell):
+				continue
+			var p: Vector2 = map.grid_to_world(cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
+			if not footprint_clear(p):
+				continue
+			var d: float = pos.distance_squared_to(p)
+			if d < best_d:
+				best_d = d
+				best = p
+	if best_d < 1e17:
+		return best
+	return _snap_world_pos(pos)
+
+func _spawn_villages() -> void:
+	# 4 деревни на 112×84: 2 луговых, 1 богатый придорожный хутор, 1 лесная заимка.
+	var defs: Array = [
+		{"type": "meadow", "rich": false, "peasants": 4, "t": 0.25},
+		{"type": "meadow", "rich": false, "peasants": 4, "t": 0.44},
+		{"type": "old_road", "rich": true, "peasants": 5, "t": 0.62},
+		{"type": "dark_forest", "rich": false, "peasants": 3, "t": 0.80},
+	]
+	for i in range(defs.size()):
+		var d: Dictionary = defs[i]
+		var placed: bool = _try_place_village(i, str(d["type"]), bool(d["rich"]), int(d["peasants"]), float(d["t"]))
+		if not placed and str(d["type"]) != "meadow":
+			# Если нужного биома рядом с маршрутом нет — пробуем обычный луговой хутор.
+			placed = _try_place_village(i, "meadow", false, int(d["peasants"]), float(d["t"]))
+		if not placed:
+			skipped.append({"index":i,"type":d.type})
+
+func _route_sample(t: float, pts: PackedVector2Array) -> Array:
+	if pts.is_empty():
+		return [Vector2.ZERO, Vector2(1, 0)]
+	var total: float = 0.0
+	for i in range(1, pts.size()):
+		total += pts[i - 1].distance_to(pts[i])
+	if total <= 0.001:
+		return [pts[0], Vector2(1, 0)]
+	var want: float = total * clampf(t, 0.0, 1.0)
+	var acc: float = 0.0
+	for i in range(1, pts.size()):
+		var seg: float = pts[i - 1].distance_to(pts[i])
+		if acc + seg >= want:
+			var frac: float = (want - acc) / maxf(seg, 0.001)
+			return [pts[i - 1].lerp(pts[i], frac), (pts[i] - pts[i - 1]).normalized()]
+		acc += seg
+	return [pts[pts.size() - 1], (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized()]
+
+func _try_place_village(index: int, vtype: String, rich: bool, peasants: int, t_base: float) -> bool:
+	if map == null:
+		return false
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(map.map_seed) + 5555 + index * 131
+	var sc: float = _world_scale()
+	var start_w: Vector2 = map.grid_to_world(map.start_cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
+	var finish_w: Vector2 = map.grid_to_world(map.finish_cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
+	var route_pts: PackedVector2Array = map.get_route_world() if map.has_method("get_route_world") else PackedVector2Array()
+	if route_pts.is_empty():
+		route_pts = PackedVector2Array([start_w, finish_w])
+	var side_base: float = 1.0 if index % 2 == 0 else -1.0
+	for attempt in range(420):
+		var t_window: float = 0.07 if attempt < 170 else (0.16 if attempt < 300 else 0.28)
+		var t: float = clampf(t_base + rng.randf_range(-t_window, t_window), 0.05, 0.95)
+		var lat: float = rng.randf_range(9.0, 14.0 if attempt < 300 else 20.0) * float(tile_size)
+		var side: float = side_base if attempt < 210 else (-side_base)
+		var along: float = rng.randf_range(-2.5, 2.5) * float(tile_size)
+		var sample: Array = _route_sample(t, route_pts)
+		var base: Vector2 = sample[0]
+		var dir: Vector2 = sample[1]
+		var perp: Vector2 = Vector2(-dir.y, dir.x)
+		var center_cell: Vector2i = map.world_to_grid(base + perp * side * lat + dir * along)
+		# Не ставим вплотную к периметру стен.
+		if center_cell.x < 7 or center_cell.y < 6 or center_cell.x > map.map_width - 8 or center_cell.y > map.map_height - 7:
+			continue
+		var center_world: Vector2 = map.grid_to_world(center_cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
+		if center_world.distance_to(start_w) < 240.0 * sc or center_world.distance_to(finish_w) < 170.0 * sc:
+			continue
+		if map.has_method("is_site_reserved") and map.is_site_reserved(center_cell, 2):
+			continue
+		var biome_here: String = map.get_biome_at_cell(center_cell)
+		if vtype == "old_road":
+			# Придорожный богатый хутор: подходит луг или старая дорога рядом с трактом.
+			if biome_here != "meadow" and biome_here != "old_road":
+				continue
+		elif biome_here != vtype:
+			continue
+		var too_close: bool = false
+		for vv: Variant in villages:
+			if center_world.distance_to(vv.pos) < 260.0 * sc:
+				too_close = true
+				break
+		if too_close:
+			continue
+		if not Layout.fits(center_cell, map, vtype, rich):
+			continue
+		villages.append({"id":index+1, "type":vtype, "rich":rich, "peasants":peasants,
+			"name":_village_name_ru(index,vtype), "pos":center_world})
+		map.reserve_site("village", center_cell, 6)
+		return true
+	return false
+
+func _village_name_ru(index: int, vtype: String) -> String:
+	if index == 0 and not title.is_empty():
+		return "Поселение «%s»" % title
+	var names: Array[String] = ["Зелёные Холмы", "Тихий Брод", "Старый Тракт", "Тёмная Чаща", "Светлый Лог", "Медвежий Угол"]
+	var base: String = str(Layout.VILLAGE_TYPE_NAMES.get(vtype, "Деревня"))
+	return "%s «%s»" % [base, names[index % names.size()]]
+
+func _world_scale() -> float:
+	if map == null:
+		return 1.0
+	return maxf(maxf(1.0, float(map.map_width) / 64.0), float(map.map_height) / 48.0)
+
+func _snap_world_pos(world_pos: Vector2) -> Vector2:
+	var cell: Vector2i = map.world_to_grid(world_pos)
+	var tc: Vector2i = cell if map.is_walkable(cell) else map.find_nearest_walkable(cell)
+	if tc == Vector2i(-1,-1):
+		return world_pos
+	return map.grid_to_world(tc) + Vector2(tile_size/2.0, tile_size/2.0)

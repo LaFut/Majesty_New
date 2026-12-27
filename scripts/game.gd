@@ -188,6 +188,7 @@ func _new(arc: String) -> void:
 
 func _continue(saved: Journey) -> void:
 	run = saved
+	run.ensure_world()
 	if run.active >= 0:
 		_launch()
 	else:
@@ -219,6 +220,9 @@ func _atlas() -> void:
 	atlas.size = Vector2(920,460)
 	atlas.run = run
 	atlas.chosen.connect(_select_route)
+	atlas.inspected.connect(_inspect_region)
+	_label("Ход %d  ·  ПКМ — осмотр  ·  ! — разбойники  ·  → — обоз или семья" % run.living.turn,32,115,620,16,GOLD)
+	_label("Пока идёт вылазка, логова укрепляются, а деревни обучают ополчение.",632,115,630,16,GOLD)
 	content.add_child(atlas)
 	_plate(Rect2(958,150,302,460))
 	_label("ПЕРЕХОД %d / 4" % (run.history.size() + 1),974,163,266,15,GOLD)
@@ -295,7 +299,16 @@ func _epilogue() -> void:
 		var step: Dictionary = run.history[i]
 		var result := "мирный проход" if step.anger == 0 else ("набег" if step.anger == 15 else "разорение")
 		_label("%d.  %s — %s" % [i+1,run.nodes[step.id].title,result],262,352+i*34,735,19)
-	_button("Главное меню",262,532,300,_menu,true)
+	var lines := PackedStringArray()
+	var visited := run.history.map(func(step): return step.id)
+	for played in [true,false]:
+		for id in range(1,run.nodes.size()):
+			var events: Array = run.living.regions[id].news
+			if (id in visited) == played and not events.is_empty():
+				lines.append(("На пути" if played else "В стороне") + " · " + run.nodes[id].title + " · " + events.front())
+				break
+	_label("\n".join(lines),262,490,760,15,GOLD)
+	_button("Главное меню",262,568,300,_menu,true)
 	_warn_save()
 
 func _warn_save() -> void:
@@ -308,7 +321,7 @@ func _pause(lost := false) -> void:
 	_plate(Rect2(340,128,600,464))
 	_label("Король погиб" if lost else "Привал",380,165,520,34,GOLD)
 	if run != null:
-		_label("При повторе или загрузке вы вернётесь к началу этой вылазки. Дорога уже выбрана.",380,238,510,18)
+		_label("При повторе или загрузке весь мир вернётся к началу вылазки. Дорога уже выбрана.",380,238,510,18)
 	else:
 		_label("Одиночная карта. При выходе прогресс этой партии будет потерян.",380,238,510,18)
 	if not lost:
@@ -339,3 +352,48 @@ func _input(event: InputEvent) -> void:
 		if page == null and world.is_sim_active():
 			_pause()
 		get_viewport().set_input_as_handled()
+
+func _inspect_region(id: int) -> void:
+	var r: Journey.State.Region = run.living.regions[id]
+	var panel := Panel.new()
+	panel.name = "RegionReport"
+	panel.add_theme_stylebox_override("panel",UI.panel())
+	panel.position = atlas.position
+	panel.size = atlas.size
+	content.add_child(panel)
+	var report := RichTextLabel.new()
+	report.position = Vector2(26,20)
+	report.size = Vector2(865,360)
+	report.add_theme_color_override("default_color",CREAM)
+	report.add_theme_font_size_override("normal_font_size",18)
+	panel.add_child(report)
+	var risk := "На дороге разбойники" if r.dangerous() else "Дорога под контролем"
+	var lines := PackedStringArray(["%s    ·    Ход %d    ·    %s" % [run.nodes[id].title,run.living.turn,risk],""])
+	for v in r.villages.values():
+		var details := PackedStringArray()
+		if v.training > 0:
+			details.append("ополчение +%d" % v.training)
+		for kind in v.buildings:
+			details.append(Journey.State.BUILDINGS[kind])
+		if v.work > 0:
+			details.append("строится %s, осталось ходов %d" % [Journey.State.BUILDINGS[v.project],v.work])
+		if v.recovery > 0:
+			details.append("восстановление %d с" % ceili(v.recovery))
+		elif v.damage > 0:
+			details.append("ремонт")
+		elif v.grain < v.families:
+			details.append("нехватка зерна")
+		lines.append("%s    ·    Семьи %d/%d    ·    Зерно %d/%d" % [v.name,v.families,v.homes(),v.grain,v.capacity()])
+		lines.append("    " + " · ".join(details))
+	if r.villages.is_empty():
+		lines.append("В этой области нет поселений.")
+	for camp in r.lairs.values():
+		if camp.alive and camp.training > 0:
+			lines.append("%s · укрепления и опыт охраны +%d" % [Journey.State.CAMP_NAMES[camp.kind],camp.training])
+	lines.append("Известия")
+	lines.append_array(PackedStringArray(r.news))
+	if r.news.is_empty():
+		lines.append("Пока без перемен.")
+	report.text = "\n".join(lines)
+	var close := _button("Вернуться к атласу",26,394,270,panel.queue_free,true)
+	close.reparent(panel,false)
