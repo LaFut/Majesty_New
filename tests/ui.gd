@@ -90,6 +90,15 @@ func _run() -> void:
 	check(not buy.disabled, "stale upgrade price")
 	buy.pressed.emit()
 	check(buy.disabled and world.gold == 0 and hud.upgrades_list.get_child_count() == world.king_upgrades_order.size(), "purchase refresh")
+	var up_scroll := hud.upgrades_list.get_parent() as ScrollContainer
+	check(up_scroll != null, "upgrades list is scrollable (new king upgrades not clipped)")
+	for uid: String in ["iron_frame", "repair_kit", "watchtower"]:
+		check(hud._upgrade_rows.has(uid), "king upgrade row present in menu: " + uid)
+	up_scroll.scroll_vertical = 9999
+	await process_frame
+	await process_frame
+	var wt_btn: Button = hud._upgrade_rows.watchtower.button
+	check(wt_btn != null and wt_btn.get_global_rect().intersects(up_scroll.get_global_rect()), "watchtower upgrade row scrolls into view")
 	for i in range(25):
 		world.fallen_goblins.append(world.goblins[0].make_snapshot())
 	world._toggle_revive_panel()

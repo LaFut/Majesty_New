@@ -24,7 +24,7 @@ const BOTTOM_BAR_H := 94.0 * UI_SCALE
 const SIDE_MARGIN := 8.0
 const PANEL_GAP := 4.8
 const MAP_BOTTOM_MARGIN := 4.0
-const MODAL_UPGRADES_SIZE := Vector2(620, 410)
+const MODAL_UPGRADES_SIZE := Vector2(620, 480)
 const MODAL_REVIVE_SIZE := Vector2(650, 480)
 const MODAL_STATUS_SIZE := Vector2(560, 140)
 const EVENT_ROWS := 16
@@ -1177,9 +1177,14 @@ func _build_upgrades_panel() -> void:
 	var title := _label(v, "Прокачка короля (U — закрыть)", 0, 0, 560, 24, 16, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, false)
 	UI.heading(title)
 	title.custom_minimum_size = Vector2(0, 24)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(scroll)
 	upgrades_list = VBoxContainer.new()
-	upgrades_list.add_theme_constant_override("separation", 12)
-	v.add_child(upgrades_list)
+	upgrades_list.add_theme_constant_override("separation", 10)
+	upgrades_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(upgrades_list)
 	refresh_upgrades_ui()
 
 func _build_revive_panel() -> void:

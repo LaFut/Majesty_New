@@ -17,9 +17,16 @@ var key_points: Array = [] # {pos: Vector2, taken: bool}
 var required_rescues: int = 2
 var rescued: int = 0
 var cages: Array = [] # {pos: Vector2, taken: bool, channel: float, by: Node}
+var cage_guards: Array = [] # по индексу клетки: Array живых/павших стражей-монстров
+var key_guards: Array = [] # по индексу куска ключа: Array стражей-монстров
+var _guard_scale_timer: float = 0.0
+const GUARD_PACK_SIZE: int = 4
+const GUARD_MAX_LEVEL: int = 5
+const GUARD_SCALE_FREEZE_RADIUS: float = 350.0
+const PRISONER_TYPE_WEIGHTS: Array = [3, 2, 2, 2, 1, 1] # peon, carrier, warrior, gatherer, archer, drummer
 
 var ritual_pos: Vector2 = Vector2.ZERO
-var ritual_required: float = 30.0
+var ritual_required: float = 50.0
 var ritual_hold: float = 0.0
 var ritual_active: bool = false
 var ritual_done: bool = false
@@ -42,6 +49,7 @@ func setup(w: Node, m: String) -> void:
 	var half := Vector2(float(world.tile_size) / 2.0, float(world.tile_size) / 2.0)
 	portal_pos = world.map.grid_to_world(world.map.finish_cell) + half
 	_place_keys()
+	_spawn_key_guards()
 	if required_rescues > 0:
 		_place_cages()
 		_spawn_guards()
@@ -130,17 +138,143 @@ func _place_cages() -> void:
 		var pos: Vector2 = _pick_off_route(ts[i], sides[i], 330.0 + float(i % 2) * 40.0)
 		cages.append({"pos": pos, "taken": false, "channel": 0.0, "by": null})
 
+func _squad_avg_level() -> float:
+	var gs: Array = _alive_goblins()
+	if gs.is_empty():
+		return 1.0
+	var total: float = 0.0
+	for g: Variant in gs:
+		total += float(int(g.level)) if ("level" in g) else 1.0
+	return total / float(gs.size())
+
+func _guard_target_level() -> int:
+	# Стражи всегда на уровень выше среднего уровня отряда короля (и не ниже 2), но не выше 5.
+	return clampi(int(ceil(_squad_avg_level())) + 1, 2, GUARD_MAX_LEVEL)
+
+func _squad_near(pos: Vector2, radius: float) -> bool:
+	for g: Variant in _alive_goblins():
+		if g is Node2D and pos.distance_to((g as Node2D).global_position) <= radius:
+			return true
+	if world != null and world.king != null and is_instance_valid(world.king) and world.king is Node2D:
+		return pos.distance_to((world.king as Node2D).global_position) <= radius
+	return false
+
+func _scale_guard(e: Variant, lvl: int) -> void:
+	if e == null or not is_instance_valid(e) or not ("level" in e):
+		return
+	if int(e.level) < lvl:
+		e.level = lvl
+		if "level_cap" in e:
+			e.level_cap = maxi(int(e.level_cap), lvl)
+		if e.has_method("_recalc_stats"):
+			e._recalc_stats()
+		if "hp" in e and "max_hp" in e:
+			e.hp = e.max_hp
+
+func _spawn_guard_pack(center: Vector2, types: Array, guard_lvl: int) -> Array:
+	var pack: Array = []
+	if world == null or not world.has_method("_spawn_enemy_home"):
+		return pack
+	for gi in range(types.size()):
+		var ang: float = TAU * (float(gi) / float(maxi(1, types.size()))) + 0.7
+		var gp: Vector2 = _snap_walkable(center + Vector2(cos(ang), sin(ang)) * 56.0)
+		var no_patrol: Array[Vector2] = []
+		var ge: Variant = world._spawn_enemy_home(types[gi], gp, center, no_patrol, false, null, "guard")
+		_scale_guard(ge, guard_lvl)
+		if ge != null and is_instance_valid(ge):
+			pack.append(ge)
+	return pack
+
+func _pack_meta(kind: String, index: int, types: Array, guard_lvl: int) -> Dictionary:
+	var tnames: Array = []
+	for tt: Variant in types:
+		tnames.append(str(Enemy.EnemyType.keys()[int(tt)]))
+	return {"kind": kind, "index": index, "count": types.size(), "types": tnames, "level": guard_lvl}
+
+func _spawn_key_guards() -> void:
+	if world == null or not world.has_method("_spawn_enemy_home"):
+		return
+	key_guards.clear()
+	var guard_lvl: int = _guard_target_level()
+	var packs_meta: Array = []
+	for ki in range(key_points.size()):
+		var center: Vector2 = key_points[ki]["pos"]
+		var types: Array = []
+		if ki == 0:
+			types = [Enemy.EnemyType.RAT, Enemy.EnemyType.ARCHER]
+		elif ki == 1:
+			types = [Enemy.EnemyType.RAT, Enemy.EnemyType.FOREST_SPIDER, Enemy.EnemyType.ARCHER]
+		else:
+			types = [Enemy.EnemyType.RAT, Enemy.EnemyType.ROAD_RAIDER, Enemy.EnemyType.ARCHER, Enemy.EnemyType.BRUTE]
+		key_guards.append(_spawn_guard_pack(center, types, guard_lvl))
+		packs_meta.append(_pack_meta("key", ki, types, guard_lvl))
+	if world.has_method("record_world_event"):
+		world.record_world_event("expedition_key_guards_spawned", {"keys": key_points.size(), "level": guard_lvl, "packs": packs_meta})
+
 func _spawn_guards() -> void:
 	if world == null or not world.has_method("_spawn_enemy_home"):
 		return
+	cage_guards.clear()
+	var guard_lvl: int = _guard_target_level()
+	var packs_meta: Array = []
 	for ci in range(cages.size()):
 		var center: Vector2 = cages[ci]["pos"]
-		var types: Array = [Enemy.EnemyType.RAT, Enemy.EnemyType.ROAD_RAIDER, Enemy.EnemyType.ARCHER] if ci % 2 == 0 else [Enemy.EnemyType.RAT, Enemy.EnemyType.FOREST_SPIDER, Enemy.EnemyType.ARCHER]
-		for gi in range(types.size()):
-			var ang: float = TAU * (float(gi) / float(maxi(1, types.size()))) + 0.7
-			var gp: Vector2 = _snap_walkable(center + Vector2(cos(ang), sin(ang)) * 52.0)
-			var no_patrol: Array[Vector2] = []
-			world._spawn_enemy_home(types[gi], gp, center, no_patrol, false, null, "stray")
+		# Стражи клетки: у стартовой (0) — 3 монстра, у дальних — 4 (с громилой); роль guard, уровень выше среднего.
+		var types: Array = []
+		if ci == 0:
+			types = [Enemy.EnemyType.RAT, Enemy.EnemyType.ROAD_RAIDER, Enemy.EnemyType.ARCHER]
+		elif ci == 1:
+			types = [Enemy.EnemyType.RAT, Enemy.EnemyType.FOREST_SPIDER, Enemy.EnemyType.ARCHER, Enemy.EnemyType.BRUTE]
+		else:
+			types = [Enemy.EnemyType.RAT, Enemy.EnemyType.ROAD_RAIDER, Enemy.EnemyType.ARCHER, Enemy.EnemyType.BRUTE]
+		cage_guards.append(_spawn_guard_pack(center, types, guard_lvl))
+		packs_meta.append(_pack_meta("cage", ci, types, guard_lvl))
+	if world.has_method("record_world_event"):
+		world.record_world_event("expedition_guards_spawned", {"cages": cages.size(), "pack": GUARD_PACK_SIZE, "level": guard_lvl, "packs": packs_meta})
+
+func _update_guard_pack(delta: float) -> void:
+	# Динамическая подстройка: если отряд прокачался, живые стражи подтягивают уровень под ceil(avg)+1 (кап 5).
+	_guard_scale_timer -= delta
+	if _guard_scale_timer > 0.0:
+		return
+	_guard_scale_timer = 1.0
+	var target_lvl: int = _guard_target_level()
+	# Клетки пленных
+	for ci in range(mini(cage_guards.size(), cages.size())):
+		if bool(cages[ci]["taken"]):
+			continue
+		var cpos: Vector2 = cages[ci]["pos"]
+		# Не пересчитываем и не лечим стражей, пока отряд/король рядом (бой уже идёт).
+		if _squad_near(cpos, GUARD_SCALE_FREEZE_RADIUS):
+			continue
+		for e: Variant in cage_guards[ci]:
+			if e != null and is_instance_valid(e) and (not ("alive" in e) or bool(e.alive)) and int(e.level) < target_lvl:
+				_scale_guard(e, target_lvl)
+				if world != null and world.has_method("record_world_event"):
+					world.record_world_event("expedition_guard_scaled", {"cage_index": ci, "kind": "cage", "level": target_lvl})
+	# Куски ключа
+	for ki in range(mini(key_guards.size(), key_points.size())):
+		if bool(key_points[ki]["taken"]):
+			continue
+		var kpos: Vector2 = key_points[ki]["pos"]
+		if _squad_near(kpos, GUARD_SCALE_FREEZE_RADIUS):
+			continue
+		for e: Variant in key_guards[ki]:
+			if e != null and is_instance_valid(e) and (not ("alive" in e) or bool(e.alive)) and int(e.level) < target_lvl:
+				_scale_guard(e, target_lvl)
+				if world != null and world.has_method("record_world_event"):
+					world.record_world_event("expedition_guard_scaled", {"key_index": ki, "kind": "key", "level": target_lvl})
+
+func _random_prisoner_type() -> int:
+	var total: int = 0
+	for w: Variant in PRISONER_TYPE_WEIGHTS:
+		total += int(w)
+	var roll: int = _rng.randi_range(0, maxi(1, total) - 1)
+	for ti in range(PRISONER_TYPE_WEIGHTS.size()):
+		roll -= int(PRISONER_TYPE_WEIGHTS[ti])
+		if roll < 0:
+			return ti
+	return 0
 
 func _alive_goblins() -> Array:
 	if world == null or not world.has_method("get_goblins"):
@@ -178,6 +312,13 @@ func _enemies_near(pos: Vector2, radius: float) -> int:
 				continue
 			if ("neutral" in e) and bool(e.neutral) and not (("provoked" in e) and bool(e.provoked)):
 				continue
+			# Отступающие/спящие/возвращающиеся домой враги не считаются угрозой каналу,
+			# но страж клетки — угроза в любом состоянии, а возвращающийся к точке рядом — тоже.
+			if ("state" in e) and int(e.state) in [2, 7, 9]:
+				var is_guard_e: bool = ("role" in e) and str(e.role) == "guard"
+				var returning_near: bool = int(e.state) == 7 and ("home_pos" in e) and (e as Node2D).home_pos.distance_to(pos) <= 240.0
+				if not is_guard_e and not returning_near:
+					continue
 			if pos.distance_to((e as Node2D).global_position) <= radius:
 				n += 1
 	if world.has_method("get_human_combatants"):
@@ -187,11 +328,16 @@ func _enemies_near(pos: Vector2, radius: float) -> int:
 					n += 1
 	return n
 
-func _collect_key(i: int) -> void:
+func _collect_key(i: int, by: Node = null) -> void:
 	if i < 0 or i >= key_points.size() or bool(key_points[i]["taken"]):
 		return
 	key_points[i]["taken"] = true
 	keys_collected += 1
+	var by_name: String = ""
+	var by_id: String = ""
+	if by != null and is_instance_valid(by):
+		by_name = str(by.goblin_name) if ("goblin_name" in by) else str(by.name)
+		by_id = str(by.get_instance_id())
 	if world != null:
 		if world.has_method("inc_stat"):
 			world.inc_stat("key_fragments_collected")
@@ -199,14 +345,14 @@ func _collect_key(i: int) -> void:
 			world._show_note("Кусок ключа собран: %d/%d" % [keys_collected, required_keys])
 		if world.has_method("record_world_event"):
 			world.record_world_event("key_fragment_collected", {"index": i, "total": keys_collected, "required": required_keys,
-				"x": key_points[i]["pos"].x, "y": key_points[i]["pos"].y})
+				"x": key_points[i]["pos"].x, "y": key_points[i]["pos"].y, "by": by_name, "by_id": by_id})
 	if keys_collected >= required_keys and not portal_active:
 		portal_active = true
 		if world != null:
 			if world.has_method("inc_stat"):
 				world.inc_stat("portal_activated")
 			if world.has_method("_show_note"):
-				world._show_note("Портал активирован!" if mode == "portal" else "Портал активирован! Осталось спасти пленных и провести обряд.")
+				world._show_note("Портал активирован! Встаньте в портал, чтобы завершить поход." if mode == "portal" else "Портал активирован! Встаньте в портал или завершите обряд (пленные %d/%d)." % [rescued, required_rescues])
 			if world.has_method("record_world_event"):
 				world.record_world_event("portal_activated", {"mode": mode})
 
@@ -215,30 +361,45 @@ func _rescue_cage(i: int) -> void:
 		return
 	cages[i]["taken"] = true
 	rescued += 1
-	if world != null:
-		if world.has_method("inc_stat"):
-			world.inc_stat("goblin_rescued")
-		if world.has_method("_show_note"):
-			world._show_note("Пленник освобождён: %d/%d" % [rescued, required_rescues])
-		if world.has_method("record_world_event"):
-			world.record_world_event("goblin_rescued", {"cage_index": i, "total": rescued, "required": required_rescues,
-				"x": cages[i]["pos"].x, "y": cages[i]["pos"].y})
-		# Спасённый вступает в отряд только при наличии свободного слота; лидером не становится.
-		if world.get_goblins().size() < int(world.MAX_GOBLINS) and world.has_method("_spawn_goblin"):
-			var p: Vector2 = _snap_walkable((cages[i]["pos"] as Vector2) + Vector2(26.0, 0.0))
-			world._spawn_goblin(GoblinScript.GoblinType.PEON, p)
+	if world == null:
+		return
+	if world.has_method("inc_stat"):
+		world.inc_stat("goblin_rescued")
+	if world.has_method("_show_note"):
+		world._show_note("Пленник освобождён: %d/%d" % [rescued, required_rescues])
+	var rby: Variant = cages[i].get("by", null)
+	var rby_name: String = ""
+	var rby_id: String = ""
+	if rby != null and is_instance_valid(rby):
+		rby_name = str(rby.goblin_name) if ("goblin_name" in rby) else str(rby.name)
+		rby_id = str(rby.get_instance_id())
+	var rescued_type: int = _random_prisoner_type()
+	var has_slot: bool = world.has_method("get_goblins") and world.has_method("_spawn_goblin") and world.get_goblins().size() < int(world.MAX_GOBLINS)
+	cages[i]["rescued_type"] = rescued_type
+	if world.has_method("record_world_event"):
+		var type_keys: Array = GoblinScript.GoblinType.keys()
+		world.record_world_event("goblin_rescued", {"cage_index": i, "total": rescued, "required": required_rescues,
+			"x": cages[i]["pos"].x, "y": cages[i]["pos"].y, "by": rby_name, "by_id": rby_id,
+			"type": str(type_keys[rescued_type]) if rescued_type >= 0 and rescued_type < type_keys.size() else "PEON",
+			"spawned": has_slot})
+	# Спасённый вступает в отряд случайной профессией при наличии свободного слота; лидером не становится.
+	if has_slot:
+		var p: Vector2 = _snap_walkable((cages[i]["pos"] as Vector2) + Vector2(26.0, 0.0))
+		world._spawn_goblin(int(rescued_type), p)
 
 func _process(delta: float) -> void:
 	if world == null or not world.has_method("is_sim_active") or not world.is_sim_active():
 		return
+	_update_guard_pack(delta)
 	# 1) Куски ключа: подбирает любой живой гоблин или король.
 	for i in range(key_points.size()):
 		if bool(key_points[i]["taken"]):
 			continue
 		var kp: Vector2 = key_points[i]["pos"]
-		if _nearest_goblin(kp, 44.0) != null:
-			_collect_key(i)
-	# 2) Пленные: канал 4 с, только если рядом нет живых врагов.
+		var k_by: Node2D = _nearest_goblin(kp, 44.0)
+		if k_by != null:
+			_collect_key(i, k_by)
+	# 2) Пленные: канал 5 с, только если рядом нет живых врагов.
 	for i in range(cages.size()):
 		if bool(cages[i]["taken"]):
 			continue
@@ -247,7 +408,7 @@ func _process(delta: float) -> void:
 		if rescuer != null and _enemies_near(cp, 150.0) == 0:
 			cages[i]["by"] = rescuer
 			cages[i]["channel"] = float(cages[i]["channel"]) + delta
-			if float(cages[i]["channel"]) >= 4.0:
+			if float(cages[i]["channel"]) >= 5.0:
 				_rescue_cage(i)
 		else:
 			cages[i]["by"] = null
@@ -257,7 +418,7 @@ func _process(delta: float) -> void:
 		ritual_cooldown = maxf(0.0, ritual_cooldown - delta)
 		var unlocked: bool = portal_active and rescued >= required_rescues
 		var king_in: bool = world.king != null and is_instance_valid(world.king) and world.king.global_position.distance_to(ritual_pos) <= 104.0
-		var contested: bool = _enemies_near(ritual_pos, 120.0) > 0
+		var contested: bool = _enemies_near(ritual_pos, 150.0) > 0
 		if unlocked and king_in:
 			if contested:
 				ritual_contested += delta
@@ -306,13 +467,16 @@ func _process(delta: float) -> void:
 func is_won() -> bool:
 	if world == null:
 		return false
+	if world.king == null or not is_instance_valid(world.king):
+		return false
+	# Открытый портал (3 ключа) — рабочий финиш в любом режиме: король встал в портал → победа.
+	# Радиус входа чуть больше визуального кольца портала (42 px), чтобы король не «стоял на кольце» без победы.
+	var at_open_portal: bool = portal_active and world.king.global_position.distance_to(portal_pos) < float(world.tile_size) * 1.5
 	if mode == "portal":
-		if not portal_active:
-			return false
-		if world.king == null or not is_instance_valid(world.king):
-			return false
-		return world.king.global_position.distance_to(portal_pos) < float(world.tile_size) * 1.2
-	return ritual_done
+		return at_open_portal
+	if ritual_done:
+		return true
+	return at_open_portal
 
 func progress_text() -> String:
 	if mode == "portal":
@@ -349,7 +513,7 @@ func _draw() -> void:
 		draw_arc(cp2, 30.0, 0.0, TAU, 28, Color(red, 0.5), 1.5, true)
 		var ch: float = float(cages[i]["channel"])
 		if ch > 0.0:
-			draw_arc(cp2, 22.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(ch / 4.0, 0.0, 1.0), 28, cyan, 3.0, true)
+			draw_arc(cp2, 22.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(ch / 5.0, 0.0, 1.0), 28, cyan, 3.0, true)
 		if font != null:
 			draw_string(font, cp2 + Vector2(-40, -22), "Пленник" + (" %.1f" % ch if ch > 0.0 else ""), HORIZONTAL_ALIGNMENT_CENTER, 80, 12, red)
 	# Портал

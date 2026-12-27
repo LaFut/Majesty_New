@@ -27,6 +27,7 @@ var verbose: bool = false
 var out_path: String = ""
 var scenario: String = "bot_balanced"
 var fixed_fps: bool = false
+var full_chain: bool = false
 
 var main: Node = null
 var elapsed: float = 0.0
@@ -99,6 +100,7 @@ func _init() -> void:
 	verbose = _get_arg("verbose", "0") in ["1", "true", "yes"]
 	out_path = _get_arg("out", "")
 	objective_mode = _get_arg("objective", "legacy").to_lower()
+	full_chain = _get_arg("full-chain", "0").to_lower() in ["1", "true", "yes"]
 	scenario = "bot_" + mode
 	requested_seconds = sim_seconds
 	seed(seed_val)
@@ -396,9 +398,12 @@ func _choose_expedition_goal(main_node: Node, kpos: Vector2) -> void:
 	var exp = main_node.expedition
 	if exp == null:
 		return
+	# Основной путь экспедиции: 3 ключа -> открытый портал (король в портале = победа).
+	# С --full-chain=1 бот дополнительно идёт по полной цепочке (клетки -> обряд).
+	var best_kind: String = ""
+	var best_pos: Vector2 = Vector2.ZERO
+	var best_d: float = 1.0e12
 	if not exp.portal_active:
-		var best_key: Vector2 = Vector2.ZERO
-		var best_d: float = 1.0e12
 		for kp: Variant in exp.key_points:
 			if bool(kp.get("taken", false)):
 				continue
@@ -406,27 +411,27 @@ func _choose_expedition_goal(main_node: Node, kpos: Vector2) -> void:
 			var d: float = kpos.distance_to(p)
 			if d < best_d:
 				best_d = d
-				best_key = p
-		if best_key != Vector2.ZERO:
-			_set_goal(main_node, "exp_key", best_key)
-			return
-	if exp.mode == "portal":
+				best_kind = "exp_key"
+				best_pos = p
+	if not full_chain and best_kind == "" and exp.portal_pos != Vector2.ZERO:
 		_set_goal(main_node, "exp_portal", exp.portal_pos)
 		return
-	if exp.rescued < exp.required_rescues:
-		var best_cage: Vector2 = Vector2.ZERO
-		var best_cd: float = 1.0e12
+	if exp.mode != "portal" and exp.rescued < exp.required_rescues:
 		for cg: Variant in exp.cages:
 			if bool(cg.get("taken", false)):
 				continue
 			var cp: Vector2 = cg["pos"]
 			var cd: float = kpos.distance_to(cp)
-			if cd < best_cd:
-				best_cd = cd
-				best_cage = cp
-		if best_cage != Vector2.ZERO:
-			_set_goal(main_node, "exp_cage", best_cage)
-			return
+			if cd < best_d:
+				best_d = cd
+				best_kind = "exp_cage"
+				best_pos = cp
+	if best_kind != "":
+		_set_goal(main_node, best_kind, best_pos)
+		return
+	if exp.mode == "portal":
+		_set_goal(main_node, "exp_portal", exp.portal_pos)
+		return
 	if exp.ritual_pos != Vector2.ZERO:
 		_set_goal(main_node, "exp_ritual", exp.ritual_pos)
 		return
@@ -618,12 +623,16 @@ func _update_movement(main_node: Node) -> void:
 			_set_king_target(main_node, _goal_pos)
 		return
 	if mode != "aggressive":
-		if bool(king.has_target):
+		# Без пауз между waypoint'ами: как только король почти у текущей цели — сразу следующая точка.
+		if bool(king.has_target) and kpos.distance_to(king.target_position) > 56.0:
 			return
-		var next_start: int = mini(_route_idx + 1, _route.size() - 1)
-		var wp_idx: int = _pick_stealth_waypoint(main_node, kpos, next_start)
+		while _route_idx < _route.size() - 1 and kpos.distance_to(_cell_world(_route[_route_idx])) <= 56.0:
+			_route_idx += 1
+		var wp_idx: int = _pick_stealth_waypoint(main_node, kpos, _route_idx)
 		if wp_idx < _route_idx:
 			wp_idx = _route_idx
+		if wp_idx >= _route.size():
+			wp_idx = _route.size() - 1
 		_route_idx = wp_idx
 		var wp_world: Vector2 = _cell_world(_route[_route_idx])
 		if kpos.distance_to(wp_world) <= 44.0 and _route_idx >= _route.size() - 1:
@@ -632,7 +641,7 @@ func _update_movement(main_node: Node) -> void:
 			elif _goal_kind.begins_with("exp_") and kpos.distance_to(_goal_pos) > 12.0:
 				_set_king_target(main_node, _goal_pos)
 			return
-		if not _set_king_target(main_node, wp_world):
+		if kpos.distance_to(wp_world) > 4.0 and not _set_king_target(main_node, wp_world):
 			if _route_idx < _route.size() - 1:
 				_route_idx = mini(_route_idx + 1, _route.size() - 1)
 			else:
@@ -771,7 +780,7 @@ func _nearest_enemy(main_node: Node, pos: Vector2, max_dist: float) -> Node:
 func _revive_if_needed(main_node: Node, gold: int) -> void:
 	if main_node.fallen_goblins.is_empty():
 		return
-	var target_cap: int = 20 if mode != "stealth" else 12
+	var target_cap: int = 20 if mode != "stealth" else 14
 	if _alive_goblins(main_node).size() >= target_cap:
 		return
 	# выбираем самого сильного/дешёвого из доступных с запасом на еду
@@ -789,7 +798,7 @@ func _revive_if_needed(main_node: Node, gold: int) -> void:
 			idx = i
 	if idx < 0:
 		return
-	if mode == "stealth" and gold < 20:
+	if mode == "stealth" and gold < 10:
 		return
 	if bool(main_node.revive_goblin(idx)):
 		_bot_counters["bot_revive"] = int(_bot_counters.get("bot_revive", 0)) + 1
@@ -878,10 +887,10 @@ func _pick_hire_type(main_node: Node, goblins: Array, gold: int, reserve: int) -
 
 func _hire_if_needed(main_node: Node, gold: int) -> void:
 	var goblins: Array = _alive_goblins(main_node)
-	var max_n: int = 20 if mode == "aggressive" else (16 if mode == "balanced" else 12)
+	var max_n: int = 20 if mode == "aggressive" else (16 if mode == "balanced" else 15)
 	if goblins.size() >= max_n:
 		return
-	var reserve: int = 10 if mode == "aggressive" else (14 if mode == "balanced" else 24)
+	var reserve: int = 6 if mode == "aggressive" else (6 if mode == "balanced" else 8)
 	var t: int = _pick_hire_type(main_node, goblins, gold, reserve)
 	if t < 0:
 		return
@@ -904,11 +913,8 @@ func _hire_if_needed(main_node: Node, gold: int) -> void:
 			_bot_counters["bot_hire_gatherer"] = int(_bot_counters.get("bot_hire_gatherer", 0)) + 1
 
 func _buy_upgrade_if_needed(main_node: Node, _gold: int) -> void:
-	var order: Array[String] = []
-	if mode == "stealth":
-		order = ["royal_coin_purse", "hearty_stew_pot", "padded_litter", "reinforced_straps", "war_drum_skin", "royal_banner"]
-	else:
-		order = ["padded_litter", "royal_coin_purse", "hearty_stew_pot", "reinforced_straps", "war_drum_skin", "royal_banner"]
+	# P6 (согласовано с gamedev-analyst и ai-tuner): все режимы сначала берут выживаемость (padded_litter).
+	var order: Array[String] = ["padded_litter", "royal_coin_purse", "hearty_stew_pot", "reinforced_straps", "war_drum_skin", "royal_banner"]
 	var reserve: int = 8 if mode == "aggressive" else 12
 	for id: String in order:
 		if not bool(main_node._can_buy_king_upgrade(id)):
@@ -921,6 +927,7 @@ func _buy_upgrade_if_needed(main_node: Node, _gold: int) -> void:
 		return
 
 func _mode_extras(main_node: Node, gold: int, goblins: Array, kpos: Vector2, moving: bool, carrier_min: float, attached: int, needed: int) -> void:
+	var exp_mode: bool = ("objective_mode" in main_node) and str(main_node.objective_mode) == "expedition"
 	var cd_b: float = float(main_node.stim_cd_left.get(Stimulus.StimulusType.BOUNTY, 0.0))
 	var active_b: int = _count_active(main_node, Stimulus.StimulusType.BOUNTY)
 	# --- награда за врага ---
@@ -956,7 +963,7 @@ func _mode_extras(main_node: Node, gold: int, goblins: Array, kpos: Vector2, mov
 				gold = int(main_node.gold)
 
 	# --- флаги разведки (честные: впереди на маршруте, далеко от короля, достижимые) ---
-	var explore_limit: int = 1 if mode in ["aggressive", "balanced"] else 0
+	var explore_limit: int = (1 if mode in ["aggressive", "balanced"] else 0) if not exp_mode else 0
 	if explore_limit > 0:
 		var cd_e: float = float(main_node.stim_cd_left.get(Stimulus.StimulusType.EXPLORE, 0.0))
 		var active_e: int = _count_active(main_node, Stimulus.StimulusType.EXPLORE)
@@ -982,7 +989,7 @@ func _mode_extras(main_node: Node, gold: int, goblins: Array, kpos: Vector2, mov
 					gold = int(main_node.gold)
 
 	# --- оппортунистический грабёж деревни (только агрессия) ---
-	if mode == "aggressive" and elapsed < sim_seconds * 0.65 and goblins.size() >= 10 and gold >= 12 and int(main_node.human_anger) <= 75:
+	if mode == "aggressive" and not exp_mode and elapsed < sim_seconds * 0.65 and goblins.size() >= 10 and gold >= 12 and int(main_node.human_anger) <= 75:
 		var raid_active: bool = false
 		for s: Variant in main_node.stimuli:
 			if is_instance_valid(s) and not ("taken" in s and bool(s.taken)) \
