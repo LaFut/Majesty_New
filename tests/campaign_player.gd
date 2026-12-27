@@ -1,0 +1,181 @@
+extends "res://tests/bot_autoplay.gd"
+## Настоящие сцены вылазок, без записи в сохранение игрока.
+const Journey = preload("res://scripts/journey.gd")
+const Mission = preload("res://scripts/mission.gd")
+const Main = preload("res://scenes/Main.tscn")
+# Контроль с новыми начальными запасами, но без хозяйственных ходов.
+class PlayerMission extends Mission:
+	var frozen := false
+	func _init(run: Journey) -> void:
+		super(run)
+
+	func update_living_world(world, delta: float) -> void:
+		if not frozen:
+			super.update_living_world(world,delta)
+
+var style: String
+var living: String
+var raid_target: Node
+
+func _run_bot() -> void:
+	seed_val = int(_get_arg("seed","101"))
+	style = _get_arg("mode","balanced")
+	mode = "balanced" if style == "raid" else style
+	living = _get_arg("living","on")
+	sim_seconds = float(_get_arg("sim-seconds","180"))
+	var run := Journey.new(seed_val, Journey.BELL)
+	# Слоты охраны зависят от instance_id % 8. Порядок создания объектов нужен и в контроле.
+	run.ensure_world()
+	var delay := int(_get_arg("delay","0"))
+	if delay > 0:
+		# Одинаковый мирный исход первого сектора. Бот играет только на второй карте.
+		run.select(1)
+		var first := Mission.new(run)
+		Journey.Living.advance(first.result.living,run.nodes,float(delay))
+		first.result.won = true
+		run.complete(first.result)
+		first.free()
+		await process_frame
+	while not run.choices().is_empty():
+		run.select(run.choices().front())
+		main = Main.instantiate()
+		main.mission = PlayerMission.new(run)
+		# Отключаем хозяйство после создания копии, чтобы контроль получил те же слоты охраны.
+		var control := []
+		if living == "off":
+			control = [main.mission.result.living, main.mission.local.villages.values(), main.mission.local.lairs.values()]
+			main.mission.local.villages.clear()
+			main.mission.local.lairs.clear()
+			main.mission.result.living = null
+		main.mission.frozen = living == "frozen"
+		root.add_child(main)
+		if not main.is_node_ready():
+			await main.ready
+		control.clear()
+		var defense := {"militia":0,"training":0,"delay":delay,"lair_hp":0,"guard_hp":0,"guard_damage":0,"guards":0}
+		for village in main.villages:
+			defense.militia += village.defense_training
+		for camp in main.lairs:
+			defense.training += camp.training
+			defense.lair_hp += camp.max_hp
+		for enemy in main.enemies:
+			if enemy.lair_id >= 0:
+				defense.guards += 1
+				defense.guard_hp += enemy.max_hp
+				defense.guard_damage += enemy.attack_damage
+		var row := await _play_map()
+		row.merge(defense)
+		print("[PLAYER] ",JSON.stringify(row))
+		var won: bool = main.mission.result.won
+		if won:
+			run.complete(main.mission.result)
+		main.queue_free()
+		await process_frame
+		if delay > 0 or not won:
+			break
+	print("[PLAYER_END] maps_won=",run.history.size() - int(delay > 0))
+	quit()
+
+func _reset_player() -> void:
+	_setup_map_refs()
+	_planner = null
+	_planner_sig = ""
+	_route.clear()
+	_route_idx = 0
+	_force_replan = true
+	_goal_started_at = 0.0
+	_balanced_lair = null
+	_balanced_lair_until = 0.0
+	_skipped_lairs.clear()
+	_hold_until = 0.0
+	_loot_pause_until = 0.0
+	_loot_pause_cd = 0.0
+	_last_rally_at = -999.0
+	_last_explore_time = -999.0
+	for key in _bot_counters:
+		_bot_counters[key] = 0
+	_update_planner(main,true)
+	raid_target = null
+	if style == "raid" and not main.villages.is_empty():
+		raid_target = main.villages.front()
+		main._place_village_raid_marker(raid_target)
+		_set_king_target(main,raid_target.global_position)
+
+func _command() -> void:
+	var m = main.mission
+	if raid_target != null:
+		if elapsed < 60 and raid_target.has_loot() and m.result.looted_buildings == 0:
+			_support(main)
+			return
+		raid_target = null
+		m.order(main)
+	if m.goal == Mission.Goal.RING and m.near_finish:
+		m.order(main)
+		return
+	if _finish_world != m.destination:
+		_finish_world = m.destination
+		_finish_cell = _world_cell(_finish_world)
+		_force_replan = true
+	_bot_tick(main)
+
+func _stock() -> int:
+	var total := 0
+	for village in main.villages:
+		total += village.barn_loot_left
+	return total
+
+func _play_map() -> Dictionary:
+	await process_frame
+	var party := []
+	for g in main.goblins:
+		party.append([g.goblin_name,g.global_position,g.get_instance_id() % 8])
+	var start_signature := JSON.stringify(party).hash()
+	_reset_player()
+	var m = main.mission
+	var start: Vector2 = main.king.global_position
+	var initial: float = start.distance_to(m.finish)
+	var hp_min: int = main.king.hp
+	var moving := 0
+	var samples := 0
+	var before := start
+	var stocks := [_stock()]
+	var frames := 0
+	var trace := []
+	while main.is_sim_active() and main._world_time < sim_seconds - 0.000001:
+		elapsed = main._world_time
+		if frames % 15 == 0:
+			_command()
+		await process_frame
+		frames += 1
+		hp_min = mini(hp_min,main.king.hp)
+		if frames % 60 == 0:
+			samples += 1
+			if before.distance_to(main.king.global_position) > 1:
+				moving += 1
+			before = main.king.global_position
+		if frames % 1800 == 0:
+			stocks.append(_stock())
+			trace.append([roundi(100*(1-before.distance_to(m.finish)/initial)),main.king.hp,main.gold,main.sim_stats.goblin_died])
+	var state: Journey.State = m.result.living
+	var built := 0
+	for v in m.local.villages.values():
+		built += v.buildings.size()
+	var income := 0
+	var markers := 0
+	var thefts := []
+	for event in main.world_event_log:
+		if event.event == "village_raid":
+			income += event.meta.treasury
+			thefts.append([snappedf(event.t,0.1),event.meta.village_id,event.meta.kind,event.meta.treasury,event.meta.looted])
+		if event.event == "village_raid_marked":
+			markers += 1
+	return {"seed":seed_val,"mode":style,"living":living,"region":m.region.id,"map_seed":main.map.map_seed,
+		"start_signature":start_signature,"outcome":"won" if m.result.won else ("timeout" if main.is_sim_active() else "lost"),
+		"seconds":snappedf(main._world_time,0.1),"hp":main.king.hp,"min_hp":hp_min,
+		"progress":roundi(100*(1-main.king.global_position.distance_to(m.finish)/initial)),
+		"moving_s":moving,"idle_s":samples-moving,"deaths":main.sim_stats.goblin_died,
+		"alive":main.get_goblins().size(),"gold":main.gold,"anger":main.human_anger,
+		"loot":m.result.looted_buildings,"raids":m.result.raided_villages.size(),"markers":markers,
+		"village_gold":income,"thefts":thefts,"alarm_in":m.journey.alarm,"alarm_delta":m.result.anger(),"events_truncated":main.total_world_events_recorded > main.world_event_log.size(),
+		"turn":state.turn if state != null else 0,"built":built,"stocks":stocks,"trace":trace,
+		"targets":_bot_counters.bot_target_changes,"food":_bot_counters.bot_food,"hires":_bot_counters.bot_hire}

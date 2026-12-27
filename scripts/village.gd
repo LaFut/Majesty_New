@@ -37,7 +37,7 @@ const ANGER_GARDEN := 3
 const ANGER_PEASANT_KILLED := 10
 const ANGER_ELDER_KILLED := 15
 const RECOVERY_STAGE2_RATIO := 0.35
-const VILLAGE_TYPE_NAMES := {"meadow": "Луговой хутор", "old_road": "Придорожный хутор", "dark_forest": "Лесная заимка"}
+const VILLAGE_TYPE_NAMES = preload("res://scripts/world/village_layout.gd").VILLAGE_TYPE_NAMES
 
 var village_id: int = -1
 var village_type: String = "meadow"
@@ -57,7 +57,11 @@ var dead_villager_count: int = 0
 # P1: все, кто грабил деревню (делят долю добычи; половина идёт королю).
 var loot_participants: Dictionary = {}
 
-var barn_loot_left: int = BARN_PORTIONS
+const State = preload("res://scripts/world/world_state.gd")
+var settlement: State.VillageData
+var barn_loot_left: int = BARN_PORTIONS:
+	get:
+		return int(settlement.grain / 4) if settlement != null else barn_loot_left
 var barn_portions_total: int = BARN_PORTIONS
 var barn_offset: Vector2 = Vector2.ZERO
 var house_offsets: Array[Vector2] = []
@@ -69,6 +73,7 @@ var campfire_offset: Vector2 = Vector2.ZERO
 var muster_offset: Vector2 = Vector2.ZERO
 
 var villagers: Array = []
+var defense_training := 0
 var initial_peasant_count: int = 0
 var initial_has_elder: bool = true
 var initial_villager_count: int = 0
@@ -98,106 +103,15 @@ static func get_config_all() -> Dictionary:
 # Планировка и жители
 # ---------------------------------------------------------------------------
 
-func plan_layout(center_cell: Vector2i, map_ref: Node, rng: RandomNumberGenerator) -> bool:
-	map = map_ref
-	var ts: float = float(map_ref.tile_size)
-	var walk: Dictionary = {}
-	for dy in range(-4, 4):
-		for dx in range(-5, 5):
-			walk[Vector2i(dx, dy)] = map_ref.is_walkable(Vector2i(center_cell.x + dx, center_cell.y + dy))
-	# 2x2 площадки под амбар и дома
-	var patches2: Array = []
-	for dy in range(-4, 3):
-		for dx in range(-5, 4):
-			if walk.get(Vector2i(dx, dy), false) and walk.get(Vector2i(dx + 1, dy), false) \
-					and walk.get(Vector2i(dx, dy + 1), false) and walk.get(Vector2i(dx + 1, dy + 1), false):
-				patches2.append({"dx": dx, "dy": dy})
-	patches2.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var da: float = float(int(a["dx"])) * float(int(a["dx"])) + float(int(a["dy"])) * float(int(a["dy"]))
-		var db: float = float(int(b["dx"])) * float(int(b["dx"])) + float(int(b["dy"])) * float(int(b["dy"]))
-		return da < db)
-	var req_houses: int = 6 if is_rich else (2 if village_type == "dark_forest" else 4)
-	var req_gardens: int = 4 if is_rich else (2 if village_type == "dark_forest" else 3)
-	if patches2.size() < req_houses + 1:
-		return false
-	var occ: Dictionary = {}
-	# Амбар — самая центральная 2x2 площадка.
-	var barn_p: Dictionary = patches2[0]
-	_mark_2x2(occ, barn_p)
-	var new_barn_off: Vector2 = Vector2((float(barn_p["dx"]) + 0.5) * ts, (float(barn_p["dy"]) + 0.5) * ts)
-	# Дома — следующие свободные 2x2, по близости к центру.
-	var new_houses: Array[Vector2] = []
-	for p: Variant in patches2:
-		if new_houses.size() >= req_houses:
-			break
-		var pd: Dictionary = p
-		if _overlaps_2x2(occ, pd):
-			continue
-		_mark_2x2(occ, pd)
-		new_houses.append(Vector2((float(pd["dx"]) + 0.5) * ts, (float(pd["dy"]) + 0.5) * ts))
-	if new_houses.size() < req_houses:
-		return false
-	# Грядки 2x1 или 1x2.
-	var g_patches: Array = []
-	for dy in range(-4, 4):
-		for dx in range(-5, 4):
-			if walk.get(Vector2i(dx, dy), false) and walk.get(Vector2i(dx + 1, dy), false):
-				g_patches.append({"dx": dx, "dy": dy, "w": 2, "h": 1})
-	for dy in range(-4, 3):
-		for dx in range(-5, 5):
-			if walk.get(Vector2i(dx, dy), false) and walk.get(Vector2i(dx, dy + 1), false):
-				g_patches.append({"dx": dx, "dy": dy, "w": 1, "h": 2})
-	g_patches.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var da: float = float(int(a["dx"])) * float(int(a["dx"])) + float(int(a["dy"])) * float(int(a["dy"]))
-		var db: float = float(int(b["dx"])) * float(int(b["dx"])) + float(int(b["dy"])) * float(int(b["dy"]))
-		return da < db)
-	var new_gardens: Array[Vector2] = []
-	for p: Variant in g_patches:
-		if new_gardens.size() >= req_gardens:
-			break
-		var pd: Dictionary = p
-		var gx: int = int(pd["dx"]); var gy: int = int(pd["dy"])
-		var w: int = int(pd["w"]); var h: int = int(pd["h"])
-		if occ.has(Vector2i(gx, gy)) or occ.has(Vector2i(gx + w - 1, gy + h - 1)):
-			continue
-		occ[Vector2i(gx, gy)] = true
-		if w == 2:
-			occ[Vector2i(gx + 1, gy)] = true
-			new_gardens.append(Vector2((float(gx) + 0.5) * ts, float(gy) * ts))
-		else:
-			occ[Vector2i(gx, gy + 1)] = true
-			new_gardens.append(Vector2(float(gx) * ts, (float(gy) + 0.5) * ts))
-	if new_gardens.size() < req_gardens:
-		return false
-	# Колодец и костёр — две ближайшие свободные клетки к центру.
-	var free_cells: Array = []
-	for dy in range(-4, 4):
-		for dx in range(-5, 5):
-			if walk.get(Vector2i(dx, dy), false) and not occ.has(Vector2i(dx, dy)):
-				free_cells.append({"dx": dx, "dy": dy})
-	free_cells.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return float(int(a["dx"])) * float(int(a["dx"])) + float(int(a["dy"])) * float(int(a["dy"])) \
-			< float(int(b["dx"])) * float(int(b["dx"])) + float(int(b["dy"])) * float(int(b["dy"]))
-	)
-	if free_cells.size() < 2:
-		return false
-	var well_off: Vector2 = Vector2(float(int(free_cells[0]["dx"])) * ts, float(int(free_cells[0]["dy"])) * ts)
-	var fire_off: Vector2 = Vector2(float(int(free_cells[1]["dx"])) * ts, float(int(free_cells[1]["dy"])) * ts)
-	# Успех — применяем планировку, но якоря берём из композиции арта (320×320).
-	barn_offset = new_barn_off
-	house_offsets = new_houses
-	garden_offsets = new_gardens
-	garden_ready.clear(); garden_timers.clear()
-	for _i in range(new_gardens.size()):
+func apply_layout(center_cell: Vector2i) -> void:
+	var houses := 6 if is_rich else (2 if village_type == "dark_forest" else 4)
+	var gardens := 4 if is_rich else (2 if village_type == "dark_forest" else 3)
+	_apply_art_anchors(center_cell, map, map.tile_size, houses, gardens)
+	garden_ready.clear()
+	garden_timers.clear()
+	for i in range(gardens):
 		garden_ready.append(true)
 		garden_timers.append(0.0)
-	well_offset = well_off
-	campfire_offset = fire_off
-	muster_offset = fire_off
-	_apply_art_anchors(center_cell, map_ref, ts, req_houses, req_gardens)
-	barn_portions_total = BARN_PORTIONS
-	barn_loot_left = BARN_PORTIONS
-	return true
 
 func _art_local_from_texture(px: float, py: float) -> Vector2:
 	# Текстура 384×384 рисуется в квадрате 320×320 с top_y = -152,
@@ -255,18 +169,6 @@ func _apply_art_anchors(center_cell: Vector2i, map_ref: Node, ts: float, req_hou
 	campfire_offset = _snap_art_offset(center_cell, map_ref, tpl["campfire"], ts)
 	muster_offset = campfire_offset
 
-func _mark_2x2(occ: Dictionary, p: Dictionary) -> void:
-	var dx: int = int(p["dx"]); var dy: int = int(p["dy"])
-	occ[Vector2i(dx, dy)] = true
-	occ[Vector2i(dx + 1, dy)] = true
-	occ[Vector2i(dx, dy + 1)] = true
-	occ[Vector2i(dx + 1, dy + 1)] = true
-
-func _overlaps_2x2(occ: Dictionary, p: Dictionary) -> bool:
-	var dx: int = int(p["dx"]); var dy: int = int(p["dy"])
-	return occ.has(Vector2i(dx, dy)) or occ.has(Vector2i(dx + 1, dy)) \
-		or occ.has(Vector2i(dx, dy + 1)) or occ.has(Vector2i(dx + 1, dy + 1))
-
 func setup_villagers(peasant_count: int, with_elder: bool = true) -> void:
 	initial_peasant_count = maxi(1, peasant_count)
 	initial_has_elder = with_elder
@@ -309,6 +211,7 @@ func _spawn_villager(role_key: String, index: int) -> void:
 		home_off = well_offset + Vector2(26, 0)
 	var home_world: Vector2 = global_position + home_off
 	v.setup(self, role_key, home_world, _work_points(), index)
+	_apply_training(v, defense_training)
 	villagers.append(v)
 	if world != null and world.has_method("inc_stat"):
 		world.inc_stat("villagers_spawned")
@@ -444,7 +347,8 @@ func _update_state(delta: float) -> void:
 		if rout_timer <= 0.0:
 			_return_to_work()
 		return
-	var threat_in: Node = get_nearest_threat(global_position, ALERT_RADIUS)
+	var watch: bool = settlement != null and "tower" in settlement.buildings
+	var threat_in: Node = get_nearest_threat(global_position, ALERT_RADIUS + (30.0 if watch else 0.0))
 	match state:
 		VillageState.WORKING:
 			if threat_in != null:
@@ -497,6 +401,7 @@ func _update_shout() -> void:
 
 func on_villager_killed(v: Node, attacker: Node) -> void:
 	dead_villager_count += 1
+	capture_farm()
 	villagers = villagers.filter(func(x): return is_instance_valid(x) and bool(x.alive))
 	if world != null and world.has_method("notify_villager_killed"):
 		world.notify_villager_killed(self, v, attacker)
@@ -569,7 +474,10 @@ func apply_loot(kind: String, index: int, goblin: Node = null) -> Dictionary:
 		total_pool = maxi(1, int(round(float(portion) * loot_mult)))
 		motivation = 12.0 if is_rich else 10.0
 		anger = float(ANGER_BARN_PER_PORTION) * mult
-		barn_loot_left -= 1
+		if settlement != null:
+			settlement.grain -= 4
+		else:
+			barn_loot_left -= 1
 	elif kind == "garden":
 		var ggold: int = GARDEN_GOLD_RICH if is_rich else GARDEN_GOLD_NORMAL
 		total_pool = maxi(1, int(round(float(ggold) * loot_mult)))
@@ -614,7 +522,7 @@ func apply_loot(kind: String, index: int, goblin: Node = null) -> Dictionary:
 		"treasury": treasury, "personal": personal, "motivation": motivation, "anger": anger_i,
 		"looted": false, "goblin": str(goblin.goblin_name) if goblin != null and is_instance_valid(goblin) and ("goblin_name" in goblin) else "",
 	}
-	var became_looted: bool = barn_loot_left <= 0 and state != VillageState.LOOTED
+	var became_looted: bool = kind == "barn" and barn_loot_left <= 0 and state != VillageState.LOOTED
 	if kind == "barn" and barn_loot_left <= 0:
 		_become_looted()
 		result["looted"] = true
@@ -667,7 +575,9 @@ func _update_recovery(delta: float) -> void:
 
 func _complete_recovery() -> void:
 	recovery_timer = 0.0
-	barn_loot_left = BARN_PORTIONS
+	barn_loot_left = barn_portions_total
+	if settlement != null:
+		settlement.grain = settlement.capacity()
 	for i in range(garden_ready.size()):
 		garden_ready[i] = true
 		garden_timers[i] = 0.0
@@ -780,6 +690,8 @@ func _village_art_tex(ruined: bool) -> Texture2D:
 	return ART_VILLAGE_SIMPLE_DESTROYED if ruined else ART_VILLAGE_SIMPLE
 
 func _draw_village_overlay(top_y: float) -> void:
+	if settlement != null:
+		_draw_farm(top_y)
 	var rec_stage: float = clampf(1.0 - recovery_timer / maxf(1.0, recovery_total), 0.0, 1.0) if recovery_total > 0.0 else 1.0
 	if state == VillageState.ALERT or state == VillageState.MUSTER or state == VillageState.FIGHTING:
 		var pulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
@@ -904,3 +816,78 @@ func _draw_fire(off: Vector2, embers_only: bool) -> void:
 		draw_line(off + Vector2(-5, -2), off + Vector2(5, 2), Color(0.32, 0.20, 0.12), 3.0)
 		draw_circle(off + Vector2(0, -4), 6.0, Color(0.95, 0.48, 0.16, 0.95))
 		draw_circle(off + Vector2(0, -6), 3.2, Color(1.0, 0.82, 0.25, 0.95))
+
+func start_campaign(data: State.VillageData) -> void:
+	settlement = data
+	setup_villagers(data.families, data.elder)
+	looted_cycles = data.cycles
+	apply_harvest()
+
+func capture_farm() -> void:
+	if settlement == null:
+		return
+	settlement.recovery = recovery_timer
+	settlement.cycles = looted_cycles
+	settlement.families = 0
+	settlement.elder = false
+	for person in _alive_villagers():
+		if person.role == VillagerScript.ROLE_ELDER:
+			settlement.elder = true
+		else:
+			settlement.families += 1
+
+func _apply_training(defender, steps: int) -> void:
+	defender.max_hp += State.RULES.militia_health * steps
+	defender.hp += State.RULES.militia_health * steps
+	defender.attack_damage += State.RULES.militia_damage * steps
+
+func apply_harvest() -> void:
+	if settlement == null or recovery_timer > 0:
+		return
+	var trained: int = settlement.training - defense_training
+	if trained > 0:
+		defense_training += trained
+		for defender in _alive_villagers():
+			_apply_training(defender, trained)
+	barn_portions_total = settlement.capacity() / 4
+	var peasants := _alive_villagers().filter(func(person): return person.role == VillagerScript.ROLE_PEASANT)
+	var change: int = settlement.families - peasants.size()
+	for i in range(change):
+		_spawn_villager(VillagerScript.ROLE_PEASANT, villagers.size())
+	for i in range(-change):
+		var person = peasants.pop_back()
+		villagers.erase(person)
+		person.queue_free()
+	initial_peasant_count = mini(settlement.homes(),initial_peasant_count + change)
+	initial_villager_count = initial_peasant_count + int(initial_has_elder)
+	queue_redraw()
+
+func _draw_farm(top: float) -> void:
+	var labels := PackedStringArray()
+	if defense_training > 0:
+		labels.append("ополчение +%d" % defense_training)
+	for kind in settlement.buildings:
+		labels.append(State.BUILDINGS[kind])
+	if settlement.work > 0:
+		labels.append("строится " + State.BUILDINGS[settlement.project])
+	if settlement.damage > 0:
+		labels.append("ремонт")
+	var text := "Зерно %d/%d · Семьи %d" % [settlement.grain, settlement.capacity(), settlement.families]
+	var font := ThemeDB.fallback_font
+	for line in [text, " · ".join(labels)]:
+		var pos := Vector2(-150, top + 12)
+		draw_string_outline(font,pos,line,HORIZONTAL_ALIGNMENT_CENTER,300,13,4,Color("241908"))
+		draw_string(font,pos,line,HORIZONTAL_ALIGNMENT_CENTER,300,13,Color("ffe3a1"))
+		top += 16
+	if recovery_timer > 0:
+		return
+	if "tower" in settlement.buildings:
+		var foot := Vector2(92,-48)
+		for x in [-8,8]:
+			draw_line(foot + Vector2(x,0),foot + Vector2(x,-36),Color("593924"),4)
+		draw_rect(Rect2(foot + Vector2(-13,-39),Vector2(26,12)),Color("b97b3c"))
+		draw_colored_polygon(PackedVector2Array([foot+Vector2(-17,-39),foot+Vector2(0,-54),foot+Vector2(17,-39)]), Color("873d2c"))
+	if "house" in settlement.buildings:
+		_draw_house(Vector2(-90,56),false,false)
+	if "barn" in settlement.buildings:
+		_draw_barn(Vector2(89,63),false,false,barn_loot_left > 0)

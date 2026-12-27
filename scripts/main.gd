@@ -27,6 +27,9 @@ const MeatDropsScript = preload("res://scripts/meat_drops.gd")
 const Mission = preload("res://scripts/mission.gd")
 const Result = preload("res://scripts/mission_result.gd")
 const Expedition = preload("res://scripts/expedition.gd")
+const Generator = preload("res://scripts/world/world_generator.gd")
+const EnemySpawner = preload("res://scripts/tactical/enemy_spawner.gd")
+const RegionLoader = preload("res://scripts/tactical/region_loader.gd")
 var mission: Mission
 var expedition = null
 var paused: bool = false
@@ -823,145 +826,30 @@ func _spawn_initial_enemies() -> void:
 	_clear_camp()
 	_clear_villages()
 	# Сначала деревни: они резервируют площадки у тракта, затем логова ищут места в своих биомах.
-	_spawn_villages()
-	var lair_defs: Array = [
-		{"type": "rat_nest", "biomes": ["meadow", "old_road"]},
-		{"type": "bandit_camp", "biomes": ["dark_forest", "old_road"]},
-		{"type": "brute_den", "biomes": ["rocky_ridge"]},
-	]
-	var count: int = mini(10, 5 + int(round((_world_scale() - 1.0) * 5.0)))
-	for i in range(count):
-		var t: float = 0.20 + 0.68 * (float(i) / float(maxi(1, count - 1)))
-		var def: Dictionary = lair_defs[i % lair_defs.size()]
-		var p: Vector2 = _find_poi_spot(t, i, def["biomes"])
-		if p == Vector2.ZERO:
-			p = _find_poi_spot(t, i, [])
-		if p != Vector2.ZERO:
-			_place_poi(str(def["type"]), p)
+	_spawn_sites()
 	_spawn_biome_inhabitants()
 	_spawn_biome_resources()
 
-func _poi_footprint_clear(pos: Vector2) -> bool:
-	# Текстура логова — 88×88 (Rect2(-44,-56,88,88)): центр и соседние клетки
-	# под спрайтом должны быть проходимыми, чтобы логово не «наезжало» на горы.
-	if map == null:
-		return true
-	var c: Vector2i = map.world_to_grid(pos)
-	for dy in range(-2, 2):
-		for dx in range(-1, 2):
-			if not map.is_walkable(Vector2i(c.x + dx, c.y + dy)):
-				return false
-	return true
-
-func _find_poi_spot(t: float, index: int = 0, preferred_biomes: Array = []) -> Vector2:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = map.map_seed + int(t * 1000) + index * 131
-	var sc := _world_scale()
-	var start_w: Vector2 = map.grid_to_world(map.start_cell) + Vector2(tile_size/2.0,tile_size/2.0)
-	var finish_w: Vector2 = map.grid_to_world(map.finish_cell) + Vector2(tile_size/2.0,tile_size/2.0)
-	var route_pts: PackedVector2Array = map.get_route_world() if map != null and map.has_method("get_route_world") else PackedVector2Array()
-	if route_pts.is_empty():
-		route_pts = PackedVector2Array([start_w, finish_w])
-	var side: float = 1.0 if (index % 2 == 0) else -1.0
-	for attempt in range(260):
-		var tt: float = clampf(t + rng.randf_range(-0.06, 0.06), 0.08, 0.92)
-		var sample: Array = _route_sample(tt, route_pts)
-		var base: Vector2 = sample[0]
-		var route_dir: Vector2 = sample[1]
-		var perp: Vector2 = Vector2(-route_dir.y, route_dir.x)
-		var off: Vector2
-		if attempt < 180:
-			if attempt > 0 and attempt % 45 == 0:
-				side = -side
-			# Вбок от тракта: логова стоят на флангах в своих биомах, а не на линии движения короля.
-			off = perp * side * rng.randf_range(280.0 * sc, 520.0 * sc) + route_dir * rng.randf_range(-140.0 * sc, 140.0 * sc)
-		else:
-			off = Vector2(rng.randf_range(-360.0 * sc, 360.0 * sc), rng.randf_range(-360.0 * sc, 360.0 * sc))
-		var pos: Vector2 = _snap_world_pos(base + off)
-		if not _poi_footprint_clear(pos):
-			continue
-		var cell: Vector2i = map.world_to_grid(pos)
-		if map.has_method("get_route_distance_cell") and map.get_route_distance_cell(cell) < 8:
-			continue
-		if map.has_method("is_site_reserved") and map.is_site_reserved(cell, 2):
-			continue
-		if not preferred_biomes.is_empty():
-			var b_here: String = map.get_biome_at_cell(cell)
-			if not preferred_biomes.has(b_here):
-				continue
-		if pos.distance_to(start_w) < 170 * sc or pos.distance_to(finish_w) < 170 * sc:
-			continue
-		# Не ставим логова слишком близко друг к другу и к деревням.
-		var min_sep: float = (230.0 if attempt < 180 else 150.0) * sc
-		var too_close: bool = false
-		for l: Variant in lairs:
-			if is_instance_valid(l) and pos.distance_to(l.global_position) < min_sep:
-				too_close = true
-				break
-		if not too_close:
-			for vv: Variant in villages:
-				if is_instance_valid(vv) and pos.distance_to(vv.global_position) < 200.0 * sc:
-					too_close = true
-					break
-		if too_close:
-			continue
-		return pos
-	# Фолбэк для регионов в стороне от тракта (например, кряж): ищем клетку в нужном биоме,
-	# достижимую от маршрута по сети дорог AStar.
-	if not preferred_biomes.is_empty():
-		var route_mid: Vector2 = map.sample_route(0.5)[0] if map.has_method("sample_route") else (start_w + finish_w) * 0.5
-		for _try in range(320):
-			var cell2 := Vector2i(rng.randi_range(5, map.map_width - 6), rng.randi_range(5, map.map_height - 6))
-			if not map.is_walkable(cell2):
-				continue
-			if not preferred_biomes.has(map.get_biome_at_cell(cell2)):
-				continue
-			if map.has_method("get_route_distance_cell") and map.get_route_distance_cell(cell2) < 6:
-				continue
-			if map.has_method("is_site_reserved") and map.is_site_reserved(cell2, 3):
-				continue
-			var pos2: Vector2 = map.grid_to_world(cell2) + Vector2(tile_size / 2.0, tile_size / 2.0)
-			if not _poi_footprint_clear(pos2):
-				continue
-			if pos2.distance_to(start_w) < 170 * sc or pos2.distance_to(finish_w) < 170 * sc:
-				continue
-			var close2: bool = false
-			for l2: Variant in lairs:
-				if is_instance_valid(l2) and pos2.distance_to(l2.global_position) < 200.0 * sc:
-					close2 = true
-					break
-			if not close2:
-				for vv2: Variant in villages:
-					if is_instance_valid(vv2) and pos2.distance_to(vv2.global_position) < 180.0 * sc:
-						close2 = true
-						break
-			if close2:
-				continue
-			if map.has_method("get_path_world") and not map.get_path_world(pos2, route_mid).is_empty():
-				return pos2
-	return Vector2.ZERO
-
-func _poi_clear_pos_near(pos: Vector2, radius_cells: int = 10) -> Vector2:
-	var base: Vector2i = map.world_to_grid(pos)
-	var best := Vector2.ZERO
-	var best_d: float = 1e18
-	for dy in range(-radius_cells, radius_cells + 1):
-		for dx in range(-radius_cells, radius_cells + 1):
-			if absi(dx) + absi(dy) > radius_cells:
-				continue
-			var cell: Vector2i = base + Vector2i(dx, dy)
-			if not map.is_walkable(cell):
-				continue
-			var p: Vector2 = map.grid_to_world(cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
-			if not _poi_footprint_clear(p):
-				continue
-			var d: float = pos.distance_squared_to(p)
-			if d < best_d:
-				best_d = d
-				best = p
-	if best_d < 1e17:
-		return best
-	return _snap_world_pos(pos)
+func _spawn_sites() -> void:
+	var plan := Generator.new(map, mission.region.title if mission != null else "")
+	plan.generate()
+	for item in plan.skipped:
+		inc_stat("village_skipped")
+		record_world_event("village_skipped", item)
+	for site in plan.villages:
+		var farm = mission.local.villages.get(site.id) if mission != null else null
+		var v := RegionLoader.spawn_village(self, site, farm)
+		villages.append(v)
+		inc_stat("villages_spawned")
+		record_world_event("village_spawned", {
+			"village_id":v.village_id, "name":v.display_name_ru, "type":site.type, "rich":site.rich,
+			"x":site.pos.x, "y":site.pos.y, "houses":v.house_offsets.size(),
+			"gardens":v.garden_offsets.size(), "villagers":v.villagers.size()})
+	for site in plan.lairs:
+		var camp = mission.local.lairs.get(site.id) if mission != null else null
+		_lair_id_seq = site.id + 1
+		if camp == null or camp.alive:
+			_place_poi(site.kind, site.pos, site.id, camp)
 
 func _clear_poi_markers() -> void:
 	for c in get_children():
@@ -995,126 +883,6 @@ func _clear_villages() -> void:
 	_village_accum = 0.0
 	human_anger = 0
 	_human_anger_decay_acc = 0.0
-
-func _spawn_villages() -> void:
-	# 4 деревни на 112×84: 2 луговых, 1 богатый придорожный хутор, 1 лесная заимка.
-	var defs: Array = [
-		{"type": "meadow", "rich": false, "peasants": 4, "t": 0.25},
-		{"type": "meadow", "rich": false, "peasants": 4, "t": 0.44},
-		{"type": "old_road", "rich": true, "peasants": 5, "t": 0.62},
-		{"type": "dark_forest", "rich": false, "peasants": 3, "t": 0.80},
-	]
-	for i in range(defs.size()):
-		var d: Dictionary = defs[i]
-		var placed: bool = _try_place_village(i, str(d["type"]), bool(d["rich"]), int(d["peasants"]), float(d["t"]))
-		if not placed and str(d["type"]) != "meadow":
-			# Если нужного биома рядом с маршрутом нет — пробуем обычный луговой хутор.
-			placed = _try_place_village(i, "meadow", false, int(d["peasants"]), float(d["t"]))
-		if not placed:
-			inc_stat("village_skipped")
-			record_world_event("village_skipped", {"index": i, "type": str(d["type"])})
-
-func _route_sample(t: float, pts: PackedVector2Array) -> Array:
-	if pts.is_empty():
-		return [Vector2.ZERO, Vector2(1, 0)]
-	var total: float = 0.0
-	for i in range(1, pts.size()):
-		total += pts[i - 1].distance_to(pts[i])
-	if total <= 0.001:
-		return [pts[0], Vector2(1, 0)]
-	var want: float = total * clampf(t, 0.0, 1.0)
-	var acc: float = 0.0
-	for i in range(1, pts.size()):
-		var seg: float = pts[i - 1].distance_to(pts[i])
-		if acc + seg >= want:
-			var frac: float = (want - acc) / maxf(seg, 0.001)
-			return [pts[i - 1].lerp(pts[i], frac), (pts[i] - pts[i - 1]).normalized()]
-		acc += seg
-	return [pts[pts.size() - 1], (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized()]
-
-func _try_place_village(index: int, vtype: String, rich: bool, peasants: int, t_base: float) -> bool:
-	if map == null:
-		return false
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = int(map.map_seed) + 5555 + index * 131
-	var sc: float = _world_scale()
-	var start_w: Vector2 = map.grid_to_world(map.start_cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
-	var finish_w: Vector2 = map.grid_to_world(map.finish_cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
-	var route_pts: PackedVector2Array = map.get_route_world() if map.has_method("get_route_world") else PackedVector2Array()
-	if route_pts.is_empty():
-		route_pts = PackedVector2Array([start_w, finish_w])
-	var side_base: float = 1.0 if index % 2 == 0 else -1.0
-	for attempt in range(420):
-		var t_window: float = 0.07 if attempt < 170 else (0.16 if attempt < 300 else 0.28)
-		var t: float = clampf(t_base + rng.randf_range(-t_window, t_window), 0.05, 0.95)
-		var lat: float = rng.randf_range(9.0, 14.0 if attempt < 300 else 20.0) * float(tile_size)
-		var side: float = side_base if attempt < 210 else (-side_base)
-		var along: float = rng.randf_range(-2.5, 2.5) * float(tile_size)
-		var sample: Array = _route_sample(t, route_pts)
-		var base: Vector2 = sample[0]
-		var dir: Vector2 = sample[1]
-		var perp: Vector2 = Vector2(-dir.y, dir.x)
-		var center_cell: Vector2i = map.world_to_grid(base + perp * side * lat + dir * along)
-		# Не ставим вплотную к периметру стен.
-		if center_cell.x < 7 or center_cell.y < 6 or center_cell.x > map.map_width - 8 or center_cell.y > map.map_height - 7:
-			continue
-		var center_world: Vector2 = map.grid_to_world(center_cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
-		if center_world.distance_to(start_w) < 240.0 * sc or center_world.distance_to(finish_w) < 170.0 * sc:
-			continue
-		if map.has_method("is_site_reserved") and map.is_site_reserved(center_cell, 2):
-			continue
-		var biome_here: String = map.get_biome_at_cell(center_cell)
-		if vtype == "old_road":
-			# Придорожный богатый хутор: подходит луг или старая дорога рядом с трактом.
-			if biome_here != "meadow" and biome_here != "old_road":
-				continue
-		elif biome_here != vtype:
-			continue
-		var too_close: bool = false
-		for l: Variant in lairs:
-			if is_instance_valid(l) and l.alive and center_world.distance_to(l.global_position) < 200.0 * sc:
-				too_close = true
-				break
-		if too_close:
-			continue
-		for vv: Variant in villages:
-			if is_instance_valid(vv) and center_world.distance_to(vv.global_position) < 260.0 * sc:
-				too_close = true
-				break
-		if too_close:
-			continue
-		var v: Village = Village.new()
-		v.name = "Village_%d" % (index + 1)
-		v.village_id = index + 1
-		v.village_type = vtype
-		v.is_rich = rich
-		v.map = map
-		v.world = self
-		v.display_name_ru = _village_name_ru(index, vtype)
-		if not v.plan_layout(center_cell, map, rng):
-			v.free()
-			continue
-		add_child(v)
-		v.global_position = center_world
-		v.setup_villagers(peasants, true)
-		villages.append(v)
-		if map.has_method("reserve_site"):
-			map.reserve_site("village", center_cell, 6)
-		inc_stat("villages_spawned")
-		record_world_event("village_spawned", {
-			"village_id": v.village_id, "name": v.display_name_ru, "type": vtype, "rich": rich,
-			"x": center_world.x, "y": center_world.y, "houses": v.house_offsets.size(),
-			"gardens": v.garden_offsets.size(), "villagers": v.villagers.size(),
-		})
-		return true
-	return false
-
-func _village_name_ru(index: int, vtype: String) -> String:
-	if index == 0 and mission != null:
-		return "Поселение «%s»" % mission.region.title
-	var names: Array[String] = ["Зелёные Холмы", "Тихий Брод", "Старый Тракт", "Тёмная Чаща", "Светлый Лог", "Медвежий Угол"]
-	var base: String = str(Village.VILLAGE_TYPE_NAMES.get(vtype, "Деревня"))
-	return "%s «%s»" % [base, names[index % names.size()]]
 
 func get_villages() -> Array:
 	return villages.filter(func(v): return is_instance_valid(v) and not v.is_queued_for_deletion())
@@ -1656,23 +1424,7 @@ func pressure_hp_mult(level: int) -> float:
 
 
 func _spawn_enemy(type: Enemy.EnemyType, pos: Vector2) -> Enemy:
-	sim_stats["enemy_spawned"] = int(sim_stats.get("enemy_spawned",0)) + 1
-	var e: Enemy = Enemy.new()
-	e.enemy_type = type
-	add_child(e)
-	e.global_position = pos
-	e.setup(map, king, self)
-	_configure_enemy_progression(e, 16 + int(type) * 3)
-	# Плавная эскалация, рассчитанная на час+: не взлетает за первые 10 минут.
-	# Множители живут в Enemy и сохраняются при level-up (_recalc_stats).
-	if world_pressure_level > 0:
-		e.hp_mult = pressure_hp_mult(world_pressure_level)
-		e.dmg_mult = 1.0 + minf(float(world_pressure_level) * 0.012, 0.55)
-		e._recalc_stats()
-		e.hp = e.max_hp
-	enemies.append(e)
-	_mark_hostile_cache_dirty()
-	return e
+	return EnemySpawner.spawn(self, type, pos)
 
 func _random_walkable_pos(rng: RandomNumberGenerator, min_t: float, max_t: float) -> Vector2:
 	# pick a point biased between start and finish
@@ -2254,6 +2006,8 @@ func _process(delta: float) -> void:
 		_update_punitive(delta)
 		_update_world_automation(delta)
 		_update_stone_respawn(delta)
+		if mission != null:
+			mission.update_living_world(self, delta)
 		_check_win_lose(delta)
 	# Debug-оверлеи перерисовываются только по явному переключению/изменению состояния,
 	# а не каждый кадр: постоянный queue_redraw всех юнитов был главным источником лагов.
@@ -2697,6 +2451,7 @@ func _check_win_lose(delta: float = 0.0) -> void:
 		mission.result.won = won
 		if won:
 			_capture_campaign_leaders()
+			mission.capture(self)
 			mission.result.gold = gold
 			mission.result.leaders = campaign_leaders
 		mission_finished.emit(mission.result)
@@ -3461,8 +3216,9 @@ func _set_poi_spawn_mode(mode: String) -> void:
 
 func _spawn_poi_at(world_pos: Vector2, poi_type: String) -> void:
 	var pos: Vector2 = _snap_world_pos(world_pos)
-	if not _poi_footprint_clear(pos):
-		pos = _poi_clear_pos_near(pos, 10)
+	var plan := Generator.new(map)
+	if not plan.footprint_clear(pos):
+		pos = plan.clear_pos_near(pos, 10)
 	_place_poi(poi_type, pos)
 
 func _snap_world_pos(world_pos: Vector2) -> Vector2:
@@ -3475,23 +3231,20 @@ func _snap_world_pos(world_pos: Vector2) -> Vector2:
 		return world_pos
 	return map.grid_to_world(tc) + Vector2(tile_size/2.0, tile_size/2.0)
 
-func _configure_enemy_progression(e: Node, base_exp: int) -> void:
-	e.level_cap = 2 + mini(4, int(world_pressure_level / 6))
-	e.exp_to_next_base = base_exp
-	e.exp_to_next = base_exp
-
-func _place_poi(poi_type: String, center: Vector2) -> void:
+func _place_poi(poi_type: String, center: Vector2, site_id := -1, camp = null) -> void:
 	var safe_center := _snap_world_pos(center)
 	var lair := Lair.new()
 	lair.poi_type = poi_type
 	lair.global_position = safe_center
-	lair.lair_id = _lair_id_seq
-	_lair_id_seq += 1
-	add_child(lair)
-	lair.setup(map, king, self, safe_center, lair.lair_id, map.map_seed + lair.lair_id * 97)
-	lairs.append(lair)
-	if map != null and map.has_method("reserve_site"):
+	if site_id < 0:
+		site_id = _lair_id_seq
+		_lair_id_seq += 1
 		map.reserve_site("lair:" + poi_type, map.world_to_grid(safe_center), 4)
+	lair.lair_id = site_id
+	add_child(lair)
+	lairs.append(lair)
+	lair.setup(map, king, self, safe_center, site_id, map.map_seed + site_id * 97)
+	lair.bind_campaign(camp)
 	var cfg: Dictionary = Lair.get_config(poi_type)
 	var et: int = int(cfg.get("enemy_type", Enemy.EnemyType.RAT))
 	for _i in range(int(lair.effective_bound_cap())):
@@ -3506,74 +3259,10 @@ func _place_poi(poi_type: String, center: Vector2) -> void:
 	record_world_event("lair_populated", {"lair_id": lair.lair_id, "type": poi_type, "bound": lair.get_bound_count(), "cap": lair.effective_bound_cap()})
 
 func _spawn_enemy_home(type: Enemy.EnemyType, pos: Vector2, home: Vector2, patrol: Array[Vector2], smart: bool = false, lair: Node = null, role: String = "stray") -> Enemy:
-	sim_stats["enemy_spawned"] = int(sim_stats.get("enemy_spawned",0)) + 1
-	var e: Enemy = Enemy.new()
-	e.enemy_type = type
-	add_child(e)
-	var safe_pos := _snap_world_pos(pos)
-	var safe_home := _snap_world_pos(home)
-	e.global_position = safe_pos
-	e.setup(map, king, self, safe_home, patrol)
-	_configure_enemy_progression(e, 16 + int(type) * 3)
-	e.is_smart = smart
-	if type == Enemy.EnemyType.ARCHER:
-		e.is_smart = true
-	e.lair = lair
-	e.lair_id = int(lair.lair_id) if lair != null and ("lair_id" in lair) else -1
-	e.role = role
-	enemies.append(e)
-	_mark_hostile_cache_dirty()
-	return e
+	return EnemySpawner.at_home(self, type, pos, home, patrol, smart, lair, role)
 
 func spawn_lair_enemy(lair: Node, type: int, role: String, is_sally: bool, attacker: Node = null) -> Node:
-	if lair == null or not is_instance_valid(lair) or not lair.alive:
-		return null
-	if role != "defender" and not lair.can_spawn_more():
-		inc_stat("lair_cap_blocked")
-		lair.notify_cap_blocked("lair_cap_blocked")
-		return null
-	if not _can_auto_spawn_enemy():
-		inc_stat("global_cap_blocked")
-		lair.notify_cap_blocked("global_cap_blocked")
-		record_world_event("global_cap_blocked", {"enemies": get_enemies().size(), "cap": global_auto_enemy_cap(), "source": "lair", "lair_id": lair.lair_id})
-		return null
-	var rng: RandomNumberGenerator = lair.rng
-	var pos: Vector2 = lair.global_position + Vector2(rng.randf_range(-22.0, 22.0), rng.randf_range(-22.0, 22.0))
-	var patrol: Array[Vector2] = []
-	if lair.poi_type == "bandit_camp" and role == "resident":
-		patrol = [
-			_snap_world_pos(lair.global_position + Vector2(80, 0)),
-			_snap_world_pos(lair.global_position + Vector2(-70, 30)),
-			_snap_world_pos(lair.global_position + Vector2(0, -70)),
-		]
-	var e: Enemy = _spawn_enemy_home(type as Enemy.EnemyType, pos, lair.global_position, patrol, role == "defender" or type == Enemy.EnemyType.ARCHER, lair, role)
-	var map_scale: float = maxf(1.0, float(map.map_width) / 64.0) if map != null and ("map_width" in map) else 1.0
-	e.roam_radius = float(lair.roam_radius) * map_scale
-	e.sally_duration = float(lair.sally_duration)
-	e.retreat_hp_ratio = 0.0 if role == "defender" else float(lair.retreat_hp_ratio)
-	# Сначала общая прогрессия (exp-порог), затем кап уровня логова — иначе он затирается.
-	_configure_enemy_progression(e, 14 + int(type) * 4)
-	e.level_cap = int(lair.level_cap) + mini(3, int(world_pressure_level / 5))
-	if role == "defender":
-		e.leash_radius = 280.0
-		e._target_memory_timer = 8.0
-		if attacker != null and is_instance_valid(attacker):
-			e.last_seen_pos = attacker.global_position
-			e._target = attacker
-		inc_stat("lair_defender_spawn")
-		record_world_event("lair_defender_spawn", {"lair_id": lair.lair_id, "type": str(type), "enemy": e.name, "bound": lair.get_bound_count(), "cap": lair.effective_bound_cap()})
-		if attacker != null and is_instance_valid(attacker):
-			e._enter_state(Enemy.EnemyState.ALERT)
-			e.search_timer = 8.0
-		else:
-			e._enter_state(Enemy.EnemyState.GUARD)
-	elif is_sally:
-		e._roam_timer = e.sally_duration
-		inc_stat("lair_sally")
-		record_world_event("lair_sally", {"lair_id": lair.lair_id, "type": str(type), "enemy": e.name, "bound": lair.get_bound_count(), "cap": lair.effective_bound_cap()})
-		e._enter_state(Enemy.EnemyState.ROAM)
-		e._pick_roam_target()
-	return e
+	return EnemySpawner.from_lair(self, lair, type, role, is_sally, attacker)
 
 func promote_lair_sally(lair: Node, min_count: int = 0, mode: String = "promote") -> bool:
 	if lair == null or not is_instance_valid(lair) or not lair.alive:
@@ -3665,6 +3354,9 @@ func on_lair_destroyed(lair: Node, attacker: Node) -> void:
 	if lair.destroyed_rewarded:
 		return
 	lair.destroyed_rewarded = true
+	if lair.campaign != null:
+		lair.campaign.alive = false
+		mission.local.record(mission.result.living.turn, "destroyed", "Разрушено логово «%s»" % lair.lair_name_ru, lair.lair_id)
 	var lid: int = int(lair.lair_id)
 	var lname: String = str(lair.lair_name_ru)
 	inc_stat("lair_destroyed")
@@ -3824,7 +3516,7 @@ func spawn_camp_rat(camp_node: Node, pile_pos: Vector2) -> Node:
 	e.leash_radius = 240.0
 	e.roam_radius = 180.0
 	e.sally_duration = 9999.0
-	_configure_enemy_progression(e, 10)
+	EnemySpawner.configure(self, e, 10)
 	e.level_cap = int(Camp.CONFIG.get("rat_level_cap", 2))
 	# Крысы лагеря сразу «бродят» вокруг кучи, но без награды.
 	e._enter_state(Enemy.EnemyState.ROAM)

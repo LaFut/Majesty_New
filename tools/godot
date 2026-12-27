@@ -1,0 +1,53 @@
+#!/bin/sh
+# Single entry point for this project. Never forward arbitrary Godot options.
+set -eu
+cd -P "$(/usr/bin/dirname "$0")/.."
+usage() {
+    echo "Использование: tools/godot [play|version|check|test|journey|maps|ui|living|series|sim]" >&2
+    echo "              tools/godot player [balanced|stealth|aggressive|raid] [сид] [on|off|frozen] [секунд на карту] [секунд до входа во второй сектор]" >&2
+    exit 2
+}
+[ "$#" -le 1 ] || [ "$1" = player ] || usage
+case "${1-play}" in
+    player)
+        [ "$#" -le 6 ] || usage
+        style=${2-balanced}
+        seed=${3-101}
+        living=${4-on}
+        seconds=${5-180}
+        case "$style" in balanced|stealth|aggressive|raid) ;; *) usage ;; esac
+        case "$living" in on|off|frozen) ;; *) usage ;; esac
+        case "$seed" in ''|*[!0-9]*) usage ;; esac
+        case "$seconds" in ''|*[!0-9]*) usage ;; esac
+        [ "$seed" -ge 1 ] && [ "$seed" -le 2147483647 ] || usage
+        [ "$seconds" -ge 1 ] && [ "$seconds" -le 3600 ] || usage
+        delay=${6-0}
+        case "$delay" in ''|*[!0-9]*) usage ;; esac
+        [ "$delay" -le 3600 ] || usage
+        [ "$delay" -eq 0 ] || [ "$living" = on ] || usage
+        set -- --headless --fixed-fps 60 -s res://tests/campaign_player.gd -- "--mode=$style" "--seed=$seed" "--living=$living" "--sim-seconds=$seconds" "--delay=$delay"
+        ;;
+    play) set -- ;;
+    version) set -- --version ;;
+    check) set -- --headless --check-only -s res://scripts/game.gd ;;
+    sim) set -- --headless --fixed-fps 60 -s res://tests/sim_stats.gd -- --fixed-fps=60 --sim-seconds=60 --sim-seed=555 --sim-scenario=mixed ;;
+    test|journey|maps|ui|living|series)
+        case "$1" in
+            test) suite=run_tests ;;
+            journey) suite=journey ;;
+            maps) suite=campaign_maps ;;
+            ui) suite=ui ;;
+            living) suite=living_world ;;
+            series) suite=living_series ;;
+        esac
+        set -- --headless --fixed-fps 60 -s "res://tests/$suite.gd"
+        ;;
+    *) usage ;;
+esac
+for engine in /Applications/Godot.app/Contents/MacOS/Godot "$HOME/Applications/Godot.app/Contents/MacOS/Godot" "$PWD/.godot/engine" /opt/homebrew/bin/godot /usr/local/bin/godot /usr/bin/godot4 /usr/bin/godot; do
+    if [ -x "$engine" ] && [ -f "$engine" ]; then
+        exec "$engine" --path "$PWD" "$@"
+    fi
+done
+echo "Godot 4 не найден. Установите Godot.app в /Applications или укажите путь к движку ссылкой .godot/engine." >&2
+exit 1

@@ -88,7 +88,17 @@ var _exit_timer: float = 120.0
 var _alarm_cd: float = 0.0
 var _cap_log_cd: float = 0.0
 var leader_id: int = -1
-var treasure: int = 0
+const State = preload("res://scripts/world/world_state.gd")
+var campaign: State.LairData
+var treasure: int = 0:
+	get:
+		return campaign.treasure if campaign != null else treasure
+	set(value):
+		if campaign != null:
+			campaign.treasure = value
+		else:
+			treasure = value
+var training := 0
 var reinforcement: int = 0
 var _leader_timer: float = 0.0
 var _peace_timer: float = 0.0
@@ -237,6 +247,30 @@ func get_bound_count() -> int:
 	return n
 
 
+func bind_campaign(data: State.LairData) -> void:
+	campaign = data
+	if campaign != null:
+		training = campaign.training
+		for step in range(training):
+			reinforce()
+
+func apply_training() -> void:
+	if campaign == null or not alive:
+		return
+	while training < campaign.training:
+		training += 1
+		reinforce()
+		for e in world.get_enemies():
+			if e.lair_id == lair_id:
+				e.gain_exp(e.exp_to_next)
+
+func reinforce() -> void:
+	if reinforcement >= 3:
+		return
+	reinforcement += 1
+	max_hp = roundi(max_hp * 1.1)
+	hp = max_hp
+
 func tick(delta: float) -> void:
 	if not alive:
 		return
@@ -255,15 +289,13 @@ func tick(delta: float) -> void:
 		_leader_timer = 2.0
 		_update_leader()
 	# Укрепление логова: +1 уровень за 2 минуты без боя (до 3), +10% HP за уровень.
-	if _alarm_cd > 0.0:
+	if campaign != null or _alarm_cd > 0.0:
 		_peace_timer = 0.0
 	else:
 		_peace_timer += delta
 		if _peace_timer >= 120.0 and reinforcement < 3:
 			_peace_timer = 0.0
-			reinforcement += 1
-			max_hp = int(round(float(max_hp) * 1.1))
-			hp = max_hp
+			reinforce()
 			if world != null and world.has_method("inc_stat"):
 				world.inc_stat("lair_reinforcement_up")
 			if world != null and world.has_method("record_world_event"):

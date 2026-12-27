@@ -21,6 +21,16 @@ const BIOMES := {
 	"dark_forest": ["Тёмный лес", "Под деревьями носилки замедляются. Остерегайтесь пауков."],
 }
 
+const Living = preload("res://scripts/living_world.gd")
+const State = preload("res://scripts/world/world_state.gd")
+const WorldSave = preload("res://scripts/world/world_save.gd")
+const Generator = preload("res://scripts/world/world_generator.gd")
+var living: State
+
+func ensure_world() -> void:
+	if living == null:
+		living = Generator.campaign(self)
+
 var world_seed: int
 var arc: String
 var nodes: Array[Dictionary] = []
@@ -54,6 +64,8 @@ func select(id: int) -> bool:
 func complete(result: Result) -> void:
 	if active < 0 or not result.won:
 		return
+	if result.living != null:
+		living = result.living.fork()
 	var anger := result.anger()
 	alarm = mini(100, alarm + anger)
 	carry_gold = clampi(result.gold, 0, 8) if anger > 0 else 0
@@ -162,13 +174,17 @@ func _generate() -> void:
 			if minf(a.end.y,b.end.y) - maxf(a.position.y,b.position.y) >= 38:
 				n.next.append(m.id)
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const GENERATOR_VERSION := 1
 
 func save(path: String = SAVE_PATH) -> bool:
 	var data := {"version":SAVE_VERSION, "generator":GENERATOR_VERSION, "nodes":nodes,
 		"river":river, "seed":world_seed, "arc":arc, "history":history,
 		"active":active, "leaders":leaders, "gold":carry_gold}
+	if living == null:
+		data.version = 2
+	else:
+		data.living = living.snapshot()
 	var temp := path + ".tmp"
 	var f := FileAccess.open(temp, FileAccess.WRITE)
 	if f == null:
@@ -188,7 +204,7 @@ func _read(path: String) -> Dictionary:
 
 func restore(path: String = SAVE_PATH) -> bool:
 	var data := _read(path)
-	if data.get("version") not in [1,SAVE_VERSION] or not STORIES.has(data.get("arc")):
+	if data.get("version") not in [1,2,SAVE_VERSION] or not STORIES.has(data.get("arc")):
 		return false
 	if not data.get("seed") is int or data.seed < 1 or data.seed > 2147483647:
 		return false
@@ -204,17 +220,23 @@ func restore(path: String = SAVE_PATH) -> bool:
 	leaders = candidate.leaders
 	alarm = candidate.alarm
 	carry_gold = candidate.carry_gold
+	living = candidate.living
 	active = candidate.active
 	return true
 
 func _load_state(data: Dictionary) -> bool:
-	if data.version == SAVE_VERSION:
+	if data.version >= 2:
 		if data.get("generator") != GENERATOR_VERSION or not data.get("river") is String:
 			return false
 		if not data.get("nodes") is Array or not _valid_graph(data.nodes):
 			return false
 		nodes.assign(data.nodes)
 		river = data.river
+	if data.version == SAVE_VERSION:
+		if not WorldSave.valid(data.get("living"), nodes):
+			return false
+		living = State.new()
+		living.load_snapshot(data.living)
 	if not data.get("history") is Array or not data.get("leaders") is Array:
 		return false
 	if data.leaders.size() > Campaign.MAX_LEADERS or not data.get("active") is int:
