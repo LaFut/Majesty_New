@@ -1579,13 +1579,66 @@ func get_path_world(from_world: Vector2, to_world: Vector2) -> PackedVector2Arra
 	var to_cell := world_to_grid(to_world)
 	if not is_walkable(to_cell):
 		to_cell = find_nearest_walkable(to_cell)
-	if to_cell == Vector2i(-1, -1) or not is_walkable(from_cell):
+	# P0: если юнит чуть вошёл в стену/край клетки, стартуем с ближайшей проходимой клетки.
+	if not is_walkable(from_cell):
+		from_cell = find_nearest_walkable(from_cell, 4)
+	if to_cell == Vector2i(-1, -1) or from_cell == Vector2i(-1, -1) or not is_walkable(from_cell):
 		return PackedVector2Array()
 	var id_path := astar.get_id_path(from_cell, to_cell)
 	var world_path := PackedVector2Array()
 	for c: Vector2i in id_path:
 		world_path.append(grid_to_world(c) + Vector2(tile_size / 2.0, tile_size / 2.0))
 	return world_path
+
+# P0: компоненты связности проходимых клеток (BFS один раз, дёшево для 112x84).
+var _walk_comp: Array = []
+
+func _ensure_walk_components() -> void:
+	if _walk_comp.size() == map_height and map_height > 0 and _walk_comp[0].size() == map_width:
+		return
+	_walk_comp = []
+	for y in range(map_height):
+		var row: Array = []
+		row.resize(map_width)
+		row.fill(-1)
+		_walk_comp.append(row)
+	var cid: int = 0
+	for sy in range(map_height):
+		for sx in range(map_width):
+			if grid[sy][sx] != 0 or int(_walk_comp[sy][sx]) != -1:
+				continue
+			var q: Array = [Vector2i(sx, sy)]
+			_walk_comp[sy][sx] = cid
+			var qi: int = 0
+			while qi < q.size():
+				var c: Vector2i = q[qi]
+				qi += 1
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nc: Vector2i = c + d
+					if nc.x < 0 or nc.y < 0 or nc.x >= map_width or nc.y >= map_height:
+						continue
+					if grid[nc.y][nc.x] != 0 or int(_walk_comp[nc.y][nc.x]) != -1:
+						continue
+					_walk_comp[nc.y][nc.x] = cid
+					q.append(nc)
+			cid += 1
+
+func same_component(a_world: Vector2, b_world: Vector2) -> bool:
+	if map_width <= 0 or map_height <= 0:
+		return true
+	_ensure_walk_components()
+	var ca: Vector2i = world_to_grid(a_world)
+	var cb: Vector2i = world_to_grid(b_world)
+	if not is_walkable(ca):
+		ca = find_nearest_walkable(ca, 4)
+	if not is_walkable(cb):
+		cb = find_nearest_walkable(cb, 4)
+	if ca == Vector2i(-1, -1) or cb == Vector2i(-1, -1):
+		return false
+	return int(_walk_comp[ca.y][ca.x]) == int(_walk_comp[cb.y][cb.x])
+
+func is_component_reachable(a_world: Vector2, b_world: Vector2) -> bool:
+	return same_component(a_world, b_world)
 
 func find_nearest_walkable(cell: Vector2i, max_radius: int = 20) -> Vector2i:
 	if is_walkable(cell):

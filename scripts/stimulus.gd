@@ -52,6 +52,8 @@ func take() -> bool:
 func _process(delta: float) -> void:
 	if taken:
 		return
+	if world != null and world.has_method("is_sim_active") and not world.is_sim_active():
+		return
 	_t += delta
 	if lifetime > 0:
 		lifetime -= delta
@@ -63,20 +65,27 @@ func _process(delta: float) -> void:
 			return
 	# Attached attack bounty follows target
 	if stimulus_type == StimulusType.BOUNTY:
-		if target_lair >= 0 and world != null and world.has_method("get_lairs"):
+		if target_lair >= 0:
 			var found: Node = null
-			for l: Variant in world.get_lairs():
-				if is_instance_valid(l) and int(l.lair_id) == target_lair and l.alive:
-					found = l
-					break
+			if world != null and world.has_method("get_lairs"):
+				for l: Variant in world.get_lairs():
+					if is_instance_valid(l) and int(l.lair_id) == target_lair and bool(l.alive):
+						found = l
+						break
 			if found != null:
 				global_position = found.global_position + Vector2(0, -28)
+			else:
+				# Логово разрушено/удалено: осиротевший баунти больше не должен висеть вечно.
+				take()
+				return
 		elif target_enemy != null:
-			if is_instance_valid(target_enemy):
+			if is_instance_valid(target_enemy) and (not ("alive" in target_enemy) or bool(target_enemy.alive)):
 				global_position = target_enemy.global_position + Vector2(0, -18)
 			else:
-				# target dead/invalid; keep marker in place (will be handled) or remove
+				# Цель мертва/невалидна и не была снята обработчиком награды — убрать осиротевший маркер.
 				target_enemy = null
+				take()
+				return
 	elif stimulus_type == StimulusType.VILLAGE_RAID:
 		if target_village >= 0 and world != null and world.has_method("get_villages"):
 			var found_v: Node = null

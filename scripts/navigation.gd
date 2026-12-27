@@ -7,9 +7,36 @@ const MIN_DIR_SQ := 0.0001
 
 ## Индекс первой точки пути: если старт уже почти в первой точке — пропускаем её.
 static func start_index(path: PackedVector2Array, from: Vector2, snap_dist: float) -> int:
-	if path.size() > 0 and from.distance_to(path[0]) < snap_dist:
-		return 1
-	return 0
+	if path.is_empty():
+		return 0
+	var idx: int = 0
+	# Пропускаем стартовые точки, если они уже пройдены или лежат позади на маршруте.
+	# Это предотвращает разворот назад, когда путь перестраивается от центра клетки.
+	while idx < path.size() - 1:
+		var p: Vector2 = path[idx]
+		var next: Vector2 = path[idx + 1]
+		var d: float = from.distance_to(p)
+		var seg: Vector2 = next - p
+		var seg_len2: float = seg.length_squared()
+		var passed: bool = d < snap_dist
+		if not passed and seg_len2 > 0.001:
+			var t: float = clampf((from - p).dot(seg) / seg_len2, 0.0, 1.0)
+			var proj: Vector2 = p + seg * t
+			var perp: float = from.distance_to(proj)
+			# Точка уже пройдена вдоль сегмента и агент близко к линии маршрута.
+			if t > 0.05 and perp <= 18.0:
+				passed = true
+			# Агент уже ближе к следующей точке, чем к текущей, и находится рядом с маршрутом.
+			elif from.distance_to(next) + 2.0 < d and perp <= 20.0:
+				passed = true
+		if passed:
+			idx += 1
+			continue
+		break
+	# Если осталась последняя точка и мы уже рядом — можно считать её пройденной.
+	if idx == path.size() - 1 and from.distance_to(path[idx]) < snap_dist:
+		return idx + 1
+	return idx
 
 static func is_finished(path: PackedVector2Array, path_index: int) -> bool:
 	return path_index >= path.size()

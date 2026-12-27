@@ -133,7 +133,7 @@ func handle_unhandled_input(event: InputEvent) -> void:
 			elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.double_click:
 				var world_pos2: Vector2 = main.get_global_mouse_position()
 				var gob_clicked: bool = main._try_select_goblin(world_pos2)
-				if not main.is_sim_active():
+				if not main.is_command_allowed():
 					return
 				if main.poi_spawn_mode != "":
 					main._spawn_poi_at(world_pos2, main.poi_spawn_mode)
@@ -159,13 +159,13 @@ func handle_unhandled_input(event: InputEvent) -> void:
 			KEY_X:
 				if main.is_sim_active(): main.king.detach_carrier()
 			KEY_G:
-				if main.is_sim_active(): main._place_stimulus_at(main.get_global_mouse_position(), Stimulus.StimulusType.GOLD)
+				if main.is_command_allowed(): main._place_stimulus_at(main.get_global_mouse_position(), Stimulus.StimulusType.GOLD)
 			KEY_H:
-				if main.is_sim_active(): main._place_stimulus_at(main.get_global_mouse_position(), Stimulus.StimulusType.FOOD)
+				if main.is_command_allowed(): main._place_stimulus_at(main.get_global_mouse_position(), Stimulus.StimulusType.FOOD)
 			KEY_B:
-				if main.is_sim_active(): main._place_stimulus_at(main.get_global_mouse_position(), Stimulus.StimulusType.DRUM)
+				if main.is_command_allowed(): main._place_stimulus_at(main.get_global_mouse_position(), Stimulus.StimulusType.DRUM)
 			KEY_V:
-				if main.is_sim_active(): main._place_stimulus_at(main.get_global_mouse_position(), Stimulus.StimulusType.WHIP)
+				if main.is_command_allowed(): main._place_stimulus_at(main.get_global_mouse_position(), Stimulus.StimulusType.WHIP)
 			KEY_1:
 				if main.is_sim_active(): main._try_spawn_goblin_paid(Goblin.GoblinType.PEON)
 			KEY_2:
@@ -181,19 +181,26 @@ func handle_unhandled_input(event: InputEvent) -> void:
 			KEY_9:
 				if main.is_sim_active(): main._spawn_enemy(Enemy.EnemyType.BRUTE, main._mouse_world_snapped())
 			KEY_T:
-				if main.is_sim_active(): main._place_attack_bounty_at(main.get_global_mouse_position())
+				if main.is_command_allowed(): main._place_attack_bounty_at(main.get_global_mouse_position())
 			KEY_E:
-				if main.is_sim_active(): main._place_explore_reward_at(main.get_global_mouse_position())
+				if main.is_command_allowed(): main._place_explore_reward_at(main.get_global_mouse_position())
 			KEY_F:
-				if main.is_sim_active() and main.hud != null and main.hud.has_method("trigger_village_raid_at"):
+				if main.is_command_allowed() and main.hud != null and main.hud.has_method("trigger_village_raid_at"):
 					main.hud.trigger_village_raid_at(main.get_global_mouse_position())
 			KEY_U:
 				main._toggle_upgrades_panel()
+			KEY_P:
+				main._toggle_pause()
 			KEY_Z:
 				main._toggle_revive_panel()
+			KEY_K:
+				main._toggle_skill_tree()
 			KEY_L:
 				main._toggle_selected_leader()
 			KEY_ESCAPE:
-				exit_fullscreen()
+				if main.skill_tree_open:
+					main._toggle_skill_tree()
+				else:
+					exit_fullscreen()
 			KEY_F11:
 				set_fullscreen(not is_fullscreen())

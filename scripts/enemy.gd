@@ -214,10 +214,20 @@ var neutral: bool = false
 # Множители, которые сохраняются при пересчёте статов (давление мира / крысы стоянки)
 var hp_mult: float = 1.0
 var dmg_mult: float = 1.0
+# P0/P1 ИИ: память внешней цели, блокировка цели при peel, пробитие брони, роль рейдера давления.
+var _target_memory_timer: float = 0.0
+var _target_lock_timer: float = 0.0
+var armor_pen: int = 0
+var hunts_king: bool = false
+var _defender_idle_t: float = 0.0
+var _counted_engage: bool = false
+# P1: участники атаки (для деления награды между всеми, кто бил цель).
+var attack_participants: Dictionary = {}
 
 func _apply_type_stats() -> void:
 	neutral = false
 	provoked = false
+	armor_pen = 0
 	match enemy_type:
 		EnemyType.RAT:
 			_base_move_speed = 58.0; _base_max_hp = 12; _base_attack_damage = 2; attack_range = 16.0; _base_attack_cooldown = 0.7; aggro_range = 180.0
@@ -231,6 +241,7 @@ func _apply_type_stats() -> void:
 			_base_move_speed = 32.0; _base_max_hp = 40; _base_attack_damage = 8; attack_range = 20.0; _base_attack_cooldown = 1.2; aggro_range = 300.0
 			strength = 7; agility = 1; armor = 3; _base_exp_reward = 25
 			home_radius = 110.0; leash_radius = 280.0; is_smart = false
+			armor_pen = 2
 		EnemyType.WILD_BOAR:
 			_base_move_speed = 72.0; _base_max_hp = 28; _base_attack_damage = 6; attack_range = 14.0; _base_attack_cooldown = 0.9; aggro_range = 90.0
 			strength = 5; agility = 4; armor = 1; _base_exp_reward = 18
@@ -240,10 +251,12 @@ func _apply_type_stats() -> void:
 			_base_move_speed = 92.0; _base_max_hp = 16; _base_attack_damage = 5; attack_range = 14.0; _base_attack_cooldown = 0.8; aggro_range = 140.0
 			strength = 3; agility = 6; armor = 0; _base_exp_reward = 16
 			home_radius = 70.0; leash_radius = 220.0; is_smart = false
+			armor_pen = 2
 		EnemyType.ROAD_RAIDER:
 			_base_move_speed = 62.0; _base_max_hp = 18; _base_attack_damage = 5; attack_range = 170.0; _base_attack_cooldown = 1.3; aggro_range = 240.0
 			strength = 4; agility = 4; armor = 1; _base_exp_reward = 16
 			home_radius = 150.0; leash_radius = 340.0; is_smart = true
+			armor_pen = 1
 	_recalc_stats()
 
 func _recalc_stats() -> void:
@@ -294,18 +307,22 @@ func _update_passive_xp(delta: float) -> void:
 
 
 func _update_lod() -> void:
-	var cam_pos: Vector2 = global_position
-	if world != null:
-		if "camera" in world and world.camera != null and is_instance_valid(world.camera):
-			cam_pos = world.camera.global_position
-		elif king != null and is_instance_valid(king):
-			cam_pos = king.global_position
-	var d: float = global_position.distance_to(cam_pos)
+	# P0: LOD считается от короля/игровых сущностей, а не от камеры.
+	# Иначе отъехавший от стартовой камеры король попадает в LOD2, и враги рядом с ним «слепнут».
+	var anchor: Vector2 = global_position
+	if king != null and is_instance_valid(king):
+		anchor = king.global_position
+	elif world != null and "camera" in world and world.camera != null and is_instance_valid(world.camera):
+		anchor = world.camera.global_position
+	var d: float = global_position.distance_to(anchor)
 	if d > 800.0:
 		_lod_level = 2
 	elif d > 500.0:
 		_lod_level = 1
 	else:
+		_lod_level = 0
+	# В пределах 650 px от короля ИИ всегда работает на полном интервале think.
+	if d <= 650.0:
 		_lod_level = 0
 	if state in [EnemyState.CHASE, EnemyState.ALERT]:
 		_lod_level = 0
@@ -599,8 +616,8 @@ func _start_life_substate(sub: String) -> void:
 	life_substate = sub
 	if world != null and world.has_method("inc_stat"):
 		world.inc_stat("enemy_peaceful_state_total")
-	if world != null and world.has_method("record_world_event"):
-		world.record_world_event("enemy_life_state", {"enemy": name, "substate": sub, "lair_id": lair_id, "age": age_sec})
+	# P0-G: подробный enemy_life_state в world_event_log отключён (забивал кольцо событий).
+	# Для анализа остаётся агрегатный счётчик enemy_peaceful_state_total.
 	var dur: float = randf_range(4.0, 8.0)
 	match sub:
 		"rest":
@@ -704,6 +721,22 @@ func _process(delta: float) -> void:
 	age_sec += delta
 	_update_lod()
 	_bob_t += delta
+	_target_memory_timer = maxf(0.0, _target_memory_timer - delta)
+	_target_lock_timer = maxf(0.0, _target_lock_timer - delta)
+	# P1: временный защитник логова не должен бесконечно висеть и занимать глобальный кап.
+	if role == "defender":
+		var lair_dead: bool = lair == null or not is_instance_valid(lair) or not lair.alive
+		if lair_dead or (state in [EnemyState.HOME_IDLE, EnemyState.GUARD, EnemyState.WANDER_HOME] and (_target == null or not is_instance_valid(_target))):
+			_defender_idle_t += delta
+		else:
+			_defender_idle_t = 0.0
+		if lair_dead or _defender_idle_t >= 25.0:
+			role = "stray"
+			lair_id = -1
+			lair = null
+			home_pos = global_position
+			leash_radius = 340.0
+			_defender_idle_t = 0.0
 	# Далёкий оффскрин (LOD 2, кроме CHASE/ALERT): обновляем пачками по 0.1 с,
 	# чтобы монстры за пределами экрана не тикали полный _process каждый кадр.
 	if _lod_level >= 2 and state not in [EnemyState.CHASE, EnemyState.ALERT]:
@@ -726,14 +759,20 @@ func _process(delta: float) -> void:
 		if _roam_timer <= 0.0:
 			_finish_sally()
 			return
-	# LOD 2 (далёкий оффскрин): только таймеры/пассивный XP, без _think, pathfinding-перецеливания и отрисовки;
-	# но _act продолжает вести уже выбранный маршрут/сон/охрану, иначе PATROL/ROAM замерзают навсегда.
-	# Умные монстры всё же слышат громкий шум рядом со своим логовом.
-	if _lod_level >= 2 and state not in [EnemyState.CHASE, EnemyState.ALERT, EnemyState.RETURN_HOME]:
+	# LOD 2 (далёкий оффскрин): таймеры и движение продолжаются, но think реже и через бюджет.
+	# Важно не замораживать RETURN_HOME/RETREAT/ROAM, иначе дальняя карта «вымирает» неправильно.
+	if _lod_level >= 2 and state not in [EnemyState.CHASE, EnemyState.ALERT]:
 		if _try_hear_noise():
 			return
-		if state in [EnemyState.HOME_IDLE, EnemyState.SLEEP, EnemyState.GUARD, EnemyState.WANDER_HOME, EnemyState.PATROL, EnemyState.ROAM]:
+		if state in [EnemyState.HOME_IDLE, EnemyState.SLEEP, EnemyState.GUARD, EnemyState.WANDER_HOME, EnemyState.PATROL, EnemyState.ROAM, EnemyState.RETURN_HOME, EnemyState.RETREAT]:
 			_act(delta)
+		_think_timer -= delta * 0.25
+		if _think_timer <= 0.0:
+			_think_timer = randf_range(2.0, 3.0)
+			if world != null and world.has_method("request_enemy_think") and not world.request_enemy_think():
+				_think_timer = 0.2
+			else:
+				_think()
 		return
 	_think_timer -= delta * (1.0 if _lod_level == 0 else 0.5)
 	if _think_timer <= 0.0:
@@ -752,6 +791,12 @@ func _enter_state(new_state: EnemyState) -> void:
 	state = new_state
 	path = PackedVector2Array()
 	path_index = 0
+	if neutral and new_state == EnemyState.CHASE:
+		provoked = true
+	if new_state == EnemyState.CHASE and role == "raider" and not _counted_engage:
+		_counted_engage = true
+		if world != null and world.has_method("inc_stat"):
+			world.inc_stat("pressure_wave_engaged")
 	if new_state != EnemyState.WANDER_HOME:
 		_forage_target = null
 	if world != null and world.has_method("record_decision"):
@@ -780,7 +825,7 @@ func _enter_state(new_state: EnemyState) -> void:
 			idle_timer = randf_range(1.2, 2.2)
 		EnemyState.ALERT:
 			idle_timer = randf_range(0.5, 1.0)
-			search_timer = 2.0
+			search_timer = 10.0 if role == "raider" else 6.0
 		EnemyState.WANDER_HOME:
 			if life_substate == "hoard" and lair != null and is_instance_valid(lair) and lair.alive:
 				_go_to(lair.global_position)
@@ -800,35 +845,44 @@ func _think() -> void:
 	# Умные монстры реагируют на шум/следы (убийство, стимул, разрушение логова)
 	if _try_hear_noise():
 		return
-	# sense targets
-	var sensed: Node2D = _sense_target()
-	if sensed != null:
-		_target = sensed
-		last_seen_pos = sensed.global_position
-		if state in [EnemyState.HOME_IDLE, EnemyState.WANDER_HOME, EnemyState.SLEEP, EnemyState.PATROL, EnemyState.GUARD, EnemyState.RETURN_HOME, EnemyState.ROAM]:
-			if is_smart:
-				_enter_state(EnemyState.ALERT)
-				if world != null and world.has_method("alert_enemies_near"):
-					world.alert_enemies_near(global_position, 160.0, _target)
-			else:
-				_enter_state(EnemyState.CHASE)
-		elif state == EnemyState.ALERT:
-			# will transition after alert timer
-			pass
+	# P1: если нас отвлекли ударом (peel), не даём мгновенно вернуться на короля.
+	var locked: bool = _target_lock_timer > 0.0 and _target != null and is_instance_valid(_target) and not (("alive" in _target) and not bool(_target.alive))
+	if locked:
+		last_seen_pos = _target.global_position
 	else:
-		# no target
-		_target = null
-		if state == EnemyState.CHASE:
-			if is_smart and search_timer > 0.0:
-				_enter_state(EnemyState.ALERT)
-			else:
-				_enter_state(EnemyState.RETURN_HOME)
-
+		# sense targets
+		var sensed: Node2D = _sense_target()
+		if sensed != null:
+			_target = sensed
+			last_seen_pos = sensed.global_position
+			if state in [EnemyState.HOME_IDLE, EnemyState.WANDER_HOME, EnemyState.SLEEP, EnemyState.PATROL, EnemyState.GUARD, EnemyState.RETURN_HOME, EnemyState.ROAM]:
+				if is_smart:
+					_enter_state(EnemyState.ALERT)
+					if world != null and world.has_method("alert_enemies_near"):
+						world.alert_enemies_near(global_position, 220.0, _target)
+				else:
+					_enter_state(EnemyState.CHASE)
+			elif state == EnemyState.ALERT:
+				# will transition after alert timer
+				pass
+		else:
+			# P0: внешне назначенная цель/тревога живёт по памяти, а не стирается первым _think().
+			var keep_memory: bool = _target_memory_timer > 0.0 and _target != null and is_instance_valid(_target)
+			var keep_search: bool = _target_memory_timer > 0.0 and state == EnemyState.ALERT
+			if not keep_memory and not keep_search:
+				_target = null
+				if state == EnemyState.CHASE:
+					if is_smart and search_timer > 0.0:
+						_enter_state(EnemyState.ALERT)
+					else:
+						_enter_state(EnemyState.RETURN_HOME)
 	# leash (вылазки ограничиваются радиусом скитания вокруг логова, не домашним поводком)
 	if state == EnemyState.CHASE:
 		var effective_leash := leash_radius
 		if role == "sally" and roam_radius > 0.0:
 			effective_leash = roam_radius
+		if role == "raider":
+			effective_leash = maxf(effective_leash, 1200.0)
 		if global_position.distance_to(home_pos) > effective_leash:
 			var allow_overleash := (enemy_type == EnemyType.BRUTE and _target != null and is_instance_valid(_target) and _target == king and global_position.distance_to(king.global_position) < 120.0)
 			if not allow_overleash:
@@ -850,14 +904,15 @@ func _act(delta: float) -> void:
 				if _target != null and is_instance_valid(_target):
 					_enter_state(EnemyState.CHASE)
 				elif search_timer > 0.0:
-					# move to last seen position once, then wait
-					if path.is_empty():
+					# P0: идём к последней известной точке на полной скорости и не сдаёмся через 2 с.
+					if (path.is_empty() or path_index >= path.size()) and global_position.distance_to(last_seen_pos) > 48.0:
 						_go_to(last_seen_pos)
-					_move_along_path(delta * 0.7)
-					if _arrived_path_end():
+					_move_along_path(delta)
+					if _arrived_path_end() and global_position.distance_to(last_seen_pos) <= 56.0:
 						search_timer = 0.0
-						_enter_state(EnemyState.RETURN_HOME)
-				else:
+						if _target_memory_timer <= 0.0:
+							_enter_state(EnemyState.RETURN_HOME)
+				elif _target_memory_timer <= 0.0:
 					_enter_state(EnemyState.RETURN_HOME)
 			else:
 				# small face/wait
@@ -981,6 +1036,13 @@ func _sense_target() -> Node2D:
 	var r: float = aggro_range
 	if state in [EnemyState.HOME_IDLE, EnemyState.WANDER_HOME, EnemyState.SLEEP, EnemyState.PATROL, EnemyState.GUARD, EnemyState.RETURN_HOME]:
 		r = aggro_range * 0.7
+	# P1: рейдер давления (и любой hunts_king) видит короля на дальней дистанции.
+	if role == "raider" or hunts_king:
+		r = maxf(r, 520.0)
+		if king != null and is_instance_valid(king):
+			var dk_r: float = global_position.distance_to(king.global_position)
+			if dk_r <= r * 1.25:
+				return king
 	# neutral animals don't aggro unless provoked or very close
 	if neutral and not provoked:
 		r = minf(r, 45.0)
@@ -998,7 +1060,7 @@ func _sense_target() -> Node2D:
 	if king != null and is_instance_valid(king):
 		var dk: float = global_position.distance_to(king.global_position)
 		if dk < r:
-			if enemy_type == EnemyType.BRUTE:
+			if enemy_type == EnemyType.BRUTE or role == "raider" or hunts_king:
 				return king
 			if best == null and not (neutral and not provoked):
 				best = king
@@ -1070,6 +1132,14 @@ func _move_along_path(delta: float) -> void:
 func _arrived_path_end() -> bool:
 	return NavigationScript.is_finished(path, path_index)
 
+func get_attack_participants() -> Array:
+	var out: Array = []
+	for k: Variant in attack_participants.keys():
+		var n: Variant = attack_participants[k]
+		if is_instance_valid(n) and (not ("alive" in n) or bool(n.alive)):
+			out.append(n)
+	return out
+
 func _try_attack() -> void:
 	if _attack_cd > 0.0 or _target == null or not is_instance_valid(_target):
 		return
@@ -1083,7 +1153,10 @@ func take_damage(amount: int, attacker: Node = null) -> void:
 	if neutral:
 		provoked = true
 	var hp_before := hp
-	var reduced: int = maxi(1, amount - armor)
+	var eff_armor: int = armor
+	if attacker != null and is_instance_valid(attacker) and ("armor_pierce" in attacker):
+		eff_armor = maxi(0, armor - int(attacker.armor_pierce))
+	var reduced: int = maxi(1, amount - eff_armor)
 	hp -= reduced
 	var main_node := get_parent()
 	if main_node != null and main_node.has_method("spawn_damage_number"):
@@ -1109,10 +1182,19 @@ func take_damage(amount: int, attacker: Node = null) -> void:
 	if attacker != null and is_instance_valid(attacker):
 		last_seen_pos = attacker.global_position
 		_target = attacker
+		_target_memory_timer = 8.0
+		if ("goblin_name" in attacker):
+			# P1: peel — удар гоблина оттягивает монстра на себя на 2.5 с.
+			_target_lock_timer = 2.5
+			attack_participants[attacker.get_instance_id()] = attacker
 		if state in [EnemyState.HOME_IDLE, EnemyState.WANDER_HOME, EnemyState.SLEEP, EnemyState.PATROL, EnemyState.GUARD, EnemyState.RETURN_HOME, EnemyState.ROAM]:
-			state = EnemyState.CHASE
-			if is_smart and world != null and world.has_method("alert_enemies_near"):
-				world.alert_enemies_near(global_position, 160.0, attacker)
+			if is_smart:
+				_enter_state(EnemyState.ALERT)
+				search_timer = maxf(search_timer, 6.0)
+				if world != null and world.has_method("alert_enemies_near"):
+					world.alert_enemies_near(global_position, 220.0, attacker)
+			else:
+				_enter_state(EnemyState.CHASE)
 	# Инстинкт самосохранения: раненый монстр логова/вылазка отступает к логову при критическом HP
 	if hp > 0 and _retreat_cd <= 0.0 and lair != null and is_instance_valid(lair) and lair.alive and state != EnemyState.RETREAT and role in ["sally", "resident"]:
 		var retreat_threshold: float = 0.30 if role == "resident" else retreat_hp_ratio

@@ -153,6 +153,25 @@ class DummyEnemy extends Node2D:
 	var level: int = 1
 	var armor: int = 0
 
+class DummyTowerEnemy extends Node2D:
+	var alive: bool = true
+	var hp: int = 20
+	var max_hp: int = 20
+	var hunts_king: bool = false
+	var role: String = "resident"
+	var is_camp_vermin: bool = false
+	var is_villager: bool = false
+	var is_punitive: bool = false
+	var is_human_soldier: bool = false
+	var last_attacker: Node = null
+	func take_damage(amount: int, attacker: Node = null) -> void:
+		if not alive:
+			return
+		last_attacker = attacker
+		hp = maxi(0, hp - maxi(1, amount))
+		if hp <= 0:
+			alive = false
+
 class StraightLineMap extends Node:
 	const tile_size: int = 32
 	func get_path_world(from_p: Vector2, to_p: Vector2) -> PackedVector2Array:
@@ -243,6 +262,11 @@ func _init() -> void:
 	_test_nav_lifecycle_review_fixes()
 	_test_architecture_modules()
 	_test_lair_defense_and_damage()
+	_test_p1_difficulty_and_defense_fixes()
+	_test_expedition_and_new_goals()
+	_test_talent_tree_p1()
+	_test_pause_and_reward_split()
+	_test_king_survivability_p0()
 	_test_all_scripts_load()
 	_test_biome_idle_fallback()
 	_test_enemy_multipliers_survive_levelup()
@@ -2430,13 +2454,16 @@ func _test_analyst_p0_fixes() -> void:
 	g._unreachable_stimuli[int(s.get_instance_id())] = 5.0
 	_assert(g._find_nearest_stimulus("gold") == null, "P0 fix: blacklisted stimulus skipped")
 	# 3b) Кулдаун после выхода из побега/лечения не даёт циклиться по HP
-	g.hp = 10
+	g.hp = 25
 	g.max_hp = 100
 	g.personality = "normal"
 	g._morale = 1.0
 	g._burst_damage = 0.0
 	g._flee_exit_cooldown = 8.0
-	_assert(g._should_flee() == false, "P0 fix: flee exit cooldown suppresses HP-based flee cycle")
+	_assert(g._should_flee() == false, "P0 fix: flee exit cooldown suppresses non-critical HP flee cycle")
+	g.hp = 10
+	_assert(g._should_flee() == true, "P0 fix: critical HP can still flee during cooldown")
+	g.hp = 25
 	g._flee_exit_cooldown = 0.0
 	_assert(g._should_flee() == true, "P0 fix: low HP flees again after cooldown")
 	# 4) Убийца получает личное золото за убийство (экономика талантов)
@@ -2459,6 +2486,55 @@ func _test_analyst_p0_fixes() -> void:
 	m.free()
 	killer.free()
 	enemy.free()
+	# P0-B: нейтральный кабан не должен вызывать ложную защиту короля.
+	var K = load("res://scripts/king_stretcher.gd")
+	var boar = load("res://scripts/enemy.gd").new()
+	boar.enemy_type = 3 # WILD_BOAR
+	boar._apply_type_stats()
+	boar.alive = true
+	boar.global_position = Vector2(50, 0)
+	var k2 = K.new()
+	k2.global_position = Vector2.ZERO
+	var gk = G.new()
+	gk.goblin_type = G.GoblinType.PEON
+	gk._apply_type_base_stats()
+	gk._recalc_stats()
+	gk.king = k2
+	gk.global_position = Vector2(10, 0)
+	var stub_b = StubWorld.new()
+	stub_b.enemies_list = [boar]
+	gk.world = stub_b
+	_assert(boar.neutral and not boar.provoked, "P0-B: wild boar starts neutral")
+	_assert(not gk._hostile_targets().has(boar), "P0-B: neutral unprovoked boar is not hostile target")
+	_assert(gk._find_enemy_near_king() == null, "P0-B: neutral boar does not trigger king defense")
+	boar.provoked = true
+	stub_b.enemies_list = [boar]
+	_assert(gk._hostile_targets().has(boar), "P0-B: provoked boar becomes hostile target")
+	# P0-E: осиротевший баунти логова очищается, а бесплатный PackRaid не занимает лимит наград.
+	var MainScript = load("res://scripts/main.gd")
+	var m2p = MainScript.new()
+	m2p.stimuli.clear()
+	var bounty_orphan = load("res://scripts/stimulus.gd").new()
+	bounty_orphan.stimulus_type = 5 # BOUNTY
+	bounty_orphan.target_lair = 999
+	bounty_orphan.world = m2p
+	m2p.stimuli.append(bounty_orphan)
+	bounty_orphan._process(0.0)
+	_assert(bounty_orphan.taken or not is_instance_valid(bounty_orphan) or bounty_orphan.is_queued_for_deletion(), "P0-E: orphan lair bounty is removed")
+	var pack = load("res://scripts/stimulus.gd").new()
+	pack.stimulus_type = 5 # BOUNTY
+	pack.reward_gold = 0
+	pack.lifetime = -1.0
+	pack.name = "PackRaid_test"
+	pack.world = m2p
+	m2p.stimuli.append(pack)
+	_assert(m2p._count_active_stimuli(5) == 0, "P0-E: free PackRaid bounty does not consume bounty limit")
+	pack.queue_free()
+	m2p.free()
+	gk.free()
+	k2.free()
+	boar.free()
+	stub_b.free()
 	g.free()
 	s.free()
 	stub.free()
@@ -3041,12 +3117,12 @@ func _test_hostile_villages_p0() -> void:
 	g.carry_motivation = 0.0
 	g.goblin_name = "Тест"
 	var res = v.apply_loot("barn", 0, g)
-	_assert(int(res.get("treasury", 0)) == 4 and int(res.get("personal", 0)) == 2, "village P0: barn portion splits loot 50/30")
-	_assert(stub.gold == 4 and g.personal_gold == 2, "village P0: treasury and goblin receive gold")
+	_assert(int(res.get("treasury", 0)) == 4 and int(res.get("personal", 0)) == 4, "village P1: barn portion splits loot 50/50 (king/goblin)")
+	_assert(stub.gold == 4 and g.personal_gold == 4, "village P1: treasury gets half, looter gets the rest")
 	_assert(stub.human_anger == 8 and v.barn_loot_left == 2, "village P0: barn portion gives +8 anger")
 	_assert(int(stub.stats.get("village_building_looted", 0)) == 1, "village P0: loot counter increments")
 	var gres = v.apply_loot("garden", 1, g)
-	_assert(int(gres.get("treasury", 0)) == 3 and v.garden_ready[1] == false and stub.human_anger == 11, "village P0: garden loot gives +3 gold and +3 anger")
+	_assert(int(gres.get("treasury", 0)) == 2 and int(gres.get("personal", 0)) == 1 and v.garden_ready[1] == false and stub.human_anger == 11, "village P1: garden loot splits 2 king / 1 looter and +3 anger")
 	_assert(v.apply_loot("garden", 1, g).is_empty(), "village P0: looted garden cannot be looted again")
 	v.apply_loot("barn", 0, g)
 	v.apply_loot("barn", 0, g)
@@ -3120,7 +3196,7 @@ func _test_hostile_villages_p0() -> void:
 	g4.world = stub4
 	g4.personal_gold = 0
 	var rr = vr.apply_loot("barn", 0, g4)
-	_assert(int(rr.get("treasury", 0)) == 6 and int(rr.get("personal", 0)) == 4, "village P0: rich barn portion gives 6/4 gold")
+	_assert(int(rr.get("treasury", 0)) == 6 and int(rr.get("personal", 0)) == 6 and g4.personal_gold == 6, "village P1: rich barn splits 6 king / 6 looter")
 	_assert(stub4.human_anger == 12, "village P0: rich barn portion gives 8*1.5=12 anger")
 	g4.free()
 	vr.free()
@@ -3541,6 +3617,9 @@ func _test_architecture_modules() -> void:
 	_assert(Nav.start_index(PackedVector2Array(), Vector2.ZERO, 4.0) == 0, "navigation: empty path start index")
 	_assert(Nav.start_index(path_n, Vector2(9, 0), 4.0) == 1, "navigation: skips first point when already near")
 	_assert(Nav.start_index(path_n, Vector2(0, 0), 4.0) == 0, "navigation: starts at first point when far")
+	var path_back := PackedVector2Array([Vector2(8, 0), Vector2(24, 0)])
+	_assert(Nav.start_index(path_back, Vector2(20, 0), 4.0) == 1, "navigation: skips point behind agent on route")
+	_assert(Nav.start_index(path_back, Vector2(0, 0), 4.0) == 0, "navigation: keeps first point when it is ahead")
 	var single5: Dictionary = Nav.step_along_path(path_n, 0, Vector2.ZERO, 5.0, false)
 	_assert((single5.position as Vector2).is_equal_approx(Vector2(5, 0)) and int(single5.path_index) == 0, "navigation: partial single step moves along segment")
 	var single15: Dictionary = Nav.step_along_path(path_n, 0, Vector2.ZERO, 15.0, false)
@@ -3566,7 +3645,7 @@ func _test_architecture_modules() -> void:
 	_assert(m_hud.hud._gold_label != null and m_hud.hud._anger_bar != null and m_hud.hud._insp_hp_bar != null, "hud B: top bar, anger bar and inspector bars built")
 	_assert(m_hud.hud._squad_count_labels.size() == 6 and m_hud.hud._action_cd_labels.size() == 7, "hud: six squad tiles and seven action buttons built")
 	_assert(m_hud.hud._action_buttons.size() == 7 and m_hud.hud._action_icons.size() == 7, "hud: all seven actions have vector icons")
-	_assert(m_hud.hud._event_labels.size() == 3, "hud: event feed has three lines")
+	_assert(m_hud.hud._event_labels.size() >= 8, "hud: event feed has dense lines")
 	_assert(m_hud.hud._ru_action("carry") == "Идёт к носилкам", "hud: Russian action labels")
 	_assert(m_hud.hud._ru_reason("villager_interrupt") == "жители помешали", "hud: Russian reason labels")
 	m_hud.human_anger = 75
@@ -3805,7 +3884,7 @@ func _test_sprite_storage_layout() -> void:
 		_assert(ResourceLoader.exists(SpriteStorage.sheet_path(cid)), "storage path matches manifest: " + cid)
 
 func _test_all_scripts_load() -> void:
-	for f: String in ["goblin.gd", "enemy.gd", "main.gd", "lair.gd", "camp.gd", "stimulus.gd", "king_stretcher.gd", "map_generator.gd", "poi_marker.gd", "sprite_storage.gd", "village.gd", "villager.gd", "human_squad.gd", "human_soldier.gd", "punitive_marker.gd", "run_metrics.gd", "game_economy.gd", "telemetry_log.gd", "campaign.gd", "navigation.gd", "game_hud.gd", "game_input.gd", "hud_resize_handle.gd", "goblin_brain.gd", "goblin_progression.gd", "goblin_combat_planner.gd", "meat_drops.gd", "hud_bar.gd", "hud_route.gd", "hud_minimap.gd"]:
+	for f: String in ["goblin.gd", "enemy.gd", "main.gd", "lair.gd", "camp.gd", "watchtower.gd", "stimulus.gd", "king_stretcher.gd", "map_generator.gd", "poi_marker.gd", "sprite_storage.gd", "village.gd", "villager.gd", "human_squad.gd", "human_soldier.gd", "punitive_marker.gd", "run_metrics.gd", "game_economy.gd", "telemetry_log.gd", "campaign.gd", "navigation.gd", "game_hud.gd", "game_input.gd", "hud_resize_handle.gd", "goblin_brain.gd", "goblin_progression.gd", "goblin_combat_planner.gd", "meat_drops.gd", "hud_bar.gd", "hud_route.gd", "hud_minimap.gd"]:
 		var sc: Variant = load("res://scripts/" + f)
 		_assert(sc != null, "script loads: " + f)
 
@@ -4236,3 +4315,353 @@ func _test_kartinochki_assets() -> void:
 	st.stimulus_type = S.StimulusType.VILLAGE_RAID
 	_assert(st._art_tex() == load("res://assets/textures/items/village_raid.png"), "kartinochki: VILLAGE_RAID uses sack art")
 	st.free()
+
+func _test_p1_difficulty_and_defense_fixes() -> void:
+	var E = load("res://scripts/enemy.gd")
+	var G = load("res://scripts/goblin.gd")
+	var K = load("res://scripts/king_stretcher.gd")
+	var M = load("res://scripts/map_generator.gd")
+	var MainScript = load("res://scripts/main.gd")
+	# P1: пробитие брони у тяжёлых/спец. врагов
+	var eb = E.new(); eb.enemy_type = 2; eb._apply_type_stats()
+	_assert(eb.armor_pen == 2, "P1: brute has armor_pen=2")
+	var er = E.new(); er.enemy_type = 0; er._apply_type_stats()
+	_assert(er.armor_pen == 0, "P1: rat has no armor_pen")
+	var esp = E.new(); esp.enemy_type = 4; esp._apply_type_stats()
+	_assert(esp.armor_pen == 2, "P1: forest spider has armor_pen=2")
+	var era = E.new(); era.enemy_type = 5; era._apply_type_stats()
+	_assert(era.armor_pen == 1, "P1: road raider has armor_pen=1")
+	eb.free(); er.free(); esp.free(); era.free()
+	# P0: king remembers last attacker and counts damage
+	var king = K.new()
+	var attacker := Node2D.new()
+	king.take_damage(7, attacker)
+	_assert(king.last_attacker == attacker and king.last_attacker_timer > 0.0, "P0: king remembers last attacker")
+	_assert(king.hp == king.max_hp - 7, "P0: king damage applied")
+	attacker.free(); king.free()
+	# P0: explore flag rejected near king (no gold spent)
+	var m = MainScript.new()
+	m.map = M.new()
+	m.map.map_width = 12
+	m.map.map_height = 12
+	m.map.map_seed = 7
+	m.map.generate()
+	m.tile_size = 32
+	var pos: Vector2 = m.map.grid_to_world(Vector2i(4, 4)) + Vector2(16, 16)
+	var k2 = K.new()
+	k2.set_map(m.map)
+	k2.global_position = pos
+	m.king = k2
+	m.gold = 50
+	m.stimuli.clear()
+	m._place_explore_reward_at(pos)
+	_assert(m.gold == 50, "P0: explore flag near king costs nothing")
+	var any_explore: bool = false
+	for s: Variant in m.stimuli:
+		if is_instance_valid(s) and int(s.stimulus_type) == 7:
+			any_explore = true
+	_assert(not any_explore, "P0: explore flag near king is rejected")
+	m.free(); k2.free()
+	# P1: drummer aura does not restore carrying motivation
+	var stub = StubWorld.new()
+	var dr = G.new(); dr.goblin_type = G.GoblinType.DRUMMER; dr._apply_type_base_stats()
+	var cg = G.new(); cg.goblin_type = G.GoblinType.PEON; cg._apply_type_base_stats()
+	dr.global_position = Vector2.ZERO; cg.global_position = Vector2(10, 0)
+	cg.state = G.State.CARRYING; cg.carry_motivation = 10.0
+	var idle = G.new(); idle.goblin_type = G.GoblinType.PEON; idle._apply_type_base_stats()
+	idle.global_position = Vector2(12, 0); idle.carry_motivation = 10.0
+	stub.goblins_list = [dr, cg, idle]
+	dr.world = stub; cg.world = stub; idle.world = stub
+	dr._apply_drummer_aura(1.0)
+	_assert(absf(cg.carry_motivation - 10.0) < 0.001, "P1: drummer aura skips CARRYING goblin")
+	_assert(idle.carry_motivation > 10.0, "P1: drummer aura still restores non-carrying goblin")
+	dr.free(); cg.free(); idle.free(); stub.free()
+	# P1: new additive telemetry counters exist
+	var m2 = MainScript.new()
+	for key: String in ["king_damage_taken", "king_hit_count", "explore_claimed", "goblin_died_fleeing", "pressure_wave_engaged"]:
+		_assert(m2.sim_stats.has(key), "P1: sim_stats has additive counter " + key)
+	m2.free()
+
+
+func _test_expedition_and_new_goals() -> void:
+	var Def = load("res://scripts/campaign_definition.gd")
+	_assert(int(Def.Goal.PORTAL) == 4, "expedition: Goal.PORTAL appended without renumbering")
+	_assert(int(Def.Goal.RITUAL) == 5, "expedition: Goal.RITUAL appended without renumbering")
+	var MainScript = load("res://scripts/main.gd")
+	var K = load("res://scripts/king_stretcher.gd")
+	var Exp = load("res://scripts/expedition.gd")
+	var m = MainScript.new()
+	var king = K.new()
+	m.king = king
+	king.global_position = Vector2(100, 100)
+	var exp = Exp.new()
+	exp.world = m
+	exp.mode = "portal"
+	exp.portal_pos = Vector2(100, 100)
+	exp.portal_active = false
+	_assert(exp.is_won() == false, "expedition: portal inactive is not a win")
+	exp.portal_active = true
+	_assert(exp.is_won() == true, "expedition: king at active portal wins")
+	king.global_position = Vector2(400, 100)
+	_assert(exp.is_won() == false, "expedition: king away from portal does not win")
+	exp.mode = "ritual"
+	exp.ritual_done = false
+	_assert(exp.is_won() == false, "expedition: ritual not done is not a win")
+	exp.ritual_done = true
+	_assert(exp.is_won() == true, "expedition: completed ritual wins")
+	exp.required_keys = 3
+	exp.keys_collected = 1
+	_assert(exp.progress_text().contains("1/3"), "expedition: progress text shows keys")
+	exp.free(); king.free(); m.free()
+
+
+func _test_talent_tree_p1() -> void:
+	var G = load("res://scripts/goblin.gd")
+	var g = G.new()
+	g.goblin_type = G.GoblinType.PEON
+	g._apply_type_base_stats()
+	g.alive = true
+	g.level = 2
+	g.personal_gold = 5
+	_assert(g.talent_tree_key() == "peon", "tree: peon type key")
+	_assert(g.can_learn_tree_talent("peon_quick_learner") == true, "tree: peon level 2 can learn quick learner for gold")
+	_assert(g.learn_tree_talent("peon_quick_learner") == true, "tree: learn quick learner")
+	_assert(g.personal_gold == 0 and g.tree_has("peon_quick_learner"), "tree: gold spent and node learned")
+	_assert(g.can_learn_tree_talent("peon_quick_learner") == false, "tree: cannot learn same node twice")
+	g.personal_gold = 10
+	_assert(g.can_learn_tree_talent("peon_adaptable") == false, "tree: adaptable blocked by level")
+	g.level = 3
+	_assert(g.can_learn_tree_talent("peon_adaptable") == true, "tree: adaptable available at level 3 with prereq and gold")
+	_assert(g.learn_tree_talent("peon_adaptable") == true, "tree: learn adaptable")
+	var apt_before: float = float(g.aptitude.get("melee", 0.0))
+	g._add_aptitude("melee", 1.0)
+	_assert(absf(float(g.aptitude.get("melee", 0.0)) - apt_before - 1.15) < 0.001, "tree: adaptable boosts aptitude gain by 15%")
+	_assert(g.can_learn_tree_talent("warrior_fierce") == false, "tree: peon cannot learn warrior node")
+	var old_max: int = g.max_hp
+	g.personal_gold = 5
+	g.level = 3
+	_assert(g.learn_tree_talent("peon_resilient") == true, "tree: learn resilient")
+	_assert(g.max_hp >= old_max + 15, "tree: resilient adds HP")
+	g.personal_gold = 10
+	_assert(g.reset_talent_tree(10) == true, "tree: reset succeeds with gold")
+	_assert(g.personal_gold == 0 and g.talent_tree.is_empty(), "tree: reset clears tree and pays gold")
+	# Автовыбор: гоблин сам покупает доступный навык за личное золото.
+	var g_auto = G.new()
+	g_auto.goblin_type = G.GoblinType.WARRIOR
+	g_auto._apply_type_base_stats()
+	g_auto.alive = true
+	g_auto.level = 3
+	g_auto.personal_gold = 10
+	g_auto.aptitude["melee"] = 4.0
+	g_auto.personality = "brave"
+	_assert(g_auto._maybe_learn_tree_talent() == true, "tree: goblin auto-learns an available skill")
+	_assert(g_auto.tree_learned_count() == 1 and g_auto.personal_gold < 10, "tree: auto-learning spends personal gold")
+	g_auto.level = 4
+	g_auto.personal_gold = 0
+	_assert(g_auto.skill_wants_gold() == true, "tree: goblin wants gold for next skill")
+	_assert(g_auto._skill_gold_desire_bonus() > 0.0, "tree: gold desire bonus active when short on gold")
+	var snap: Dictionary = g.make_snapshot()
+	_assert((snap.get("talent_tree", {}) as Dictionary).is_empty() and int(snap.get("personal_gold", -1)) == 0, "tree: snapshot stores tree and wallet")
+	g.free(); g_auto.free()
+
+
+func _test_pause_and_reward_split() -> void:
+	var MainScript = load("res://scripts/main.gd")
+	var G = load("res://scripts/goblin.gd")
+	var m = MainScript.new()
+	m.phase = MainScript.GamePhase.PLAYING
+	_assert(m.is_sim_active() == true, "pause: sim active when playing")
+	m._toggle_pause()
+	_assert(m.paused == true and m.is_sim_active() == false, "pause: world simulation stops while paused")
+	_assert(m.is_command_allowed() == true, "pause: commands/menus still allowed while paused")
+	m._toggle_pause()
+	_assert(m.paused == false and m.is_sim_active() == true, "pause: toggle resumes simulation")
+	m.phase = MainScript.GamePhase.WON
+	_assert(m.is_command_allowed() == false, "pause: commands blocked after game over")
+	m.phase = MainScript.GamePhase.PLAYING
+	# P1: деление награды между участниками (неравные доли с остатком)
+	var g1 = G.new(); g1.goblin_name = "А"; g1.alive = true; g1._apply_type_base_stats()
+	var g2 = G.new(); g2.goblin_name = "Б"; g2.alive = true; g2._apply_type_base_stats()
+	g1.personal_gold = 0; g2.personal_gold = 0
+	m._split_reward([g1, g2], 7, 4, "kill")
+	_assert(g1.personal_gold == 4 and g2.personal_gold == 3, "reward: kill gold split among participants with remainder")
+	_assert(g1.exp_points == 2 and g2.exp_points == 2, "reward: exp split among participants")
+	# P1: флаг разведки делит награду между гоблинами в радиусе
+	var g3 = G.new(); g3.goblin_name = "В"; g3.alive = true; g3._apply_type_base_stats()
+	g1.global_position = Vector2(0, 0); g2.global_position = Vector2(100, 0); g3.global_position = Vector2(600, 0)
+	g1.personal_gold = 0; g2.personal_gold = 0; g3.personal_gold = 0
+	m.goblins = [g1, g2, g3]
+	var n_paid: int = m.split_reward_near(Vector2.ZERO, 220.0, 10, 6, "explore")
+	_assert(n_paid == 2, "reward: flag shares only with goblins within radius")
+	_assert(g1.personal_gold == 5 and g2.personal_gold == 5 and g3.personal_gold == 0, "reward: flag gold split among nearby goblins")
+	m.goblins = []
+	g1.free(); g2.free(); g3.free(); m.free()
+
+
+func _test_king_survivability_p0() -> void:
+	var K = load("res://scripts/king_stretcher.gd")
+	var CampS = load("res://scripts/camp.gd")
+	var MainScript = load("res://scripts/main.gd")
+	# Регистрация улучшений P0 и аддитивные телеметрические счётчики.
+	var m = MainScript.new()
+	for id: String in ["iron_frame", "repair_kit", "watchtower"]:
+		_assert(m.king_upgrades.has(id), "P0 king: upgrade registered: " + id)
+		_assert(m.king_upgrades_order.has(id), "P0 king: upgrade in HUD order: " + id)
+	_assert(int(m.king_upgrades["iron_frame"]["cost"]) == 50, "P0 king: iron_frame costs 50")
+	_assert(int(m.king_upgrades["repair_kit"]["cost"]) == 55, "P0 king: repair_kit costs 55")
+	_assert(int(m.king_upgrades["watchtower"]["cost"]) == 80, "P0 king: watchtower costs 80")
+	_assert((m.king_upgrades["iron_frame"]["prereq"] as Array).has("padded_litter"), "P0 king: iron_frame requires padded_litter")
+	_assert((m.king_upgrades["repair_kit"]["prereq"] as Array).has("iron_frame"), "P0 king: repair_kit requires iron_frame")
+	_assert((m.king_upgrades["watchtower"]["prereq"] as Array).has("iron_frame"), "P0 king: watchtower requires iron_frame")
+	for key: String in ["iron_frame_blocked", "repair_kit_regen_under_fire", "watchtower_spawned", "watchtower_shots_fired", "watchtower_damage_dealt", "watchtower_destroyed", "watchtower_kills"]:
+		_assert(m.sim_stats.has(key), "P0 king: sim_stats has additive counter " + key)
+	m.free()
+	# iron_frame: -25% входящего урона и счётчик предотвращённого урона.
+	var stub = StubWorld.new()
+	var king = K.new()
+	king.max_hp = 100
+	king.hp = 100
+	stub.add_child(king)
+	stub.king = king
+	king.take_damage(8)
+	_assert(king.hp == 92, "P0 king: damage without iron_frame is full")
+	stub.king_upgrades.append("iron_frame")
+	king.take_damage(8)
+	_assert(king.hp == 86, "P0 king: iron_frame reduces incoming damage by 25% (8 -> 6)")
+	_assert(int(stub.stats.get("iron_frame_blocked", 0)) == 2, "P0 king: iron_frame_blocked counts prevented damage")
+	_assert(int(stub.stats.get("king_damage_taken", 0)) == 14, "P0 king: king_damage_taken counts reduced damage")
+	king.take_damage(1)
+	_assert(king.hp == 85, "P0 king: iron_frame never reduces hit below 1")
+	# repair_kit: реген под атакой на 50% скорости (интервал 2с -> 4с).
+	stub.king_upgrades.append("repair_kit")
+	king.hp = 50
+	king.under_attack_timer = 10.0
+	king._regen_timer = 2.0
+	king._process(0.1)
+	_assert(king.hp == 50, "P0 king: repair_kit does not heal instantly")
+	for _i in range(45):
+		king._process(0.1)
+	_assert(king.hp == 52, "P0 king: repair_kit heals under attack at half rate")
+	_assert(int(stub.stats.get("repair_kit_regen_under_fire", 0)) == 2, "P0 king: repair_kit_regen_under_fire counts healed hp")
+	stub.king_upgrades.erase("repair_kit")
+	king.hp = 50
+	king.under_attack_timer = 10.0
+	king._regen_timer = 0.0
+	for _i in range(60):
+		king._process(0.1)
+	_assert(king.hp == 50, "P0 king: no regen under attack without repair_kit")
+	king.free()
+	stub.free()
+	# watchtower: спавн через 10с стоянки, 80 HP / 4 урона / 280 px / 1.2 с, приоритет и исключения.
+	var stub2 = StubWorld.new()
+	stub2.king_upgrades.append("watchtower")
+	var camp = CampS.new()
+	camp.position = Vector2(500, 500)
+	camp.global_position = Vector2(500, 500)
+	camp.anchor = Vector2(500, 500)
+	camp.camp_id = 42
+	camp.world = stub2
+	camp.map = null
+	camp.rng.seed = 5
+	camp._place_tents()
+	camp._place_piles()
+	var raider = DummyTowerEnemy.new()
+	raider.name = "Рейдер"
+	raider.role = "raider"
+	raider.global_position = Vector2(750, 500)
+	var normal_enemy = DummyTowerEnemy.new()
+	normal_enemy.name = "Обычный враг"
+	normal_enemy.global_position = Vector2(590, 500)
+	var camp_rat = DummyTowerEnemy.new()
+	camp_rat.name = "Крыса стоянки"
+	camp_rat.is_camp_vermin = true
+	camp_rat.global_position = Vector2(540, 500)
+	var punitive = DummyTowerEnemy.new()
+	punitive.name = "Каратель"
+	punitive.is_punitive = true
+	punitive.global_position = Vector2(560, 500)
+	var villager = DummyTowerEnemy.new()
+	villager.name = "Житель"
+	villager.is_villager = true
+	villager.global_position = Vector2(550, 500)
+	stub2.enemies_list = [raider, normal_enemy, camp_rat, punitive, villager]
+	camp.tick(9.0)
+	_assert(camp.watchtower == null, "P0 watchtower: does not spawn before 10s")
+	camp.tick(1.5)
+	_assert(camp.watchtower != null and is_instance_valid(camp.watchtower), "P0 watchtower: spawns 10s after camp formation")
+	_assert(int(stub2.stats.get("watchtower_spawned", 0)) == 1, "P0 watchtower: spawned counter increments")
+	_assert(stub2.goblins_list.is_empty(), "P0 watchtower: tower is not part of the goblin squad")
+	var tw = camp.watchtower
+	_assert(tw.is_watchtower == true, "P0 watchtower: flagged as watchtower for kill credit")
+	_assert(tw.max_hp == 80 and tw.attack_damage == 4 and absf(tw.attack_range - 280.0) < 0.01 and absf(tw.attack_cooldown - 1.2) < 0.01, "P0 watchtower: stats 80hp/4dmg/280px/1.2s")
+	var rel_pos: Vector2 = tw.position
+	_assert(absf(rel_pos.length() - 130.0) < 2.0, "P0 watchtower: placed ~130px from camp anchor")
+	_assert(rel_pos.x > 0.0 and absf(rel_pos.y) < 0.01, "P0 watchtower: placed toward threat")
+	# Выстрел: приоритет raider/hunts_king, 4 урона, игнор крыс стоянки/карателей/жителей.
+	tw._process(0.1)
+	_assert(raider.hp == 16, "P0 watchtower: prioritizes raider and deals 4 damage")
+	_assert(raider.last_attacker == tw, "P0 watchtower: attacker reference passed to enemy")
+	_assert(normal_enemy.hp == 20 and camp_rat.hp == 20 and punitive.hp == 20 and villager.hp == 20, "P0 watchtower: ignores non-priority/camp rat/punitive/villager")
+	_assert(int(stub2.stats.get("watchtower_shots_fired", 0)) == 1, "P0 watchtower: shots_fired counter")
+	_assert(int(stub2.stats.get("watchtower_damage_dealt", 0)) == 4, "P0 watchtower: damage_dealt counter")
+	tw._process(0.5)
+	_assert(int(stub2.stats.get("watchtower_shots_fired", 0)) == 1, "P0 watchtower: cooldown blocks early second shot")
+	tw._process(0.8)
+	_assert(int(stub2.stats.get("watchtower_shots_fired", 0)) == 2, "P0 watchtower: shoots again after 1.2s cooldown")
+	# Пауза: мир замер — башня не стреляет.
+	stub2.sim_active = false
+	tw._attack_cd = 0.0
+	tw._process(0.1)
+	_assert(int(stub2.stats.get("watchtower_shots_fired", 0)) == 2, "P0 watchtower: does not shoot while paused")
+	stub2.sim_active = true
+	# После смерти рейдера башня переключается на ближайшего обычного врага.
+	raider.hp = 1
+	tw._attack_cd = 0.0
+	tw._process(0.1)
+	tw._attack_cd = 0.0
+	tw._process(0.1)
+	_assert(normal_enemy.hp < 20, "P0 watchtower: switches to nearest regular enemy after raider dies")
+	_assert(camp_rat.hp == 20 and punitive.hp == 20 and villager.hp == 20, "P0 watchtower: never targets excluded categories")
+	# Уничтожение башни и снос при разборе стоянки.
+	tw.take_damage(30)
+	_assert(tw.hp == 50 and tw._active, "P0 watchtower: takes damage from enemies")
+	tw.take_damage(80)
+	_assert(tw.hp == 0 and not tw._active, "P0 watchtower: destroyed at 0 hp")
+	_assert(int(stub2.stats.get("watchtower_destroyed", 0)) == 1, "P0 watchtower: destroyed counter")
+	camp.break_camp("king_moved")
+	_assert(camp.watchtower == null, "P0 watchtower: removed with camp")
+	_assert(int(stub2.stats.get("watchtower_destroyed", 0)) == 1, "P0 watchtower: camp removal is not a destroyed count")
+	# Разбор стоянки с живой башней сносит её без зачёта destroyed.
+	var stub3 = StubWorld.new()
+	stub3.king_upgrades.append("watchtower")
+	var camp2 = CampS.new()
+	camp2.position = Vector2(100, 100)
+	camp2.global_position = Vector2(100, 100)
+	camp2.anchor = Vector2(100, 100)
+	camp2.camp_id = 43
+	camp2.world = stub3
+	camp2.map = null
+	camp2.rng.seed = 7
+	camp2._place_tents()
+	camp2._place_piles()
+	camp2.tick(10.0)
+	_assert(camp2.watchtower != null and is_instance_valid(camp2.watchtower), "P0 watchtower: second camp spawns tower")
+	camp2.break_camp("king_moved")
+	_assert(camp2.watchtower == null and int(stub3.stats.get("watchtower_destroyed", 0)) == 0, "P0 watchtower: live tower removed on camp break without destroyed counter")
+	# Без улучшения башня не появляется.
+	var stub4 = StubWorld.new()
+	var camp3 = CampS.new()
+	camp3.position = Vector2(100, 100)
+	camp3.global_position = Vector2(100, 100)
+	camp3.anchor = Vector2(100, 100)
+	camp3.camp_id = 44
+	camp3.world = stub4
+	camp3.map = null
+	camp3.rng.seed = 9
+	camp3._place_tents()
+	camp3._place_piles()
+	camp3.tick(20.0)
+	_assert(camp3.watchtower == null, "P0 watchtower: no tower without upgrade")
+	camp.free(); camp2.free(); camp3.free()
+	raider.free(); normal_enemy.free(); camp_rat.free(); punitive.free(); villager.free()
+	stub2.free(); stub3.free(); stub4.free()

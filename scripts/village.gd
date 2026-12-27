@@ -54,6 +54,8 @@ var recovery_timer: float = 0.0
 var recovery_total: float = RECOVERY_TIME_NORMAL
 var looted_cycles: int = 0
 var dead_villager_count: int = 0
+# P1: все, кто грабил деревню (делят долю добычи; половина идёт королю).
+var loot_participants: Dictionary = {}
 
 var barn_loot_left: int = BARN_PORTIONS
 var barn_portions_total: int = BARN_PORTIONS
@@ -557,39 +559,54 @@ func apply_loot(kind: String, index: int, goblin: Node = null) -> Dictionary:
 		return {}
 	var mult: float = _anger_mult()
 	var loot_mult: float = _loot_mult()
+	var total_pool: int = 0
 	var treasury: int = 0
 	var personal: int = 0
 	var motivation: float = 0.0
 	var anger: float = 0.0
 	if kind == "barn":
 		var portion: int = BARN_PORTION_RICH if is_rich else BARN_PORTION_NORMAL
-		treasury = maxi(1, int(round(float(portion) * 0.5 * loot_mult)))
-		personal = maxi(1, int(round(float(portion) * 0.3 * loot_mult)))
+		total_pool = maxi(1, int(round(float(portion) * loot_mult)))
 		motivation = 12.0 if is_rich else 10.0
 		anger = float(ANGER_BARN_PER_PORTION) * mult
 		barn_loot_left -= 1
 	elif kind == "garden":
 		var ggold: int = GARDEN_GOLD_RICH if is_rich else GARDEN_GOLD_NORMAL
-		treasury = maxi(1, int(round(float(ggold) * loot_mult)))
-		personal = 0
+		total_pool = maxi(1, int(round(float(ggold) * loot_mult)))
 		motivation = 12.0 if is_rich else 10.0
 		anger = float(ANGER_GARDEN) * mult
 		garden_ready[index] = false
 		garden_timers[index] = GARDEN_READY_TIME
 	else:
 		return {}
+	# Половина королю, остальное — между всеми, кто грабил.
+	treasury = int(ceil(float(total_pool) * 0.5))
+	personal = maxi(0, total_pool - treasury)
 	var anger_i: int = int(round(anger))
+	if goblin != null and is_instance_valid(goblin) and ("goblin_name" in goblin):
+		loot_participants[int(goblin.get_instance_id())] = goblin
+	var parts: Array = []
+	for k: Variant in loot_participants.keys():
+		var gp: Variant = loot_participants[k]
+		if is_instance_valid(gp) and (not ("alive" in gp) or bool(gp.alive)):
+			parts.append(gp)
 	if world != null:
 		if treasury > 0:
 			if world.has_method("add_gold"):
 				world.add_gold(treasury)
 			elif "gold" in world:
 				world.gold += treasury
-		if goblin != null and is_instance_valid(goblin):
-			if "personal_gold" in goblin:
-				goblin.personal_gold += personal
-			if "carry_motivation" in goblin:
-				goblin.carry_motivation = clampf(float(goblin.carry_motivation) + motivation, 0.0, 100.0)
+		if not parts.is_empty() and personal > 0:
+			var n: int = parts.size()
+			var base: int = personal / n
+			var rem: int = personal % n
+			for i in range(n):
+				var share: int = base + (1 if i < rem else 0)
+				if "personal_gold" in parts[i]:
+					parts[i].personal_gold += share
+				# Мотивацию от грабежа получает каждый участник-гоблин.
+				if "carry_motivation" in parts[i]:
+					parts[i].carry_motivation = clampf(float(parts[i].carry_motivation) + motivation, 0.0, 100.0)
 		if anger_i > 0 and world.has_method("add_human_anger"):
 			world.add_human_anger(anger_i, "village_loot_" + kind)
 	var result: Dictionary = {
@@ -609,6 +626,7 @@ func apply_loot(kind: String, index: int, goblin: Node = null) -> Dictionary:
 	return result
 
 func _become_looted() -> void:
+	loot_participants.clear()
 	looted_cycles += 1
 	var base: float = RECOVERY_TIME_RICH if is_rich else RECOVERY_TIME_NORMAL
 	recovery_total = base * (1.5 if looted_cycles >= 3 else 1.0)

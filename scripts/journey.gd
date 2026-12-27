@@ -98,6 +98,8 @@ func objective(id: int) -> String:
 		Definition.Goal.CROSSING: return "Проведите короля через %s, затем к выходу." % ("брод" if nodes[id].biome == "bog" else "мост")
 		Definition.Goal.RING: return "Донесите короля до звонницы и ударьте в колокол."
 		Definition.Goal.HOLD: return "Удерживайте короля у печи %d с подряд." % story.hold_seconds
+		Definition.Goal.PORTAL: return "Соберите куски ключа, активируйте портал и доведите короля к выходу."
+		Definition.Goal.RITUAL: return "Соберите ключи, спасите пленных и проведите обряд."
 	return "Донесите короля до выхода. Грабёж усилит погоню."
 
 # Потоки прототипа tools/campaign/world.js. После каждого шага оставляем младшие 32 бита.

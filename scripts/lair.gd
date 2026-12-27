@@ -13,13 +13,13 @@ const CONFIG := {
 		"enemy_type": Enemy.EnemyType.RAT,
 		"base_bound": 3,
 		"bound_cap": 5,
-		"defense_allowance": 2,
+		"defense_allowance": 3,
 		"exit_interval": 120.0,
 		"roam_radius": 620.0,
 		"sally_duration": 110.0,
 		"retreat_hp_ratio": 0.25,
 		"level_cap": 5,
-		"max_hp": 80,
+		"max_hp": 120,
 		"destroy_gold": 25,
 		"destroy_exp": 20,
 	},
@@ -29,13 +29,13 @@ const CONFIG := {
 		"enemy_type": Enemy.EnemyType.ARCHER,
 		"base_bound": 2,
 		"bound_cap": 4,
-		"defense_allowance": 2,
+		"defense_allowance": 3,
 		"exit_interval": 160.0,
 		"roam_radius": 760.0,
 		"sally_duration": 130.0,
 		"retreat_hp_ratio": 0.30,
 		"level_cap": 6,
-		"max_hp": 120,
+		"max_hp": 170,
 		"destroy_gold": 40,
 		"destroy_exp": 35,
 	},
@@ -45,13 +45,13 @@ const CONFIG := {
 		"enemy_type": Enemy.EnemyType.BRUTE,
 		"base_bound": 1,
 		"bound_cap": 3,
-		"defense_allowance": 1,
+		"defense_allowance": 2,
 		"exit_interval": 210.0,
 		"roam_radius": 540.0,
 		"sally_duration": 95.0,
 		"retreat_hp_ratio": 0.40,
 		"level_cap": 8,
-		"max_hp": 180,
+		"max_hp": 240,
 		"destroy_gold": 60,
 		"destroy_exp": 55,
 	},
@@ -76,6 +76,7 @@ var retreat_hp_ratio: float = 0.2
 var level_cap: int = 5
 var destroy_gold: int = 25
 var destroy_exp: int = 20
+var attack_participants: Dictionary = {}
 
 var map: Node = null
 var king: Node = null
@@ -130,10 +131,20 @@ func setup(_map: Node, _king: Node, _world: Node, center: Vector2, id: int, seed
 	var pressure: int = int(world.world_pressure_level) if world != null and ("world_pressure_level" in world) else 0
 	max_hp = int(cfg.get("max_hp", 80)) + mini(40, pressure * 2)
 	hp = max_hp
-	_exit_timer = exit_interval * rng.randf_range(0.55, 1.0)
+	# P1: ранний первый выход логова (не меняя CONFIG.exit_interval для длинных прогонов).
+	match poi_type:
+		"rat_nest":
+			_exit_timer = rng.randf_range(36.0, 64.0)
+		"bandit_camp":
+			_exit_timer = rng.randf_range(50.0, 85.0)
+		"brute_den":
+			_exit_timer = rng.randf_range(75.0, 115.0)
+		_:
+			_exit_timer = exit_interval * rng.randf_range(0.55, 1.0)
 	leader_id = -1
 	treasure = 0
 	reinforcement = 0
+	attack_participants.clear()
 	_leader_timer = 0.0
 	_peace_timer = 0.0
 	_revenge_cd = 0.0
@@ -293,6 +304,10 @@ func tick(delta: float) -> void:
 	if _exit_timer > 0.0:
 		return
 	_exit_timer = exit_interval
+	# P1: под давлением повторные вылазки чаще (но не быстрее 0.6× базового интервала).
+	if world != null and ("world_pressure_level" in world):
+		var pl: int = mini(int(world.world_pressure_level), 8)
+		_exit_timer *= clampf(1.0 - 0.05 * float(pl), 0.6, 1.0)
 	if world == null:
 		return
 	# Сначала пополняем лимит (монстр появляется рядом с логовом).
@@ -342,6 +357,8 @@ func take_damage(amount: int, attacker: Node = null) -> void:
 	var reduced: int = maxi(1, amount)
 	hp = maxi(0, hp - reduced)
 	last_attacker = attacker
+	if attacker != null and is_instance_valid(attacker) and ("goblin_name" in attacker):
+		attack_participants[attacker.get_instance_id()] = attacker
 	queue_redraw()
 	var main_node := get_parent()
 	if main_node != null and main_node.has_method("spawn_damage_number"):

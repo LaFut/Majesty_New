@@ -27,10 +27,14 @@ const MAP_BOTTOM_MARGIN := 4.0
 const MODAL_UPGRADES_SIZE := Vector2(620, 410)
 const MODAL_REVIVE_SIZE := Vector2(650, 480)
 const MODAL_STATUS_SIZE := Vector2(560, 140)
+const EVENT_ROWS := 16
+const EVENT_ROW_H := 28.0
 const SKIN := "res://assets/ui/skin/"
 const ACTION_ICONS := preload("res://assets/ui/royal/actions.svg")
 
 const UI = preload("res://scripts/ui_style.gd")
+const SkillTreeViewScript = preload("res://scripts/skill_tree_view.gd")
+const TalentTreesScript = preload("res://scripts/talent_trees.gd")
 
 const UNIT_NAMES: Array[String] = ["Пеон", "Носильщик", "Воин", "Собиратель", "Лучник", "Барабанщик"]
 const UNIT_ICON_FILES: Array[String] = ["unit_peon", "unit_carrier", "unit_warrior", "unit_gatherer", "unit_archer", "unit_drummer"]
@@ -54,6 +58,13 @@ var revive_info := Label.new()
 var revive_empty := Label.new()
 var revive_list: VBoxContainer = null
 var upgrades_panel: PanelContainer = null
+var skill_tree_panel: PanelContainer = null
+var skill_tree_title: Label = null
+var skill_tree_points: Label = null
+var skill_tree_list: VBoxContainer = null
+var skill_tree_view = null
+var skill_tree_detail_title: Label = null
+var skill_tree_detail_desc: Label = null
 var upgrades_list: VBoxContainer = null
 
 var _status_panel: PanelContainer = null
@@ -78,6 +89,7 @@ var _backdrop_bg: ColorRect = null
 var _top_strip: ColorRect = null
 var _bottom_strip: Panel = null
 var _hint_label: Label = null
+var _pause_banner: Label = null
 
 # Адаптивная раскладка и изменение размеров окон.
 var view_size := BASE_VIEW
@@ -169,8 +181,10 @@ func setup(main_ref) -> void:
 	reset_events()
 	_build_action_bar()
 	_build_hint()
+	_build_pause_banner()
 	_build_upgrades_panel()
 	_build_revive_panel()
+	_build_skill_tree_panel()
 	_build_status_panel()
 	_build_resize_grips()
 	_apply_responsive_layout()
@@ -334,7 +348,34 @@ func _center_modal(panel: Control) -> void:
 func _layout_modals() -> void:
 	_center_modal(upgrades_panel)
 	_center_modal(revive_panel)
+	_center_modal(skill_tree_panel)
 	_center_modal(_status_panel)
+	if _pause_banner != null:
+		var bw: float = 420.0
+		_pause_banner.position = Vector2((view_size.x - bw) * 0.5, 106.0)
+		_pause_banner.size = Vector2(bw, 62.0)
+
+func _build_pause_banner() -> void:
+	_pause_banner = Label.new()
+	_pause_banner.name = "PauseBanner"
+	_pause_banner.text = "ПАУЗА  ·  P — продолжить\nМожно смотреть меню, вешать награды и покупать улучшения"
+	_pause_banner.position = Vector2((view_size.x - 420.0) * 0.5, 106.0)
+	_pause_banner.size = Vector2(420.0, 62.0)
+	_pause_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_pause_banner.add_theme_font_size_override("font_size", 15)
+	_pause_banner.add_theme_color_override("font_color", UI.GOLD)
+	_pause_banner.add_theme_stylebox_override("normal", UI.box(Color(0.06, 0.10, 0.09, 0.92), UI.GOLD, 10))
+	_pause_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_banner.visible = false
+	add_child(_pause_banner)
+
+func set_pause_active(active: bool) -> void:
+	if _pause_banner == null:
+		return
+	_pause_banner.visible = active
+	if active:
+		_layout_modals()
 
 func _on_panel_rect_changed(id: String) -> void:
 	# Боковые панели остаются привязаны к своим краям экрана:
@@ -513,16 +554,20 @@ func _layout_inspector_content(bg: Panel) -> void:
 func _layout_events_content(bg: Panel) -> void:
 	var w: float = bg.size.x
 	var h: float = bg.size.y
-	var row_h: float = maxf(30.0, (h - 42.0) / 3.0)
+	var max_rows: int = maxi(1, int(floor((h - 30.0) / EVENT_ROW_H)))
+	var first_shown: int = maxi(0, _event_labels.size() - max_rows)
 	for i in range(_event_labels.size()):
-		var y: float = 33.0 + float(i) * row_h
+		var show: bool = i >= first_shown
+		var y: float = 30.0 + float(i - first_shown) * EVENT_ROW_H
 		if i < _event_dots.size():
 			var dot := _event_dots[i] as ColorRect
-			dot.position = Vector2(16.0, y + row_h * 0.5 - 11.5)
-			dot.size = Vector2(3.0, clampf(row_h - 8.0, 12.0, 23.0))
+			dot.position = Vector2(16.0, y + 5.0)
+			dot.size = Vector2(3.0, 16.0)
+			dot.visible = show
 		var lbl := _event_labels[i] as Label
-		lbl.position = Vector2(28.0, y + 2.0)
-		lbl.size = Vector2(maxf(40.0, w - 44.0), maxf(20.0, row_h - 4.0))
+		lbl.position = Vector2(28.0, y)
+		lbl.size = Vector2(maxf(40.0, w - 42.0), EVENT_ROW_H - 4.0)
+		lbl.visible = show
 
 func _build_resize_grips() -> void:
 	_grip_layer = Control.new()
@@ -547,6 +592,7 @@ func _build_resize_grips() -> void:
 	for corner in [0, 1, 2, 3]:
 		_add_resize_grip("upgrades", upgrades_panel, corner, Vector2(300, 190))
 		_add_resize_grip("revive", revive_panel, corner, Vector2(340, 240))
+		_add_resize_grip("skill_tree", skill_tree_panel, corner, Vector2(420, 320))
 		_add_resize_grip("status", _status_panel, corner, Vector2(260, 80))
 
 func _add_resize_grip(id: String, panel: Control, corner: int, min_s: Vector2) -> void:
@@ -563,6 +609,7 @@ func _grip_target(id: String) -> Control:
 	match id:
 		"upgrades": return upgrades_panel
 		"revive": return revive_panel
+		"skill_tree": return skill_tree_panel
 		"status": return _status_panel
 	return null
 
@@ -1009,18 +1056,19 @@ func _build_events_panel() -> void:
 	var right_x: float = view_size.x - SIDE_MARGIN - 302.0 * UI_SCALE
 	var events_y: float = _field_top() + 8.0 + 466.0 * UI_SCALE
 	var bg := _side_panel("events", "События", Rect2(right_x, events_y, 302, 156))
-	for i in range(3):
-		var y := 33 + i * 38
+	for i in range(EVENT_ROWS):
+		var y: float = 30.0 + float(i) * EVENT_ROW_H
 		var dot := ColorRect.new()
-		dot.position = Vector2(16, y + 6)
-		dot.size = Vector2(3, 23)
-		dot.color = UI.MINT if i == 2 else UI.EDGE
+		dot.position = Vector2(16, y + 5)
+		dot.size = Vector2(3, 16)
+		dot.color = UI.MINT if i == EVENT_ROWS - 1 else UI.EDGE
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bg.add_child(dot)
 		_event_dots.append(dot)
-		var l := _label(bg, "", 28, y, 260, 36, 12, UI.TEXT if i == 2 else UI.MUTED)
+		var l := _label(bg, "", 28, y, 260, EVENT_ROW_H - 4.0, 11, UI.TEXT if i == EVENT_ROWS - 1 else UI.MUTED)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.max_lines_visible = 2
+		l.clip_text = true
 		l.mouse_filter = Control.MOUSE_FILTER_STOP
 		_event_labels.append(l)
 
@@ -1107,7 +1155,7 @@ func _build_action_bar() -> void:
 
 func _build_hint() -> void:
 	var hint_w: float = 632.0 * UI_SCALE
-	_hint_label = _label(self, "ПКМ — цель · Tab — панели · H/B/V/G/T/E/F — действия · U/Z — окна", (view_size.x - hint_w) * 0.5, _field_bottom() + 60.0, hint_w, 18.0 * UI_SCALE, 8, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_hint_label = _label(self, "ПКМ — цель · P — пауза · Tab — панели · H/B/V/G/T/E/F — действия · U/Z/K — окна", (view_size.x - hint_w) * 0.5, _field_bottom() + 60.0, hint_w, 18.0 * UI_SCALE, 8, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 
 # ---------------------------------------------------------------------------
 # Модальные панели (лазарет, улучшения, статус)
@@ -1168,6 +1216,102 @@ func _build_revive_panel() -> void:
 	revive_empty.text = "Пока никто не погиб."
 	revive_list.add_child(revive_empty)
 	refresh_revive_ui()
+
+func _build_skill_tree_panel() -> void:
+	skill_tree_panel = PanelContainer.new()
+	skill_tree_panel.name = "SkillTreePanel"
+	skill_tree_panel.size = Vector2(800, 560)
+	skill_tree_panel.add_theme_stylebox_override("panel", UI.panel(16))
+	skill_tree_panel.scale = Vector2.ONE * UI_SCALE
+	skill_tree_panel.pivot_offset = Vector2.ZERO
+	skill_tree_panel.clip_contents = true
+	skill_tree_panel.visible = false
+	add_child(skill_tree_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	skill_tree_panel.add_child(v)
+	skill_tree_title = _label(v, "Дерево навыков (K — закрыть)", 0, 0, 760, 24, 16, UI.GOLD, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, false)
+	UI.heading(skill_tree_title)
+	skill_tree_title.custom_minimum_size = Vector2(0, 24)
+	skill_tree_points = _label(v, "", 0, 0, 760, 20, 12, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, false)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 8)
+	v.add_child(body)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(545, 440)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	skill_tree_view = SkillTreeViewScript.new()
+	skill_tree_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	skill_tree_view.node_selected.connect(_on_skill_tree_node_selected)
+	scroll.add_child(skill_tree_view)
+	body.add_child(scroll)
+	var detail := VBoxContainer.new()
+	detail.custom_minimum_size = Vector2(215, 0)
+	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail.add_theme_constant_override("separation", 6)
+	body.add_child(detail)
+	skill_tree_detail_title = _label(detail, "Узел не выбран", 0, 0, 205, 40, 13, UI.GOLD, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP, false)
+	UI.heading(skill_tree_detail_title)
+	skill_tree_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	skill_tree_detail_desc = _label(detail, "Нажмите на узел, чтобы увидеть описание, требования и стоимость.\n\nГоблины изучают навыки сами, тратя личное золото.", 0, 0, 205, 380, 11, UI.TEXT, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP, false)
+	skill_tree_detail_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	refresh_skill_tree_ui()
+
+func set_skill_tree_open(open: bool) -> void:
+	if skill_tree_panel == null:
+		return
+	skill_tree_panel.visible = open
+	if open:
+		refresh_skill_tree_ui()
+	_sync_grips()
+
+func _on_skill_tree_node_selected(node_id: String) -> void:
+	var g: Variant = main.selected_goblin if main != null and ("selected_goblin" in main) else null
+	if g == null or not is_instance_valid(g):
+		return
+	var n: Dictionary = TalentTreesScript.node_by_id(node_id)
+	if n.is_empty():
+		return
+	var learned: bool = bool(g.tree_has(node_id))
+	var unlocked: bool = g.tree_available_nodes().has(node_id)
+	var affordable: bool = bool(g.can_learn_tree_talent(node_id))
+	var status: String = "Изучен" if learned else ("Доступен — гоблин купит сам, когда накопит золото" if affordable else ("Нужно золото: %d (есть %d)" % [int(TalentTreesScript.gold_cost(node_id)), int(g.personal_gold)] if unlocked else "Закрыт: нужен уровень/предок"))
+	var req_names: Array[String] = []
+	for r: Variant in n.get("req", []):
+		var rn: Dictionary = TalentTreesScript.node_by_id(str(r))
+		req_names.append(str(rn.get("name", str(r))) if not rn.is_empty() else str(r))
+	var req_txt: String = ", ".join(req_names) if not req_names.is_empty() else "—"
+	if skill_tree_detail_title != null:
+		skill_tree_detail_title.text = str(n.get("name", node_id))
+	if skill_tree_detail_desc != null:
+		skill_tree_detail_desc.text = "%s\n\nСтатус: %s\nУровень: %d\nЦена: %d зол.\nТребования: %s\n\nГоблин изучает навыки сам, исходя из роли, склонностей и характера." % [str(n.get("desc", "")), status, int(n.get("level", 1)), int(TalentTreesScript.gold_cost(node_id)), req_txt]
+
+func refresh_skill_tree_ui() -> void:
+	if skill_tree_panel == null or skill_tree_view == null:
+		return
+	var g: Variant = main.selected_goblin if main != null and ("selected_goblin" in main) else null
+	if g == null or not is_instance_valid(g):
+		if skill_tree_title != null:
+			skill_tree_title.text = "Дерево навыков (K — закрыть)"
+		if skill_tree_points != null:
+			skill_tree_points.text = "Выберите гоблина — ЛКМ по бойцу на карте"
+		if skill_tree_view != null:
+			skill_tree_view.build_for(null)
+		if skill_tree_detail_title != null:
+			skill_tree_detail_title.text = "Узел не выбран"
+		if skill_tree_detail_desc != null:
+			skill_tree_detail_desc.text = "Нажмите на узел, чтобы увидеть описание, требования и стоимость."
+		return
+	var type_name: String = str(g.type_name_ru()) if g.has_method("type_name_ru") else "Гоблин"
+	if skill_tree_title != null:
+		skill_tree_title.text = "Дерево навыков: %s · %s · ур.%d (K — закрыть)" % [str(g.goblin_name), type_name, int(g.level)]
+	if skill_tree_points != null:
+		skill_tree_points.text = "Личное золото: %d   •   Изучено: %s   •   Доступно к покупке: %d" % [int(g.personal_gold), str(g.tree_progress_text()), g.tree_available_nodes().size()]
+	skill_tree_view.build_for(g)
+	if skill_tree_detail_title != null and skill_tree_detail_title.text == "Узел не выбран":
+		skill_tree_detail_desc.text = "Нажмите на узел дерева, чтобы увидеть описание, требования и стоимость.\n\nГоблины изучают навыки сами, тратя личное золото."
 
 func _build_status_panel() -> void:
 	_status_panel = PanelContainer.new()
@@ -1377,10 +1521,17 @@ func add_event(message: String) -> void:
 func _refresh_event_labels() -> void:
 	if not panels.bodies.events.visible:
 		return
-	for i in range(_event_history.size()):
+	var n: int = _event_labels.size()
+	var offset: int = n - _event_history.size()
+	for i in range(n):
 		var line: Label = _event_labels[i]
-		line.text = _event_history[i]
-		line.tooltip_text = line.text
+		var text: String = _event_history[i - offset] if i >= offset else ""
+		line.text = text
+		line.tooltip_text = text
+		line.add_theme_color_override("font_color", UI.TEXT if i == n - 1 else UI.MUTED)
+		if i < _event_dots.size():
+			var dot := _event_dots[i] as ColorRect
+			dot.color = UI.MINT if i == n - 1 else UI.EDGE
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_TAB:
@@ -1406,7 +1557,7 @@ func _action_target_pos() -> Vector2:
 	return Vector2.ZERO
 
 func _on_action_button(type_id: int) -> void:
-	if main == null or not main.is_sim_active():
+	if main == null or not main.is_command_allowed():
 		return
 	var pos: Vector2 = _action_target_pos()
 	match type_id:
@@ -1428,7 +1579,7 @@ func _on_action_button(type_id: int) -> void:
 			_trigger_village_raid_at(pos)
 
 func trigger_village_raid_at(pos: Vector2) -> void:
-	if main == null or not main.is_sim_active():
+	if main == null or not main.is_command_allowed():
 		return
 	_trigger_village_raid_at(pos)
 
@@ -1541,7 +1692,7 @@ func refresh_upgrades_ui() -> void:
 				if not main.owned_king_upgrades.has(required):
 					label.text += " Требуется «%s»." % main.king_upgrades[required].name
 		button.text = "Куплено" if owned else "Купить · %d" % up.cost
-		button.disabled = not main._can_buy_king_upgrade(id) or not main.is_sim_active()
+		button.disabled = not main._can_buy_king_upgrade(id) or not main.is_command_allowed()
 
 func _goblin_type_ru(t: int) -> String:
 	match t:
@@ -1589,7 +1740,7 @@ func refresh_revive_ui(alive_n := -1, live_leaders := -1) -> void:
 			str(snap.get("name", "?")), _goblin_type_ru(int(snap.get("type", 0))), lvl, tal_n,
 			int(snap.get("personal_gold", 0)), leader_tag, cost
 		]
-		btn.disabled = main.gold < cost or alive_n >= main.MAX_GOBLINS or not main.is_sim_active()
+		btn.disabled = main.gold < cost or alive_n >= main.MAX_GOBLINS or not main.is_command_allowed()
 
 func _add_revive_row(index: int) -> void:
 	var row := HBoxContainer.new()
@@ -1734,6 +1885,8 @@ func update_goblin_info() -> void:
 	lines.append("Камни %d · Золото %d" % [int(g.stones), pg])
 	lines.append("Аппетит: ×%.2f · еда +%d · мясо +%d..+%d" % [MeatDropsScript.appetite_mult(g_lvl), ration_gain, small_gain, large_gain])
 	lines.append("Таланты: " + talents_txt)
+	if g.has_method("tree_progress_text"):
+		lines.append("Навыки: %s · Личное золото: %d" % [str(g.tree_progress_text()), int(g.personal_gold) if "personal_gold" in g else 0])
 	if dev_txt != "":
 		lines.append("")
 		lines.append(dev_txt)

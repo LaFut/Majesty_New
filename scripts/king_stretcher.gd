@@ -20,6 +20,8 @@ signal carrier_count_changed(count: int, needed: int)
 var hp: int = 100
 var attached_carriers: int = 0
 var under_attack_timer: float = 0.0
+var last_attacker: Node = null
+var last_attacker_timer: float = 0.0
 var speed_boost_timer: float = 0.0
 var _regen_timer: float = 0.0
 var has_target: bool = false
@@ -106,14 +108,32 @@ func _log(msg: String) -> void:
 func set_map(m: Node) -> void:
 	map = m
 
+func _has_king_upgrade(id: String) -> bool:
+	var main_node := get_parent()
+	return main_node != null and main_node.has_method("has_king_upgrade") and bool(main_node.has_king_upgrade(id))
+
 func take_damage(amount: int, _attacker: Node = null) -> void:
 	if hp <= 0:
 		return
-	hp = max(0, hp - amount)
+	var eff_amount: int = maxi(1, amount)
+	if _has_king_upgrade("iron_frame"):
+		eff_amount = maxi(1, int(floor(float(amount) * 0.75)))
+	var blocked: int = maxi(0, amount - eff_amount)
+	var hp_before: int = hp
+	hp = max(0, hp - eff_amount)
+	var actual_dmg: int = hp_before - hp
+	if _attacker != null and is_instance_valid(_attacker):
+		last_attacker = _attacker
+		last_attacker_timer = 8.0
 	under_attack_timer = 6.0
 	var main_node := get_parent()
+	if main_node != null and main_node.has_method("inc_stat"):
+		main_node.inc_stat("king_damage_taken", actual_dmg)
+		main_node.inc_stat("king_hit_count")
+		if blocked > 0:
+			main_node.inc_stat("iron_frame_blocked", blocked)
 	if main_node != null and main_node.has_method("spawn_damage_number"):
-		main_node.spawn_damage_number(global_position + Vector2(0, -40), amount, Color(1.0,0.3,0.3))
+		main_node.spawn_damage_number(global_position + Vector2(0, -40), eff_amount, Color(1.0,0.3,0.3))
 	queue_redraw()
 
 func set_target(world_pos: Vector2) -> void:
@@ -244,9 +264,7 @@ func _recalc_path() -> void:
 		path_index = 0
 		return
 	path = map.get_path_world(global_position, target_position)
-	path_index = 0
-	if path.size() > 0 and global_position.distance_to(path[0]) < 4.0:
-		path_index = 1
+	path_index = NavigationScript.start_index(path, global_position, 4.0)
 	queue_redraw()
 
 func _process(delta: float) -> void:
@@ -256,13 +274,28 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	under_attack_timer = maxf(0.0, under_attack_timer - delta)
+	last_attacker_timer = maxf(0.0, last_attacker_timer - delta)
+	if last_attacker_timer <= 0.0:
+		last_attacker = null
 	speed_boost_timer = maxf(0.0, speed_boost_timer - delta)
-	# passive regen
-	if hp > 0 and hp < max_hp and under_attack_timer <= 0.0:
-		_regen_timer -= delta
+	# passive regen (+ P0 «Походный ремкомплект»: половинная скорость регена под атакой)
+	var regen_scale: float = 0.0
+	var regen_under_fire: bool = false
+	if under_attack_timer <= 0.0:
+		regen_scale = 1.0
+	elif _has_king_upgrade("repair_kit"):
+		regen_scale = 0.5
+		regen_under_fire = true
+	if hp > 0 and hp < max_hp and regen_scale > 0.0:
+		_regen_timer -= delta * regen_scale
 		if _regen_timer <= 0.0:
 			_regen_timer = 2.0
-			hp = mini(max_hp, hp + maxi(1, int(ceil(max_hp * 0.02))))
+			var healed: int = mini(max_hp - hp, maxi(1, int(ceil(max_hp * 0.02))))
+			hp += healed
+			if regen_under_fire and healed > 0:
+				var mn_regen := get_parent()
+				if mn_regen != null and mn_regen.has_method("inc_stat"):
+					mn_regen.inc_stat("repair_kit_regen_under_fire", healed)
 	if not can_move():
 		# If we have a target but path may be stale (map regen etc.)
 		if has_target and path.is_empty() and global_position.distance_to(target_position) > 8.0:

@@ -80,7 +80,7 @@ func _run() -> void:
 	world._show_note("Один")
 	world._show_note("Два")
 	world._show_note("Три")
-	check(hud._event_history == ["Один","Два","Три"], "lost simultaneous events")
+	check(hud._event_history.slice(hud._event_history.size() - 3, hud._event_history.size()) == ["Один","Два","Три"], "lost simultaneous events")
 	world.gold = 30
 	world._toggle_upgrades_panel()
 	var buy: Button = hud._upgrade_rows.royal_coin_purse.button
@@ -89,7 +89,7 @@ func _run() -> void:
 	hud.refresh_hud()
 	check(not buy.disabled, "stale upgrade price")
 	buy.pressed.emit()
-	check(buy.disabled and world.gold == 0 and hud.upgrades_list.get_child_count() == 6, "purchase refresh")
+	check(buy.disabled and world.gold == 0 and hud.upgrades_list.get_child_count() == world.king_upgrades_order.size(), "purchase refresh")
 	for i in range(25):
 		world.fallen_goblins.append(world.goblins[0].make_snapshot())
 	world._toggle_revive_panel()

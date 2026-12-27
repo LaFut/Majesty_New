@@ -8,6 +8,7 @@ const GoblinBrainScript = preload("res://scripts/goblin_brain.gd")
 const GoblinProgressionScript = preload("res://scripts/goblin_progression.gd")
 const GoblinCombatPlannerScript = preload("res://scripts/goblin_combat_planner.gd")
 const MeatDropsScript = preload("res://scripts/meat_drops.gd")
+const TalentTreesScript = preload("res://scripts/talent_trees.gd")
 
 enum GoblinType { PEON, CARRIER, WARRIOR, GATHERER, ARCHER, DRUMMER }
 enum State { IDLE, WANDER, MOVE_TO_TARGET, CARRYING, GATHERING, GUARDING, ATTACKING, FLEEING, HEALING, LOOTING }
@@ -59,6 +60,9 @@ var _last_attacker_timer: float = 0.0
 var _attack_cd: float = 0.0
 var carry_motivation: float = 0.0 # 0..100, drains while carrying; 0 => leave stretcher
 var _heal_timer: float = 0.0
+var _heal_dwell_cd: float = 0.0
+var _guard_anchor_pos: Vector2 = Vector2.ZERO
+var _last_attack_lair_id: int = -1
 var _combat_timer: float = 0.0
 var _regen_timer: float = 0.0
 var stones: int = 0
@@ -99,7 +103,7 @@ const MORALE_HIT_LOSS := 0.12
 const MORALE_RECOVER_PER_SEC := 0.10
 const HEAL_EXIT_HP := 0.65
 const SAFE_EXTRA_MARGIN := 25.0
-const CHASE_SAFE_RADIUS := 450.0
+const CHASE_SAFE_RADIUS := 300.0
 const CARRY_DRAIN_PER_SEC := 7.5
 const FLEE_SPEED_MULT := 1.35
 # P0 деревни: грабёж, крик жителей и ополчение.
@@ -125,7 +129,7 @@ const NEEDS_SWITCH_MARGIN := 0.08
 const POLICY_CONFIDENCE_MIN := 0.65
 const POLICY_BONUS_MAX := 0.40
 const NEEDS_COMMIT_ACTIONS := ["carry", "gold", "eat_food", "stone", "explore", "raid_village", "collect_flag"]
-const NEEDS_COMMIT_OVERRIDES := ["attack", "attack_lair", "seek_ally"]
+const NEEDS_COMMIT_OVERRIDES := ["attack", "attack_lair", "seek_ally", "carry"]
 const PACK_FOLLOW_START_DIST := 90.0
 const PACK_FOLLOW_STOP_DIST := 45.0
 const DRUMMER_FOLLOW_START_DIST := 110.0
@@ -222,6 +226,13 @@ var action_history: Dictionary = {}
 var talents: Array[String] = []
 var talent_branch: String = ""
 var armor_bonus: int = 0
+# P1: дерево навыков по типу гоблина (ручное изучение за очки навыков).
+var skill_points: int = 0
+var talent_tree: Dictionary = {}
+var armor_pierce: int = 0
+var _tree_kill_stacks: int = 0
+var _tree_kill_timer: float = 0.0
+var _tree_think_timer: float = 0.0
 
 # --- Развитие по склонностям (эволюция пеонов и ветки специализации) ---
 const EVOLUTION_LEVEL_MIN := 2
@@ -254,7 +265,8 @@ const DRUM_AURA_LEARN_PER_SEC := 0.12
 # П1: сбор камня/золота/флага даёт больше склонности, чтобы из пеонов вырастали собиратели.
 const GATHER_STONE_APTITUDE := 2.5
 const GATHER_GOLD_APTITUDE := 4.5
-const GATHER_FLAG_APTITUDE := 4.0
+const GATHER_FLAG_APTITUDE := 2.0
+const FLAG_REWARD_RADIUS := 220.0
 # P1: вторая склонность (не профильная) должна быть заметной, чтобы выбрать ветку.
 const SECONDARY_APTITUDE_MIN_POINTS := 3.0
 const SECONDARY_APTITUDE_MIN_SHARE := 0.20
@@ -351,6 +363,7 @@ var _last_candidates_summary: String = ""
 var _no_attack_log_cd: float = 0.0
 var _stuck_check_t: float = 0.0
 var _stuck_last_pos: Vector2 = Vector2.ZERO
+var _unstuck_guard: bool = false
 var _stuck_score: float = 0.0
 var _stuck_accum_time: float = 0.0
 var _path_fail_cd: float = 0.0
@@ -820,15 +833,252 @@ func _recalc_stats() -> void:
 		speed_mult_t *= 1.15
 	if _has_talent("scout_shadow"):
 		speed_mult_t *= 1.20
+	# P1: эффекты дерева навыков (аддитивно к старым талантам).
+	hp_flat += tree_fx("hp_flat")
+	hp_mult_t *= 1.0 + tree_fx("hp_mult")
+	dmg_mult_t *= 1.0 + tree_fx("dmg_mult")
+	speed_mult_t *= 1.0 + tree_fx("speed_mult")
+	armor_bonus += int(round(tree_fx("armor")))
+	armor_pierce = int(round(tree_fx("armor_pierce")))
 	max_hp = int(round((base_max_hp + strength * 2 + (level - 1) * 4 + hp_flat) * hp_mult_t))
 	attack_damage = int(round((base_damage + int(floor(strength * 0.8)) + (level - 1)) * dmg_mult_t))
 	move_speed = (base_speed + agility * 1.8 + (level - 1) * 1.0) * speed_mult_t
 	attack_cooldown = maxf(0.35, 0.9 - agility * 0.03 - (level - 1) * 0.02)
-	attack_range = base_attack_range * spec_range_mult
+	attack_range = base_attack_range * spec_range_mult * (1.0 + tree_fx("range_mult"))
 	exp_to_next = 20 + (level - 1) * 15
 
 func _has_talent(id: String) -> bool:
 	return talents.has(id)
+
+# --- P1: дерево навыков по типу ---
+
+func talent_tree_key() -> String:
+	return TalentTreesScript.type_key(int(goblin_type))
+
+func talent_tree_data() -> Dictionary:
+	return TalentTreesScript.tree_for_type(int(goblin_type))
+
+func tree_has(node_id: String) -> bool:
+	return talent_tree.has(node_id) and bool(talent_tree[node_id])
+
+func tree_fx(key: String) -> float:
+	return TalentTreesScript.aggregate(talent_tree, key)
+
+func tree_has_flag(node_id: String) -> bool:
+	return tree_has(node_id)
+
+func can_learn_tree_talent(node_id: String) -> bool:
+	if not alive:
+		return false
+	var n: Dictionary = TalentTreesScript.node_by_id(node_id)
+	if n.is_empty():
+		return false
+	if not TalentTreesScript.node_belongs_to_type(node_id, int(goblin_type)):
+		return false
+	if tree_has(node_id):
+		return false
+	if level < int(n.get("level", 1)):
+		return false
+	if personal_gold < TalentTreesScript.gold_cost(node_id):
+		return false
+	var req_src: Variant = n.get("req", [])
+	if req_src is Array:
+		for r: Variant in req_src:
+			if not tree_has(str(r)):
+				return false
+	return true
+
+func learn_tree_talent(node_id: String) -> bool:
+	if not can_learn_tree_talent(node_id):
+		return false
+	var n: Dictionary = TalentTreesScript.node_by_id(node_id)
+	var cost: int = TalentTreesScript.gold_cost(node_id)
+	personal_gold -= cost
+	talent_tree[node_id] = true
+	var old_max: int = max_hp
+	_recalc_stats()
+	hp = mini(max_hp, hp + maxi(0, max_hp - old_max))
+	if world != null and world.has_method("inc_stat"):
+		world.inc_stat("talent_tree_learned")
+		world.inc_stat("skill_points_spent", cost)
+	if world != null and world.has_method("record_world_event"):
+		world.record_world_event("talent_tree_learned", {
+			"goblin": goblin_name, "type": talent_tree_key(), "talent": node_id,
+			"name": str(n.get("name", node_id)), "cost": cost, "level": level, "personal_gold_left": personal_gold,
+		})
+	_log("TREE_TALENT %s cost=%dg wallet=%d" % [node_id, cost, personal_gold])
+	return true
+
+func reset_talent_tree(cost_gold: int = 10) -> bool:
+	if talent_tree.is_empty():
+		return false
+	if personal_gold < cost_gold:
+		return false
+	personal_gold -= cost_gold
+	talent_tree.clear()
+	_recalc_stats()
+	hp = mini(hp, max_hp)
+	if world != null and world.has_method("inc_stat"):
+		world.inc_stat("talent_tree_reset")
+	if world != null and world.has_method("record_world_event"):
+		world.record_world_event("talent_tree_reset", {"goblin": goblin_name, "gold_cost": cost_gold})
+	return true
+
+func tree_available_nodes() -> Array:
+	# Узлы, у которых выполнены уровень и требования-предки (ещё не изучены).
+	var out: Array = []
+	for id_v: Variant in TalentTreesScript.all_node_ids(int(goblin_type)):
+		var id: String = str(id_v)
+		if tree_has(id):
+			continue
+		var n: Dictionary = TalentTreesScript.node_by_id(id)
+		if n.is_empty() or level < int(n.get("level", 1)):
+			continue
+		var ok: bool = true
+		var req_src: Variant = n.get("req", [])
+		if req_src is Array:
+			for r: Variant in req_src:
+				if not tree_has(str(r)):
+					ok = false
+					break
+		if ok:
+			out.append(id)
+	return out
+
+func tree_node_preference(node_id: String) -> float:
+	# Оценка привлекательности узла для конкретного гоблина: роль, склонности, характер.
+	var n: Dictionary = TalentTreesScript.node_by_id(node_id)
+	if n.is_empty():
+		return -999.0
+	var fx: Dictionary = n.get("fx", {})
+	var melee: float = float(aptitude.get("melee", 0.0))
+	var ranged: float = float(aptitude.get("ranged", 0.0))
+	var carry_a: float = float(aptitude.get("carry", 0.0))
+	var gather_a: float = float(aptitude.get("gather", 0.0))
+	var support_a: float = float(aptitude.get("support", 0.0))
+	var w_off: float = 1.0 + melee * 0.15 + ranged * 0.10
+	var w_def: float = 1.0 + (0.35 if personality == "coward" else 0.0)
+	var w_gold: float = 0.9 + gather_a * 0.15 + (0.35 if personality == "greedy" else 0.0)
+	var w_carry: float = 0.8 + carry_a * 0.20
+	var w_support: float = 0.8 + support_a * 0.20
+	var w_growth: float = 1.0
+	if personality == "brave":
+		w_off *= 1.25
+		w_def *= 0.85
+	elif personality == "greedy":
+		w_gold *= 1.25
+		w_growth *= 1.10
+	elif personality == "coward":
+		w_def *= 1.30
+		w_carry *= 0.85
+	match int(goblin_type):
+		GoblinType.PEON:
+			w_growth *= 1.35
+		GoblinType.CARRIER:
+			w_carry *= 1.50
+			w_def *= 1.15
+		GoblinType.WARRIOR:
+			w_off *= 1.30
+			w_def *= 1.20
+		GoblinType.GATHERER:
+			w_gold *= 1.45
+			w_carry *= 0.85
+		GoblinType.ARCHER:
+			w_off *= 1.30
+			w_carry *= 0.75
+		GoblinType.DRUMMER:
+			w_support *= 1.50
+			w_def *= 1.10
+	var score: float = 0.05
+	for key: Variant in fx.keys():
+		var val: float = absf(float(fx[key]))
+		match str(key):
+			"dmg_mult", "crit_chance", "crit_extra_mult", "cleave", "bloodthirst", "low_hp_dmg_mult", "armor_pierce", "defend_dmg_mult", "range_mult":
+				score += val * w_off
+			"hp_flat", "hp_mult", "armor", "low_hp_dr", "high_hp_dr", "dmg_taken_mult", "dodge_chance", "no_flee_low":
+				score += val * w_def
+			"speed_mult", "flee_dr", "regen_mult":
+				score += val * (1.0 + (0.3 if personality == "coward" else 0.0)) * 0.9
+			"carry_drain_mult", "carry_recover_mult", "carry_motivation_floor":
+				score += val * w_carry
+			"aura_radius_mult", "aura_power_mult", "aura_motiv_mult", "aura_dmg_mult":
+				score += val * w_support
+			"gather_gold_mult", "gather_exp_mult":
+				score += val * w_gold
+			"exp_mult", "aptitude_mult":
+				score += val * w_growth * 0.8
+			_:
+				score += val * 0.5
+	# Небольшая добавка за ветку, соответствующую типу (чтобы не распыляться).
+	var br: String = TalentTreesScript.node_branch_id(node_id)
+	if goblin_type == GoblinType.WARRIOR and br in ["strength", "defense", "tactics"]:
+		score += 0.10
+	elif goblin_type == GoblinType.CARRIER and br in ["wall", "logistics"]:
+		score += 0.10
+	elif goblin_type == GoblinType.ARCHER and br in ["accuracy", "mobility", "support"]:
+		score += 0.10
+	elif goblin_type == GoblinType.GATHERER and br in ["gather", "mobility", "defense"]:
+		score += 0.10
+	elif goblin_type == GoblinType.DRUMMER and br in ["aura", "survival", "team"]:
+		score += 0.10
+	elif goblin_type == GoblinType.PEON:
+		score += 0.08
+	return score
+
+func best_tree_node_available() -> String:
+	var best_id: String = ""
+	var best_score: float = -999.0
+	for id_v: Variant in tree_available_nodes():
+		var id: String = str(id_v)
+		# Приоритет: сначала те, на которые уже хватает золота; если таких нет — лучший «желаемый».
+		var sc: float = tree_node_preference(id)
+		if can_learn_tree_talent(id):
+			sc += 0.5
+		if sc > best_score:
+			best_score = sc
+			best_id = id
+	return best_id
+
+func skill_wants_gold() -> bool:
+	# Есть доступный по уровню/требованиям узел, но личного золота на него не хватает.
+	var best: String = best_tree_node_available()
+	if best == "":
+		return false
+	if tree_has(best):
+		return false
+	return personal_gold < TalentTreesScript.gold_cost(best)
+
+func _skill_gold_desire_bonus() -> float:
+	if not skill_wants_gold():
+		return 0.0
+	return 0.14
+
+func _maybe_learn_tree_talent() -> bool:
+	if not alive:
+		return false
+	var best: String = best_tree_node_available()
+	if best == "":
+		return false
+	if not can_learn_tree_talent(best):
+		return false
+	return learn_tree_talent(best)
+
+func _tree_think(delta: float) -> void:
+	_tree_think_timer -= delta
+	if _tree_think_timer > 0.0:
+		return
+	_tree_think_timer = 1.0
+	_maybe_learn_tree_talent()
+
+func tree_learned_count() -> int:
+	var n: int = 0
+	for id: Variant in talent_tree.keys():
+		if bool(talent_tree[id]):
+			n += 1
+	return n
+
+func tree_progress_text() -> String:
+	return "%d/%d" % [tree_learned_count(), TalentTreesScript.total_nodes(int(goblin_type))]
 
 func _record_action_history(action: String) -> void:
 	if action == "":
@@ -838,7 +1088,7 @@ func _record_action_history(action: String) -> void:
 func _add_aptitude(kind: String, amount: float = 1.0) -> void:
 	if amount <= 0.0 or not aptitude.has(kind):
 		return
-	aptitude[kind] = float(aptitude[kind]) + amount
+	aptitude[kind] = float(aptitude[kind]) + amount * (1.0 + tree_fx("aptitude_mult"))
 
 func _aptitude_ratio(kind: String) -> float:
 	return GoblinProgressionScript.aptitude_ratio(aptitude, APTITUDE_KINDS, kind)
@@ -1129,6 +1379,8 @@ func make_snapshot() -> Dictionary:
 		"attack_range": attack_range,
 		"talents": talents.duplicate(),
 		"talent_branch": talent_branch,
+		"skill_points": skill_points,
+		"talent_tree": talent_tree.duplicate(true),
 		"personal_gold": personal_gold,
 		"stones": stones,
 		"action_history": action_history.duplicate(true),
@@ -1163,6 +1415,13 @@ func apply_snapshot(snap: Dictionary) -> void:
 		for t: Variant in tal_src:
 			talents.append(str(t))
 	talent_branch = str(snap.get("talent_branch", ""))
+	skill_points = int(snap.get("skill_points", 0))
+	talent_tree.clear()
+	var tt_src: Variant = snap.get("talent_tree", {})
+	if tt_src is Dictionary:
+		for tk: Variant in (tt_src as Dictionary).keys():
+			if bool((tt_src as Dictionary)[tk]):
+				talent_tree[str(tk)] = true
 	specialization = str(snap.get("specialization", ""))
 	str_growth = int(snap.get("str_growth", 0))
 	agi_growth = int(snap.get("agi_growth", 0))
@@ -1213,6 +1472,8 @@ func _talent_names_ru() -> String:
 	return ", ".join(out)
 
 func gain_exp(amount: int) -> void:
+	if amount > 0:
+		amount = maxi(1, int(round(float(amount) * (1.0 + tree_fx("exp_mult")))))
 	exp_points += amount
 	while exp_points >= exp_to_next:
 		exp_points -= exp_to_next
@@ -1224,6 +1485,10 @@ func receive_bounty_reward(gold_amount: int, exp_amount: int, _kind: String = ""
 	if _has_talent("scout_keen_eye") and _kind == "explore":
 		g_amt = int(ceil(float(g_amt) * 1.25))
 		e_amt = int(ceil(float(e_amt) * 1.25))
+	if _kind in ["explore", "gold"]:
+		g_amt = int(ceil(float(g_amt) * (1.0 + tree_fx("gather_gold_mult"))))
+	if _kind in ["explore", "gold", "stone"]:
+		e_amt = int(ceil(float(e_amt) * (1.0 + tree_fx("gather_exp_mult"))))
 	personal_gold += g_amt
 	if e_amt > 0:
 		gain_exp(e_amt)
@@ -1272,7 +1537,12 @@ func _process(delta: float) -> void:
 	if world != null and world.has_method("is_sim_active") and not world.is_sim_active():
 		return
 	_bob_t += delta
+	if _tree_kill_timer > 0.0:
+		_tree_kill_timer -= delta
+		if _tree_kill_timer <= 0.0:
+			_tree_kill_stacks = 0
 	_attack_cd = maxf(0.0, _attack_cd - delta)
+	_tree_think(delta)
 	_attack_anim_t = maxf(0.0, _attack_anim_t - delta)
 	_combat_timer = maxf(0.0, _combat_timer - delta)
 	speed_boost_timer = maxf(0.0, speed_boost_timer - delta)
@@ -1479,22 +1749,35 @@ func _update_passive_regen(delta: float) -> void:
 		var heal_amt: float = float(maxi(1, int(ceil(max_hp * 0.04))))
 		if _has_talent("survivor_fast_regen"):
 			heal_amt *= 1.5
+		heal_amt *= 1.0 + tree_fx("regen_mult")
 		hp = mini(max_hp, hp + int(ceil(heal_amt)))
 
 func _update_healing(delta: float) -> void:
 	if state == State.HEALING:
 		_heal_timer -= delta
+		_heal_dwell_cd = maxf(0.0, _heal_dwell_cd - delta)
 		if _heal_timer <= 0.0:
 			_heal_timer = 1.0
 			if _is_escape_complete():
 				hp = mini(max_hp, hp + maxi(1, int(ceil(max_hp * 0.06))))
-				gain_exp(1) # small exp for recovering/practicing survival
-			if float(hp) / float(maxi(1, max_hp)) >= HEAL_EXIT_HP and (_is_escape_complete() or not _has_enemy_within_threat_margin()):
+			if _can_exit_heal():
 				_log("HEAL_DONE hp=%d/%d" % [hp, max_hp])
 				state = State.WANDER
 				_engage_lock_cd = ENGAGE_LOCK_TIME
 				_flee_exit_cooldown = 8.0
 				_pick_wander_target(true)
+
+func _can_exit_heal() -> bool:
+	if state != State.HEALING:
+		return true
+	if _heal_dwell_cd > 0.0:
+		return false
+	var hp_ratio: float = float(hp) / float(maxi(1, max_hp))
+	if _is_escape_complete():
+		return hp_ratio >= HEAL_EXIT_HP
+	if not _has_enemy_within_threat_margin():
+		return hp_ratio >= 0.80
+	return false
 
 func _update_carry_motivation(delta: float) -> void:
 	# Drum replenishes motivation (weaker with distance); «Флаг сбора» не даёт мотивации/страха.
@@ -1507,6 +1790,7 @@ func _update_carry_motivation(delta: float) -> void:
 		drum_inf = maxf(drum_inf, 0.6)
 		_apply_drummer_aura(delta)
 	var motiv_recover_mult: float = 1.25 if _has_talent("carrier_broad_shoulders") else 1.0
+	motiv_recover_mult *= 1.0 + tree_fx("carry_recover_mult")
 	if drum_inf > 0.01:
 		carry_motivation += drum_inf * delta * 18.0 * motiv_recover_mult
 	if goblin_type == GoblinType.PEON and drum_inf > 0.15:
@@ -1519,6 +1803,7 @@ func _update_carry_motivation(delta: float) -> void:
 			drain_mult = world.get_carry_drain_multiplier()
 		if _has_talent("carrier_tireless"):
 			drain_mult *= 0.70
+		drain_mult *= maxf(0.1, 1.0 + tree_fx("carry_drain_mult"))
 		carry_motivation -= delta * CARRY_DRAIN_PER_SEC * drain_mult
 		_add_aptitude("carry", delta * CARRY_APTITUDE_PER_SEC)
 		# Переноска носилок — тоже труд и опыт, но срезана вдвое, чтобы не была единственным путём роста.
@@ -1528,8 +1813,12 @@ func _update_carry_motivation(delta: float) -> void:
 			_carry_exp_acc -= float(ex_gain)
 			gain_exp(ex_gain)
 	carry_motivation = clampf(carry_motivation, 0.0, 100.0)
-	if state == State.CARRYING and _has_talent("carrier_iron_grip"):
-		carry_motivation = maxf(carry_motivation, 10.0)
+	if state == State.CARRYING:
+		var floor_m: float = tree_fx("carry_motivation_floor")
+		if _has_talent("carrier_iron_grip"):
+			floor_m = maxf(floor_m, 10.0)
+		if floor_m > 0.0:
+			carry_motivation = maxf(carry_motivation, floor_m)
 
 func _food_gain_for(food_node: Variant) -> float:
 	# Вариант A: аппетит растёт с уровнем; «Сытная похлёбка» умножает базовую сытость до деления.
@@ -1629,6 +1918,8 @@ func _note_king_defended(enemy: Variant, mode: String) -> void:
 	_king_defend_notice_cd = 20.0
 	if world.has_method("inc_stat"):
 		world.inc_stat("king_defended")
+	if world.has_method("note_king_defense_incident"):
+		world.note_king_defense_incident()
 	if world.has_method("record_world_event"):
 		world.record_world_event("king_defended", {
 			"by": goblin_name, "by_id": str(get_instance_id()), "mode": mode,
@@ -1641,9 +1932,10 @@ func _decide() -> void:
 	if state == State.FLEEING:
 		return
 	if state == State.HEALING:
-		# only exit healing when safe and recovered enough
-		if float(hp) / float(maxi(1, max_hp)) >= HEAL_EXIT_HP and (_is_escape_complete() or not _has_enemy_within_threat_margin()):
+		# Единое правило выхода из лечения (dwell + HP + безопасность).
+		if _can_exit_heal():
 			state = State.WANDER
+			_engage_lock_cd = ENGAGE_LOCK_TIME
 			_flee_exit_cooldown = 8.0
 			_pick_wander_target(true)
 		return
@@ -1704,20 +1996,36 @@ func _decide() -> void:
 			_record_decision("detach", "no_target", 0.0, king, {"motivation": carry_motivation, "state_before": "CARRYING", "chain": "carry_end"})
 			_detach_from_king()
 			return
-		# King under attack / in danger => drop stretcher and defend (group-aware)
-		if _king_in_danger():
+		# King under attack / in danger => drop stretcher and defend (group-aware).
+		# P1: пока король ещё может ехать (экипаж >= carriers_needed), носильщики не бросают носилки.
+		if _king_in_danger() and not king.can_move():
 			var def_target: Node2D = _find_enemy_near_king()
 			if def_target != null:
 				var plan_def: Dictionary = _best_attack_plan(true)
 				if plan_def.has("target") and plan_def["target"] != null and not plan_def.get("rejected", false):
 					_log("DETACH reason=defend_king")
 					_record_decision("detach", "defend_king", 0.0, king, {"motivation": carry_motivation, "state_before": "CARRYING", "chain": "carry_interrupt"})
-					_detach_from_king()
+					_detach_from_king(false)
 					_attack_target = plan_def["target"]
 					_attack_commit_cd = ATTACK_COMMIT_TIME
 					_current_choice = "attack"
 					state = State.ATTACKING
+					path = PackedVector2Array()
+					path_index = 0
+					_go_to((_attack_target as Node2D).global_position)
 					_note_king_defended(_attack_target, "drop_carry")
+					return
+				# План отклонён (силы/ratio), но король реально в опасности: не бежать блуждать, а занять позицию у короля.
+				if ("under_attack_timer" in king) and float(king.under_attack_timer) > 0.0:
+					_log("DETACH reason=defend_king_guard")
+					_record_decision("detach", "defend_king_guard", 0.0, king, {"motivation": carry_motivation, "state_before": "CARRYING", "chain": "carry_interrupt"})
+					_detach_from_king(false)
+					state = State.MOVE_TO_TARGET
+					_current_choice = "defend_king"
+					_attack_target = def_target
+					_guard_anchor_pos = _king_guard_point()
+					_go_to(_guard_anchor_pos)
+					_note_king_defended(def_target, "guard_king")
 					return
 		# Meter empty => leave stretcher and go do own business.
 		if carry_motivation <= 0.0:
@@ -1731,14 +2039,32 @@ func _decide() -> void:
 		var def_target2: Node2D = _find_enemy_near_king()
 		if def_target2 != null:
 			var plan_def2: Dictionary = _best_attack_plan(true)
+			var was_king_defending: bool = state == State.ATTACKING and _current_choice == "attack"
 			if plan_def2.has("target") and plan_def2["target"] != null and not plan_def2.get("rejected", false):
-				var was_king_defending: bool = state == State.ATTACKING and _current_choice == "attack"
+				var same_target: bool = _attack_target == plan_def2["target"] and state == State.ATTACKING
 				_attack_target = plan_def2["target"]
 				_attack_commit_cd = ATTACK_COMMIT_TIME
 				_current_choice = "attack"
 				state = State.ATTACKING
+				if not same_target:
+					path = PackedVector2Array()
+					path_index = 0
+					_go_to((_attack_target as Node2D).global_position)
 				if not was_king_defending:
 					_note_king_defended(_attack_target, "guard_king")
+				return
+			if ("under_attack_timer" in king) and king != null and is_instance_valid(king) and float(king.under_attack_timer) > 0.0:
+				# Нет валидного плана атаки — встать рядом с королём (фиксированная точка, не каждый think новая).
+				var anchor: Vector2 = _king_guard_point()
+				var already_guarding: bool = _current_choice == "defend_king" and state in [State.MOVE_TO_TARGET, State.IDLE]
+				state = State.MOVE_TO_TARGET
+				_current_choice = "defend_king"
+				_attack_target = def_target2
+				_guard_anchor_pos = anchor
+				if not already_guarding or path.is_empty() or path_index >= path.size() or target_pos.distance_to(anchor) > 32.0:
+					_go_to(anchor)
+				if not was_king_defending:
+					_note_king_defended(def_target2, "guard_king")
 				return
 
 	# Лучник не любит ближний бой: если враг подошёл вплотную — сбрасываем атаку и ищем союзника.
@@ -2145,6 +2471,10 @@ func _decide() -> void:
 			if _attack_target != null and is_instance_valid(_attack_target):
 				_log("ATTACK_LAIR target=%s ratio=%.2f req=%.2f hp=%d/%d" % [str(_attack_target.name), float(best_lair_plan.get("ratio", 0.0)), float(best_lair_plan.get("required", 0.0)), hp, max_hp])
 				_stat("attack_lair_started")
+				var lid_now: int = int(_attack_target.get_instance_id())
+				if lid_now != _last_attack_lair_id:
+					_last_attack_lair_id = lid_now
+					_stat("attack_lair_new_target")
 		"wander":
 			_clear_intents()
 			if state != State.WANDER:
@@ -2179,9 +2509,11 @@ func _carry_need_factor() -> float:
 func _apply_drummer_aura(delta: float) -> void:
 	if world == null or not world.has_method("get_goblins"):
 		return
-	var aura_radius: float = DRUMMER_AURA_RADIUS * spec_aura_radius_mult
+	var aura_radius: float = DRUMMER_AURA_RADIUS * spec_aura_radius_mult * (1.0 + tree_fx("aura_radius_mult"))
 	# П1: накопленная поддержка усиливает ауру (до +30%).
 	var support_mult: float = 1.0 + drummer_support_aura_bonus()
+	var tree_power: float = 1.0 + tree_fx("aura_power_mult")
+	var tree_motiv: float = 1.0 + tree_fx("aura_motiv_mult")
 	var affected: int = 0
 	for g: Variant in world.get_goblins():
 		if not is_instance_valid(g): continue
@@ -2190,9 +2522,12 @@ func _apply_drummer_aura(delta: float) -> void:
 		if d < aura_radius:
 			affected += 1
 			var t: float = 1.0 - clampf(d / aura_radius, 0.0, 1.0)
-			var mult: float = (DRUMMER_AURA_OWN_WARRIOR_MULT if (g == _assigned_warrior) else 1.0) * spec_aura_power_mult * support_mult
+			var mult: float = (DRUMMER_AURA_OWN_WARRIOR_MULT if (g == _assigned_warrior) else 1.0) * spec_aura_power_mult * support_mult * tree_power
 			if "carry_motivation" in g:
-				g.carry_motivation = clampf(g.carry_motivation + delta * 10.0 * t * mult, 0.0, 100.0)
+				# P1: аура барабанщика не перекрывает расход мотивации при переноске носилок.
+				var is_carrying: bool = ("state" in g) and int(g.state) == int(State.CARRYING)
+				if not is_carrying:
+					g.carry_motivation = clampf(g.carry_motivation + delta * 10.0 * t * mult * tree_motiv, 0.0, 100.0)
 			# Исправлено отсутствие delta: обучение у ауры барабанщика идёт по игровому времени, а не по числу тиков.
 			if ("goblin_type" in g and int(g.goblin_type) == int(GoblinType.PEON)) and g.has_method("_add_aptitude"):
 				g._add_aptitude("support", delta * DRUM_AURA_LEARN_PER_SEC * t * mult)
@@ -2283,9 +2618,19 @@ func _king_in_danger() -> bool:
 	if "under_attack_timer" in king and float(king.under_attack_timer) > 0.0:
 		return true
 	var e: Node2D = _find_enemy_near_king()
-	if e != null and is_instance_valid(e):
-		return king.global_position.distance_to(e.global_position) <= KING_DANGER_RADIUS
-	return false
+	return e != null and is_instance_valid(e)
+
+func _king_guard_point() -> Vector2:
+	var idx: int = int(get_instance_id()) % 8
+	var ang: float = TAU * float(idx) / 8.0
+	var p: Vector2 = king.global_position + Vector2(cos(ang), sin(ang)) * 42.0
+	if map != null and map.has_method("world_to_grid"):
+		var cell: Vector2i = map.world_to_grid(p)
+		if not map.is_walkable(cell):
+			cell = map.find_nearest_walkable(cell)
+		if cell.x >= 0:
+			p = map.grid_to_world(cell) + Vector2(map.tile_size / 2.0, map.tile_size / 2.0)
+	return p
 
 func _royal_banner_mult() -> float:
 	if king == null or not is_instance_valid(king):
@@ -2326,7 +2671,8 @@ func _update_escort(delta: float) -> void:
 		_pick_wander_target()
 		return
 	var target: Vector2 = king.global_position + _escort_offset()
-	if path.is_empty() or target_pos.distance_to(target) > 28.0 or _arrived_at_target():
+	var need_repath: bool = path.is_empty() or path_index >= path.size() or target_pos.distance_to(target) > 28.0
+	if need_repath and _path_fail_cd <= 0.0:
 		_go_to(target)
 	_move_along_path(delta)
 	# П2: сопровождение короля в походе — это поддержка отряда; из таких пеонов растут барабанщики.
@@ -2362,17 +2708,25 @@ func _act(delta: float) -> void:
 		State.FLEEING:
 			_do_flee(delta)
 		State.HEALING:
-			# stand and heal; if danger comes back flee again (не чаще кулдауна и только при реальной угрозе)
+			# stand and heal; при реальной угрозе — аварийный повторный побег (без пинг-понга от одного удара).
 			_flee_check_cd -= delta
 			if _flee_check_cd <= 0.0:
 				_flee_check_cd = 0.25
-				if not _is_escape_complete() and _flee_exit_cooldown <= 0.0:
-					var hp_r_act: float = float(hp) / float(maxi(1, max_hp))
-					if _has_enemy_within_threat_margin() or hp_r_act < 0.50:
-						_start_flee()
-						return
-			if float(hp) / float(maxi(1, max_hp)) >= HEAL_EXIT_HP and (_is_escape_complete() or not _has_enemy_within_threat_margin()):
+				var hp_r_act: float = float(hp) / float(maxi(1, max_hp))
+				var in_threat: bool = _has_enemy_within_threat_margin()
+				var contact: bool = false
+				for te: Variant in _hostile_targets():
+					if is_instance_valid(te) and global_position.distance_to((te as Node2D).global_position) <= 45.0:
+						contact = true
+						break
+				if (hp_r_act < 0.28 and in_threat) \
+						or _burst_damage >= float(max_hp) * FLEE_BURST_RATIO \
+						or (contact and hp_r_act < 0.38):
+					_start_flee()
+					return
+			if _can_exit_heal():
 				state = State.WANDER
+				_engage_lock_cd = ENGAGE_LOCK_TIME
 				_flee_exit_cooldown = 8.0
 				_pick_wander_target(true)
 
@@ -2490,6 +2844,15 @@ func _record_decision(action: String, reason: String, score: float, target: Vari
 	world.record_decision(d)
 
 func _on_arrived() -> void:
+	# P1: guard-fallback у короля — по прибытии остаёмся рядом, не уходим в WANDER.
+	if _current_choice == "defend_king":
+		if king != null and is_instance_valid(king) and _king_in_danger():
+			state = State.IDLE
+			path = PackedVector2Array()
+			path_index = 0
+			_think_timer = 0.25
+			return
+		_current_choice = ""
 	# Прибытие к «Флагу сбора»: проверка безопасности и короткая стоянка сбора у знамени.
 	if bool(get_meta("want_collect_flag", false)):
 		var fl_a: Node2D = _gather_target as Node2D if is_instance_valid(_gather_target) and _gather_target is Node2D else null
@@ -2555,19 +2918,27 @@ func _on_arrived() -> void:
 			if "stimulus_type" in _gather_target and int(_gather_target.stimulus_type) == int(Stimulus.StimulusType.EXPLORE):
 				var rg: int = int(_gather_target.reward_gold) if "reward_gold" in _gather_target else 0
 				var re: int = int(_gather_target.reward_exp) if "reward_exp" in _gather_target else 0
+				var flag_pos: Vector2 = (_gather_target as Node2D).global_position
 				var taken_ok_e := true
 				if _gather_target.has_method("take"):
 					taken_ok_e = _gather_target.take()
 				else:
 					_gather_target.queue_free()
 				if taken_ok_e:
-					receive_bounty_reward(rg, re, "explore")
+					# Награда за флаг делится между всеми гоблинами в радиусе от флага.
+					var main_node_f := get_parent()
+					var paid_n: int = 0
+					if main_node_f != null and main_node_f.has_method("split_reward_near"):
+						paid_n = int(main_node_f.split_reward_near(flag_pos, FLAG_REWARD_RADIUS, rg, re, "explore"))
+					if paid_n <= 0:
+						receive_bounty_reward(rg, re, "explore")
 					_add_aptitude("gather", GATHER_FLAG_APTITUDE)
 					var main_node := get_parent()
 					if main_node != null and main_node.has_method("spawn_float_text"):
 						main_node.spawn_float_text(global_position + Vector2(0, -28), "+%d зол. +%d опыта" % [rg, re], Color(0.6,0.9,1.0))
 					_log("CLAIM_EXPLORE +%d зол. +%d опыта" % [rg, re])
 					_stat("reward_claimed")
+					_stat("explore_claimed")
 					var stim_id := str(_gather_target.name) if _gather_target != null and is_instance_valid(_gather_target) else ""
 					if world != null and world.has_method("record_world_event"):
 						world.record_world_event("explore_claimed", {"by": goblin_name, "gold": rg, "exp": re, "stim_id": stim_id})
@@ -2667,10 +3038,47 @@ func _calc_outgoing_damage(target: Variant, base_dmg: int) -> int:
 		dmg *= 1.30
 	if _has_talent("warrior_crit") and randf() < 0.15:
 		dmg *= 2.0
+	# P1: эффекты дерева навыков.
+	var tree_crit: float = tree_fx("crit_chance")
+	if tree_crit > 0.0 and randf() < tree_crit:
+		dmg *= 2.0 + tree_fx("crit_extra_mult")
+	var hp_ratio_now: float = float(hp) / float(maxi(1, max_hp))
+	if hp_ratio_now < 0.50:
+		dmg *= 1.0 + tree_fx("low_hp_dmg_mult")
+	if tree_has("warrior_bloodthirst") and _tree_kill_stacks > 0:
+		dmg *= 1.0 + 0.05 * float(mini(6, _tree_kill_stacks))
+	var defend_mult: float = tree_fx("defend_dmg_mult")
+	if defend_mult > 0.0 and target != null and is_instance_valid(target) and ("_target" in target) and is_instance_valid(target._target) and target._target == king:
+		dmg *= 1.0 + defend_mult
+	dmg *= 1.0 + _tree_aura_dmg_bonus()
 	if target != null and is_instance_valid(target) and not ("enemy_type" in target) and not _is_hostile_human_target(target):
 		if _has_talent("siege_ram"):
 			dmg *= 1.25
 	return maxi(1, int(round(dmg)))
+
+func _tree_aura_dmg_bonus() -> float:
+	if world == null or not world.has_method("get_goblins"):
+		return 0.0
+	if tree_fx("aura_dmg_mult") > 0.0 and goblin_type == GoblinType.DRUMMER:
+		return tree_fx("aura_dmg_mult")
+	var best_bonus: float = 0.0
+	for g: Variant in world.get_goblins():
+		if not is_instance_valid(g) or g == self:
+			continue
+		if not ("goblin_type" in g) or int(g.goblin_type) != int(GoblinType.DRUMMER):
+			continue
+		if ("alive" in g) and not bool(g.alive):
+			continue
+		if not g.has_method("tree_fx"):
+			continue
+		var b: float = float(g.tree_fx("aura_dmg_mult"))
+		if b <= 0.0:
+			continue
+		var rad: float = DRUMMER_AURA_RADIUS * float(g.spec_aura_radius_mult) * (1.0 + float(g.tree_fx("aura_radius_mult")))
+		if global_position.distance_to((g as Node2D).global_position) <= rad:
+			best_bonus = maxf(best_bonus, b)
+	# Ауры барабанщиков не перемножаются, берём максимальную аддитивную.
+	return best_bonus
 
 func _can_keep_raid_target() -> bool:
 	if _raid_village == null or not is_instance_valid(_raid_village) or _loot_target.is_empty():
@@ -2899,6 +3307,8 @@ func _do_attack(delta: float) -> void:
 				var throw_dmg: int = _calc_outgoing_damage(_attack_target, maxi(2, attack_damage))
 				_attack_target.take_damage(throw_dmg, self)
 				var throw_killed: bool = _is_target_dead(_attack_target)
+				if throw_killed:
+					_tree_on_kill()
 				_add_aptitude("ranged", THROW_APTITUDE + (THROW_KILL_APTITUDE if throw_killed else 0.0))
 				if not ("is_camp_vermin" in _attack_target and bool(_attack_target.is_camp_vermin)) and not _is_villager_target(_attack_target):
 					gain_exp(1)
@@ -2906,7 +3316,12 @@ func _do_attack(delta: float) -> void:
 		return
 	if d > attack_range:
 		target_pos = _attack_target.global_position
-		if path.is_empty() or path_index >= path.size():
+		var need_repath: bool = path.is_empty() or path_index >= path.size()
+		if not need_repath and path.size() > 0:
+			var path_end: Vector2 = path[path.size() - 1]
+			if path_end.distance_to((_attack_target as Node2D).global_position) > attack_range + 60.0 and _path_fail_cd <= 0.0:
+				need_repath = true
+		if need_repath:
 			_recalc_path()
 			if _attack_target == null or not is_instance_valid(_attack_target) or path.is_empty():
 				_attack_target = null
@@ -2915,13 +3330,15 @@ func _do_attack(delta: float) -> void:
 				return
 			# Цель в недостижимой клетке (например, враг в стене): не зависаем в ATTACKING,
 			# а помечаем цель недоступной и возвращаемся к обычным делам.
-			var path_end: Vector2 = path[path.size() - 1]
-			if path_end.distance_to((_attack_target as Node2D).global_position) > attack_range + 40.0:
-				_unreachable_stimuli[int(_attack_target.get_instance_id())] = 8.0
-				_attack_target = null
-				state = State.WANDER
-				_pick_wander_target(true)
-				return
+			var path_end2: Vector2 = path[path.size() - 1]
+			if path_end2.distance_to((_attack_target as Node2D).global_position) > attack_range + 40.0:
+				var king_threat: bool = king != null and is_instance_valid(king) and _king_in_danger() and (_attack_target as Node2D).global_position.distance_to(king.global_position) <= KING_DANGER_RADIUS + 40.0
+				if not king_threat:
+					_unreachable_stimuli[int(_attack_target.get_instance_id())] = 8.0
+					_attack_target = null
+					state = State.WANDER
+					_pick_wander_target(true)
+					return
 		_move_along_path(delta)
 	else:
 		if _attack_cd <= 0.0:
@@ -2936,11 +3353,37 @@ func _do_attack(delta: float) -> void:
 				var melee_dmg: int = _calc_outgoing_damage(_attack_target, attack_damage)
 				_attack_target.take_damage(melee_dmg, self)
 				var melee_killed: bool = _is_target_dead(_attack_target)
+				if melee_killed:
+					_tree_on_kill()
+				# P1: Рассечение — урон соседним врагам рядом с целью.
+				var cleave_fx: float = tree_fx("cleave")
+				if cleave_fx > 0.0 and _attack_target != null and is_instance_valid(_attack_target) and ("enemy_type" in _attack_target):
+					_tree_cleave((_attack_target as Node2D).global_position, melee_dmg, float(tree_fx("cleave_radius")), cleave_fx)
 				var melee_kind: String = "ranged" if attack_range > 60.0 else "melee"
 				_add_aptitude(melee_kind, MELEE_HIT_APTITUDE + (KILL_BONUS_APTITUDE if melee_killed else 0.0))
 				if not ("is_camp_vermin" in _attack_target and bool(_attack_target.is_camp_vermin)) and not _is_villager_target(_attack_target):
 					gain_exp(1) # small exp for using attack skill
 				_record_decision("attack_hit", "melee_hit", float(melee_dmg), _attack_target, {"kind":"melee","target_hp": int(_attack_target.hp) if ("hp" in _attack_target) else -1, "target_hp_max": int(_attack_target.max_hp) if ("max_hp" in _attack_target) else -1})
+
+func _tree_on_kill() -> void:
+	if not tree_has("warrior_bloodthirst"):
+		return
+	_tree_kill_stacks = mini(6, _tree_kill_stacks + 1)
+	_tree_kill_timer = 10.0
+
+func _tree_cleave(center: Vector2, base_dmg: int, radius: float, ratio: float) -> void:
+	if world == null or not world.has_method("get_enemies"):
+		return
+	var splash: int = maxi(1, int(round(float(base_dmg) * ratio)))
+	for e: Variant in world.get_enemies():
+		if not is_instance_valid(e) or e == _attack_target:
+			continue
+		if ("alive" in e) and not bool(e.alive):
+			continue
+		if ("neutral" in e) and bool(e.neutral) and not (("provoked" in e) and bool(e.provoked)):
+			continue
+		if center.distance_to((e as Node2D).global_position) <= radius and e.has_method("take_damage"):
+			e.take_damage(splash, self)
 
 func _is_target_dead(target: Variant) -> bool:
 	if target == null:
@@ -2956,10 +3399,25 @@ func _is_target_dead(target: Variant) -> bool:
 func take_damage(amount: int, _attacker: Node = null) -> void:
 	if not alive:
 		return
+	var dodge_ch: float = tree_fx("dodge_chance")
+	if dodge_ch > 0.0 and randf() < dodge_ch:
+		_log("DODGE")
+		return
 	var dmg_in: int = amount
 	if _has_talent("scout_shadow") and state == State.FLEEING:
 		dmg_in = int(ceil(float(dmg_in) * 0.80))
+	var hp_ratio_td: float = float(hp) / float(maxi(1, max_hp))
+	var taken_m: float = 1.0 + tree_fx("dmg_taken_mult")
+	if hp_ratio_td > 0.60:
+		taken_m *= 1.0 - clampf(tree_fx("high_hp_dr"), 0.0, 0.6)
+	if hp_ratio_td < 0.40:
+		taken_m *= 1.0 - clampf(tree_fx("low_hp_dr"), 0.0, 0.6)
+	if state == State.FLEEING:
+		taken_m *= 1.0 - clampf(tree_fx("flee_dr"), 0.0, 0.5)
+	dmg_in = maxi(1, int(round(float(dmg_in) * maxf(0.2, taken_m))))
 	var reduced: int = maxi(1, dmg_in - (armor + armor_bonus))
+	if _attacker != null and is_instance_valid(_attacker) and ("armor_pen" in _attacker):
+		reduced = maxi(1, dmg_in - maxi(0, (armor + armor_bonus) - int(_attacker.armor_pen)))
 	hp -= reduced
 	_combat_timer = 5.0
 	if _attacker != null and is_instance_valid(_attacker) and _is_hostile_unit(_attacker):
@@ -2998,6 +3456,8 @@ func take_damage(amount: int, _attacker: Node = null) -> void:
 			"extra": {"damage": reduced, "by": str(_attacker.name) if _attacker != null and is_instance_valid(_attacker) else ""}
 		})
 	if hp <= 0:
+		if state == State.FLEEING and world != null and world.has_method("inc_stat"):
+			world.inc_stat("goblin_died_fleeing")
 		alive = false
 		_log("DEAD hp=%d" % hp)
 		_record_decision("dead", "killed", 0.0, _attacker, {"by": str(_attacker.name) if _attacker != null and is_instance_valid(_attacker) else ""})
@@ -3014,19 +3474,27 @@ func take_damage(amount: int, _attacker: Node = null) -> void:
 		return
 	_on_damage_taken(reduced)
 
-func _detach_from_king() -> void:
+func _detach_from_king(wander_away: bool = true) -> void:
 	var was_carrying := (_carry_slot != -1 or state == State.CARRYING)
 	if king != null and is_instance_valid(king):
 		king.detach(self)
 	_carry_slot = -1
 	set_meta("want_carry", false)
 	state = State.WANDER
-	_pick_wander_target(true)
+	if wander_away:
+		_pick_wander_target(true)
+	else:
+		path = PackedVector2Array()
+		path_index = 0
+		if king != null and is_instance_valid(king):
+			target_pos = king.global_position + Vector2(randf_range(-28.0, 28.0), randf_range(-28.0, 28.0))
+		else:
+			_pick_wander_target(false)
 	if was_carrying:
 		_log("DETACH carry_motivation=%.1f hp=%d/%d" % [carry_motivation, hp, max_hp])
 		_stat("carry_detached")
 		if world != null and world.has_method("record_world_event"):
-			world.record_world_event("carry_detach", {"by": goblin_name, "by_id": str(get_instance_id()), "motivation": carry_motivation, "hp": hp})
+			world.record_world_event("carry_detach", {"by": goblin_name, "by_id": str(get_instance_id()), "motivation": carry_motivation, "hp": hp, "wander_away": wander_away})
 
 func _go_to(pos: Vector2) -> bool:
 	target_pos = pos
@@ -3094,9 +3562,7 @@ func _pick_wander_target(away_from_king: bool = false) -> void:
 			if map.has_method("get_path_world"):
 				target_pos = target
 				path = pth
-				path_index = 0
-				if path.size() > 0 and global_position.distance_to(path[0]) < 4.0:
-					path_index = 1
+				path_index = NavigationScript.start_index(path, global_position, 4.0)
 			else:
 				_go_to(target)
 			state = State.WANDER
@@ -3105,7 +3571,7 @@ func _pick_wander_target(away_from_king: bool = false) -> void:
 		if map.has_method("get_path_world"):
 			target_pos = fallback_target
 			path = fallback_path
-			path_index = 0
+			path_index = NavigationScript.start_index(path, global_position, 4.0)
 		else:
 			_go_to(fallback_target)
 		state = State.WANDER
@@ -3332,27 +3798,40 @@ func _recalc_path() -> bool:
 	path_index = NavigationScript.start_index(path, global_position, 4.0)
 	if path.is_empty() and global_position.distance_to(target_pos) > 16.0:
 		_last_failed_pos = target_pos
+		if _path_fail_cd > 0.0:
+			return false
 		_path_fail_streak += 1
 		_path_fail_cd = 5.0 + minf(10.0, float(_path_fail_streak - 1) * 1.5)
 		if _path_fail_streak >= 5:
+			_path_fail_streak = 0
 			if _try_unstuck_teleport():
 				_stat("path_fail_rescue")
-			_path_fail_streak = 0
+				# Перестраиваем путь из новой позиции один раз, без повторного unstuck-цикла.
+				if bool(get_meta("want_collect_flag", false)):
+					path = _build_safe_flag_path(target_pos)
+				else:
+					path = map.get_path_world(global_position, target_pos)
+				path_index = NavigationScript.start_index(path, global_position, 4.0)
+				if not path.is_empty():
+					return true
 		var failed_id: int = -1
 		if _gather_target != null and is_instance_valid(_gather_target) and (_gather_target as Node2D).global_position.distance_to(target_pos) < 16.0:
 			failed_id = int(_gather_target.get_instance_id())
-			_unreachable_stimuli[failed_id] = 5.0
+			_unreachable_stimuli[failed_id] = maxf(10.0, _path_fail_cd + 2.0)
 			_gather_target = null
 			if state in [State.GATHERING, State.MOVE_TO_TARGET, State.WANDER]:
 				state = State.WANDER
 				_pick_wander_target(true)
 		elif _attack_target != null and is_instance_valid(_attack_target) and (_attack_target as Node2D).global_position.distance_to(target_pos) < 16.0:
 			failed_id = int(_attack_target.get_instance_id())
-			_unreachable_stimuli[failed_id] = 5.0
-			_attack_target = null
-			if state == State.ATTACKING:
-				state = State.WANDER
-				_pick_wander_target(true)
+			# Не блэклистим угрозу у короля на длинный срок: иначе защита короля срывается.
+			var king_threat: bool = king != null and is_instance_valid(king) and _king_in_danger() and target_pos.distance_to(king.global_position) <= KING_DANGER_RADIUS + 40.0
+			if not king_threat:
+				_unreachable_stimuli[failed_id] = maxf(10.0, _path_fail_cd + 2.0)
+				_attack_target = null
+				if state == State.ATTACKING:
+					state = State.WANDER
+					_pick_wander_target(true)
 		_stat("path_fail")
 		_log("NAV empty_path to=%s from=%s" % [str(target_pos), str(global_position)])
 		_record_decision("path_fail", "empty_path", 0.0, null, {"to_x": target_pos.x, "to_y": target_pos.y, "from_x": global_position.x, "from_y": global_position.y, "failed_id": failed_id})
@@ -3361,27 +3840,50 @@ func _recalc_path() -> bool:
 	return true
 
 func _try_unstuck_teleport() -> bool:
+	if _unstuck_guard:
+		return false
+	_unstuck_guard = true
 	var ally: Node2D = _find_nearest_ally(900.0)
 	if ally == null and world != null and ("king" in world) and world.king != null and is_instance_valid(world.king):
 		ally = world.king
 	if ally == null:
+		_unstuck_guard = false
 		return false
-	var ang: float = randf() * TAU
-	var p: Vector2 = ally.global_position + Vector2(cos(ang), sin(ang)) * 60.0
-	if map != null and map.has_method("world_to_grid"):
-		var cell: Vector2i = map.world_to_grid(p)
-		if not map.is_walkable(cell):
-			cell = map.find_nearest_walkable(cell)
-		if cell.x >= 0:
+	var chosen: Vector2 = Vector2.ZERO
+	var found := false
+	for i: int in range(8):
+		var ang: float = randf() * TAU
+		var dist: float = 60.0 + float(i % 4) * 18.0
+		var p: Vector2 = ally.global_position + Vector2(cos(ang), sin(ang)) * dist
+		if map != null and map.has_method("world_to_grid"):
+			var cell: Vector2i = map.world_to_grid(p)
+			if not map.is_walkable(cell):
+				cell = map.find_nearest_walkable(cell)
+			if cell.x < 0:
+				continue
 			p = map.grid_to_world(cell) + Vector2(float(map.tile_size) / 2.0, float(map.tile_size) / 2.0)
-	global_position = p
+		# Телепортируем только туда, откуда действительно есть путь к цели.
+		if map != null and map.has_method("get_path_world") and global_position.distance_to(target_pos) > 16.0:
+			var test_path: PackedVector2Array = map.get_path_world(p, target_pos)
+			if test_path.is_empty():
+				continue
+		chosen = p
+		found = true
+		break
+	if not found:
+		_unstuck_guard = false
+		return false
+	global_position = chosen
+	path = PackedVector2Array()
+	path_index = 0
 	_stuck_accum_time = 0.0
 	_stuck_score = 0.0
 	_stuck_last_pos = global_position
+	_path_fail_cd = maxf(_path_fail_cd, 1.0)
 	_stat("goblin_unstuck_teleport")
 	if world != null and world.has_method("record_world_event"):
-		world.record_world_event("goblin_unstuck", {"goblin": goblin_name, "to_x": p.x, "to_y": p.y, "ally": str(ally.name), "state": str(state)})
-	_recalc_path()
+		world.record_world_event("goblin_unstuck", {"goblin": goblin_name, "to_x": chosen.x, "to_y": chosen.y, "ally": str(ally.name), "state": str(state)})
+	_unstuck_guard = false
 	return true
 
 
@@ -3393,6 +3895,9 @@ func _move_along_path(delta: float) -> void:
 	if map != null and map.has_method("get_move_mult_at_world"):
 		biome_mult = map.get_move_mult_at_world(global_position)
 	var slow_m := slow_mult if slow_timer > 0.0 else 1.0
+	# P1: в побеге slow не должен делать гоблина медленнее крысы (паук вешает 0.7).
+	if state == State.FLEEING:
+		slow_m = maxf(slow_m, 0.85)
 	var flee_m: float = FLEE_SPEED_MULT if state == State.FLEEING else 1.0
 	var escort_m: float = KING_ESCORT_SPEED_MULT if state == State.GUARDING else 1.0
 	var catchup_m: float = 1.0
@@ -3439,6 +3944,8 @@ func _find_nearest_stimulus(kind: String) -> Node2D:
 			continue
 		if _unreachable_stimuli.has(int(s.get_instance_id())):
 			continue
+		if map != null and map.has_method("same_component") and not map.same_component(global_position, s.global_position):
+			continue
 		var d: float = global_position.distance_to(s.global_position)
 		if d < best_d:
 			best_d = d; best = s
@@ -3457,14 +3964,18 @@ func _is_hostile_unit(n: Variant) -> bool:
 
 func _hostile_targets() -> Array:
 	# Все, кого гоблин считает боевой угрозой: монстры/логова-защитники + ополчение деревень.
+	# Нейтральные звери (напр. кабан) не считаются угрозой, пока не спровоцированы.
 	# В реальном мире берём общий кэш (без аллокации на каждый вызов); в заглушках тестов — старый путь.
 	if world != null and world.has_method("get_hostile_targets_cached"):
 		return world.get_hostile_targets_cached()
 	var out: Array = []
 	if world != null and world.has_method("get_enemies"):
 		for e: Variant in world.get_enemies():
-			if is_instance_valid(e) and (not ("alive" in e) or bool(e.alive)):
-				out.append(e)
+			if not is_instance_valid(e) or (("alive" in e) and not bool(e.alive)):
+				continue
+			if ("neutral" in e) and bool(e.neutral) and not (("provoked" in e) and bool(e.provoked)):
+				continue
+			out.append(e)
 	if world != null and world.has_method("get_human_combatants"):
 		for h: Variant in world.get_human_combatants():
 			if is_instance_valid(h) and (not ("alive" in h) or bool(h.alive)):
@@ -3472,18 +3983,33 @@ func _hostile_targets() -> Array:
 	return out
 
 func _find_enemy_near_king() -> Node2D:
+	var center: Vector2 = king.global_position if king != null else global_position
+	# P1: реальный нападающий на короля — приоритетная цель защиты.
+	if king != null and is_instance_valid(king) and ("last_attacker" in king):
+		var la: Variant = king.last_attacker
+		if la != null and is_instance_valid(la) and (not ("alive" in la) or bool(la.alive)):
+			if center.distance_to((la as Node2D).global_position) <= 320.0:
+				return la
 	var best: Node2D = null
 	var best_d: float = 999999.0
-	var center: Vector2 = king.global_position if king != null else global_position
 	for e: Variant in _hostile_targets():
 		if not is_instance_valid(e):
 			continue
+		if _is_enemy_returning(e):
+			continue
+		if "state" in e:
+			var st: int = int(e.state)
+			if st == 9: # RETREAT
+				continue
+			if st in [0, 1, 2]: # HOME_IDLE / WANDER_HOME / SLEEP — не активная угроза
+				if not (("hunts_king" in e) and bool(e.hunts_king)):
+					continue
 		var d: float = center.distance_to((e as Node2D).global_position)
 		if d < best_d:
 			best_d = d
 			best = e
-	# only react if reasonably close
-	if best != null and best_d > 350.0:
+	# Реальная угроза королю: только близкий враг в радиусе защиты.
+	if best != null and best_d > KING_DANGER_RADIUS:
 		return null
 	return best
 
@@ -3564,7 +4090,9 @@ func _update_morale(delta: float) -> void:
 	var danger_near: bool = false
 	for e: Variant in _hostile_targets():
 		if not is_instance_valid(e): continue
-		if global_position.distance_to((e as Node2D).global_position) < 300.0:
+		var d: float = global_position.distance_to((e as Node2D).global_position)
+		# Радиус подавления морали синхронизирован с реальной угрозой/побегом, а не 300 px.
+		if d <= maxf(_danger_radius(e) + SAFE_EXTRA_MARGIN + 40.0, 140.0):
 			danger_near = true
 			break
 	if not danger_near:
@@ -3579,7 +4107,8 @@ func _on_damage_taken(amount: int) -> void:
 	if hp <= 0:
 		return
 	if state == State.FLEEING:
-		_flee_replan_needed = true
+		if _flee_replan_cd <= 0.0:
+			_flee_replan_needed = true
 		return
 	if _should_flee():
 		_start_flee()
@@ -3601,14 +4130,20 @@ func _should_flee() -> bool:
 		morale_flee += 0.10
 	if _has_talent("siege_unbreakable") and hp_ratio > 0.20 and state == State.ATTACKING and _attack_target != null and is_instance_valid(_attack_target) and not ("enemy_type" in _attack_target) and not _is_villager_target(_attack_target):
 		return false
+	if state == State.CARRYING and tree_has("carrier_unyielding") and hp_ratio > 0.15:
+		return false
+	if tree_fx("no_flee_low") > 0.0 and hp_ratio < 0.30:
+		return false
+	var burst_flee: bool = _burst_damage >= float(max_hp) * FLEE_BURST_RATIO
+	var panic_morale: bool = _morale <= morale_flee and _has_enemy_within_threat_margin()
 	if _flee_exit_cooldown > 0.0:
-		# После выхода из побега/лечения не циклюем побег по HP; только реальный burst или паника.
-		return _burst_damage >= float(max_hp) * FLEE_BURST_RATIO or _morale <= morale_flee
-	# В опасности для короля гоблины держатся смелее: игнорируют мораль/бурст,
+		# После выхода из побега/лечения не циклюем по HP/морали: только реальный burst или критическое HP.
+		return burst_flee or hp_ratio < maxf(0.18, flee_hp * 0.6)
+	# В опасности для короля гоблины держатся смелее: игнорируют мораль/обычный burst,
 	# а бегут только при действительно низком HP.
 	if _king_in_danger() and hp_ratio > 0.20:
 		return hp_ratio < flee_hp * 0.7
-	return hp_ratio < flee_hp or _burst_damage >= float(max_hp) * FLEE_BURST_RATIO or _morale <= morale_flee
+	return hp_ratio < flee_hp or burst_flee or panic_morale
 
 func _danger_radius(e: Node) -> float:
 	var ar: float = 18.0
@@ -3697,9 +4232,7 @@ func _pick_flee_point() -> Vector2:
 			if threats.is_empty():
 				min_clearance = 999.0
 				score = 100.0
-			# prefer closer to king/safety and shorter run
-			if king != null and is_instance_valid(king):
-				score -= snapped.distance_to(king.global_position) * 0.02
+			# P1: не тянем паникующего гоблина обратно к королю/толпе; только короткий путь.
 			score -= snapped.distance_to(origin) * 0.01
 			if min_clearance >= 0.0:
 				score += 200.0
@@ -3707,20 +4240,36 @@ func _pick_flee_point() -> Vector2:
 				best_score = score
 				best = snapped
 				found = true
-	if not found and king != null and is_instance_valid(king):
-		return king.global_position
+	if not found and best != origin:
+		return best
+	if not found:
+		# Все кандидаты в стене/опасны: бежим от центра угроз к ближайшей проходимой клетке, а не к королю.
+		var threat_dir: Vector2 = Vector2.ZERO
+		for t: Variant in threats:
+			if is_instance_valid(t):
+				threat_dir += (t.global_position - origin).normalized()
+		threat_dir = threat_dir.normalized() if threat_dir.length() > 0.001 else Vector2.RIGHT
+		var away: Vector2 = origin - threat_dir * 200.0
+		if map != null:
+			var ac: Vector2i = map.world_to_grid(away)
+			if not map.is_walkable(ac):
+				ac = map.find_nearest_walkable(ac)
+			if ac.x >= 0:
+				return map.grid_to_world(ac) + Vector2(map.tile_size / 2.0, map.tile_size / 2.0)
+		return away
 	return best
 
 func _do_flee(delta: float) -> void:
 	if _flee_replan_cd <= 0.0 and (_flee_replan_needed or _arrived_at_target()):
 		_flee_replan_needed = false
-		_flee_replan_cd = 0.25
+		_flee_replan_cd = 0.6
 		var p: Vector2 = _pick_flee_point()
 		_go_to(p)
 	_move_along_path(delta)
 	if _is_escape_complete():
 		state = State.HEALING
 		_heal_timer = 0.5
+		_heal_dwell_cd = 1.5
 		_flee_check_cd = 0.25
 		_engage_lock_cd = ENGAGE_LOCK_TIME
 		_burst_damage = 0.0
@@ -4086,9 +4635,10 @@ func _draw() -> void:
 		var font2 := ThemeDB.fallback_font
 		if details and font2 != null:
 			draw_string(font2, Vector2(11, -5 + bob), str(stones), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.9,0.9,0.9,0.9))
-	if details or is_leader:
-		var font := ThemeDB.fallback_font
-		var text := "%s · ур. %d" % [label, level] if details else ""
+	var font := ThemeDB.fallback_font
+	if font != null:
+		# Указатель уровня всегда виден над каждым гоблином; при выборе/отладке добавляем имя.
+		var text := "%s · ур. %d" % [label, level] if details else "ур. %d" % level
 		if is_leader:
 			text = "★ " + text
 		var pos := Vector2(-40, -40 + bob)

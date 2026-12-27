@@ -11,6 +11,6 @@ class_name CampaignDefinition
 @export var ridge_event: String
 @export var gift_event: String
 
-enum Goal { ESCORT, CROSSING, RING, HOLD }
+enum Goal { ESCORT, CROSSING, RING, HOLD, PORTAL, RITUAL }
 @export var goals: Array[Goal] = []
 @export_range(1, 120) var hold_seconds := 15

@@ -16,6 +16,7 @@ var finish: Vector2
 var crossed := false
 var holding := 0.0
 var bell_rung := false
+var expedition = null
 var near_finish := false
 var action: Button
 var caption: Label
@@ -47,6 +48,8 @@ func start(world) -> void:
 			world._spawn_enemy(Enemy.EnemyType.ROAD_RAIDER, destination)
 	elif goal in [Goal.RING, Goal.HOLD]:
 		marker = "Звонница" if goal == Goal.RING else "Печь"
+	elif goal in [Goal.PORTAL, Goal.RITUAL]:
+		marker = "Портал" if goal == Goal.PORTAL else "Обряд"
 	if journey.gift():
 		var food := Stimulus.new()
 		food.stimulus_type = Stimulus.StimulusType.FOOD
@@ -114,6 +117,8 @@ func order(world) -> void:
 
 func _update_panel() -> void:
 	caption.text = "  %d/4   %s    •    %s  " % [region.stage, region.title, marker]
+	if expedition != null and goal in [Goal.PORTAL, Goal.RITUAL] and expedition.has_method("progress_text"):
+		caption.text = "  %d/4   %s    •    %s  " % [region.stage, region.title, expedition.progress_text()]
 	action.text = "Направить носилки"
 	action.disabled = false
 	if near_finish and goal in [Goal.RING, Goal.HOLD]:
@@ -124,6 +129,11 @@ func _update_panel() -> void:
 			action.text = "До хлеба %d с" % maxi(0, ceili(journey.story.hold_seconds - holding))
 
 func tick(world, delta: float) -> bool:
+	if goal in [Goal.PORTAL, Goal.RITUAL]:
+		if expedition != null:
+			_update_panel()
+			return expedition.is_won()
+		return false
 	var pos: Vector2 = world.king.global_position
 	var radius: float = world.tile_size * 1.2
 	if goal == Goal.CROSSING and not crossed:

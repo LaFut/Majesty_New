@@ -26,6 +26,7 @@ var policy_tree: bool = false
 var verbose: bool = false
 var out_path: String = ""
 var scenario: String = "bot_balanced"
+var fixed_fps: bool = false
 
 var main: Node = null
 var elapsed: float = 0.0
@@ -34,6 +35,8 @@ var requested_seconds: float = 0.0
 var ended_reason: String = "time_limit"
 var _samples: int = 0
 var _sample_acc: float = 0.0
+var _king_hp_min: int = 999999
+var _max_pressure_level: int = 0
 var _state_counts: Dictionary = {}
 var _enemy_state_counts: Dictionary = {}
 var _timeline: Array = []
@@ -52,7 +55,8 @@ var _route_goal_cell: Vector2i = Vector2i(-1, -1)
 var _force_replan: bool = true
 
 # --- Состояние бота ---
-var _goal_kind: String = "finish" # finish / lair
+var objective_mode: String = "legacy"
+var _goal_kind: String = "finish" # finish / lair / exp_key / exp_cage / exp_portal / exp_ritual
 var _goal_lair: Node = null
 var _goal_pos: Vector2 = Vector2.ZERO
 var _goal_started_at: float = 0.0
@@ -60,6 +64,7 @@ var _balanced_lair: Node = null
 var _balanced_lair_until: float = 0.0
 var _balanced_lair_standoff: Vector2 = Vector2.ZERO
 var _aggro_lair_standoff: Vector2 = Vector2.ZERO
+var _last_explore_time: float = -999.0
 var _skipped_lairs: Dictionary = {}
 var _hold_until: float = 0.0
 var _loot_pause_until: float = 0.0
@@ -93,6 +98,7 @@ func _init() -> void:
 	policy_tree = _get_arg("policy-tree", "0") in ["1", "true", "yes"]
 	verbose = _get_arg("verbose", "0") in ["1", "true", "yes"]
 	out_path = _get_arg("out", "")
+	objective_mode = _get_arg("objective", "legacy").to_lower()
 	scenario = "bot_" + mode
 	requested_seconds = sim_seconds
 	seed(seed_val)
@@ -106,44 +112,44 @@ func _init() -> void:
 	main = packed.instantiate()
 	main.start_seed = seed_val
 	main.run_source = "sim"
+	main.objective_mode = objective_mode
 	root.add_child(main)
 	await process_frame
 	await process_frame
 	await process_frame
 	main.policy_tree_enabled = policy_tree
 
-	var fixed_fps: bool = _get_arg("fixed-fps", "0") not in ["0", "false", "no", ""]
+	fixed_fps = _get_arg("fixed-fps", "0") not in ["0", "false", "no", ""]
+	if not fixed_fps:
+		for a in OS.get_cmdline_user_args():
+			if a == "--fixed-fps" or a.begins_with("--fixed-fps="):
+				fixed_fps = true
+				break
 	if not fixed_fps:
 		for a in OS.get_cmdline_args():
 			if a == "--fixed-fps" or a.begins_with("--fixed-fps="):
 				fixed_fps = true
 				break
-	if fixed_fps:
-		Engine.time_scale = 1.0
-	else:
-		var t0 := Time.get_ticks_usec()
-		await process_frame
-		await process_frame
-		var real_frame_s := float(Time.get_ticks_usec() - t0) / 2.0 / 1000000.0
-		if real_frame_s > 0.00001:
-			Engine.time_scale = clampf((1.0 / 60.0) / real_frame_s, 1.0, 120.0)
+	# Детерминированный сим: фиксированный шаг кадра, без wall-clock калибровки поверх движка.
+	Engine.time_scale = 1.0
+	var dt: float = 1.0 / 60.0
 
 	_setup_map_refs()
 	_update_planner(main, true)
 	if main.has_method("record_world_event"):
-		main.record_world_event("sim_start", {"scenario": scenario, "seed": seed_val, "seconds": sim_seconds, "mode": mode, "bot": true})
+		main.record_world_event("sim_start", {"scenario": scenario, "seed": seed_val, "seconds": sim_seconds, "mode": mode, "bot": true, "fixed_fps": fixed_fps})
 		main.record_world_event("bot_mode", {"mode": mode, "seed": seed_val, "seconds": sim_seconds})
 
-	var dt: float = 1.0 / 60.0
 	var tick_acc: float = 0.0
 	while elapsed < sim_seconds and int(main.phase) == 0:
 		await process_frame
 		if int(main.phase) != 0:
 			break
-		elapsed += dt
+		var frame_dt: float = dt
+		elapsed += frame_dt
 		active_seconds = elapsed
-		tick_acc += dt
-		_sample_acc += dt
+		tick_acc += frame_dt
+		_sample_acc += frame_dt
 		if _sample_acc >= SAMPLE_INTERVAL:
 			_sample_acc -= SAMPLE_INTERVAL
 			_sample(main)
@@ -350,6 +356,8 @@ func _bot_tick(main_node: Node) -> void:
 		return
 	if not main_node.is_sim_active():
 		return
+	if main_node.input_controller != null and main_node.input_controller.has_method("center_on_king"):
+		main_node.input_controller.center_on_king()
 	_update_goal(main_node)
 	_update_movement(main_node)
 	_support(main_node)
@@ -373,6 +381,9 @@ func _update_goal(main_node: Node) -> void:
 	var king = main_node.king
 	var kpos: Vector2 = king.global_position
 	var lairs: Array = _alive_lairs(main_node)
+	if objective_mode != "legacy" and ("expedition" in main_node) and main_node.expedition != null:
+		_choose_expedition_goal(main_node, kpos)
+		return
 	if mode == "stealth":
 		_set_goal(main_node, "finish", _finish_world)
 		return
@@ -380,6 +391,46 @@ func _update_goal(main_node: Node) -> void:
 		_choose_aggressive_goal(main_node, kpos, lairs)
 		return
 	_choose_balanced_goal(main_node, kpos, lairs)
+
+func _choose_expedition_goal(main_node: Node, kpos: Vector2) -> void:
+	var exp = main_node.expedition
+	if exp == null:
+		return
+	if not exp.portal_active:
+		var best_key: Vector2 = Vector2.ZERO
+		var best_d: float = 1.0e12
+		for kp: Variant in exp.key_points:
+			if bool(kp.get("taken", false)):
+				continue
+			var p: Vector2 = kp["pos"]
+			var d: float = kpos.distance_to(p)
+			if d < best_d:
+				best_d = d
+				best_key = p
+		if best_key != Vector2.ZERO:
+			_set_goal(main_node, "exp_key", best_key)
+			return
+	if exp.mode == "portal":
+		_set_goal(main_node, "exp_portal", exp.portal_pos)
+		return
+	if exp.rescued < exp.required_rescues:
+		var best_cage: Vector2 = Vector2.ZERO
+		var best_cd: float = 1.0e12
+		for cg: Variant in exp.cages:
+			if bool(cg.get("taken", false)):
+				continue
+			var cp: Vector2 = cg["pos"]
+			var cd: float = kpos.distance_to(cp)
+			if cd < best_cd:
+				best_cd = cd
+				best_cage = cp
+		if best_cage != Vector2.ZERO:
+			_set_goal(main_node, "exp_cage", best_cage)
+			return
+	if exp.ritual_pos != Vector2.ZERO:
+		_set_goal(main_node, "exp_ritual", exp.ritual_pos)
+		return
+	_set_goal(main_node, "exp_portal", exp.portal_pos)
 
 func _has_loot_gold_near(main_node: Node, pos: Vector2, radius: float) -> bool:
 	for s: Variant in main_node.stimuli:
@@ -447,7 +498,7 @@ func _choose_aggressive_goal(main_node: Node, kpos: Vector2, lairs: Array) -> vo
 		_set_goal(main_node, "finish", _finish_world)
 		return
 	_goal_started_at = elapsed
-	_aggro_lair_standoff = _standoff_point(main_node, best, kpos, 230.0)
+	_aggro_lair_standoff = _standoff_point(main_node, best, kpos, 350.0)
 	_set_goal(main_node, "lair", _aggro_lair_standoff, best)
 
 func _choose_balanced_goal(main_node: Node, kpos: Vector2, lairs: Array) -> void:
@@ -486,7 +537,7 @@ func _choose_balanced_goal(main_node: Node, kpos: Vector2, lairs: Array) -> void
 			# логово уже с наградой игрока — тоже подходит
 			_balanced_lair = best
 			_balanced_lair_until = elapsed + 22.0
-			_balanced_lair_standoff = _standoff_point(main_node, best, kpos, 220.0)
+			_balanced_lair_standoff = _standoff_point(main_node, best, kpos, 350.0)
 			_set_goal(main_node, "lair", _balanced_lair_standoff, best)
 			return
 	_balanced_lair = null
@@ -576,8 +627,10 @@ func _update_movement(main_node: Node) -> void:
 		_route_idx = wp_idx
 		var wp_world: Vector2 = _cell_world(_route[_route_idx])
 		if kpos.distance_to(wp_world) <= 44.0 and _route_idx >= _route.size() - 1:
-			if kpos.distance_to(_finish_world) > 24.0 and _goal_kind == "finish":
+			if _goal_kind == "finish" and kpos.distance_to(_finish_world) > 24.0:
 				_set_king_target(main_node, _finish_world)
+			elif _goal_kind.begins_with("exp_") and kpos.distance_to(_goal_pos) > 12.0:
+				_set_king_target(main_node, _goal_pos)
 			return
 		if not _set_king_target(main_node, wp_world):
 			if _route_idx < _route.size() - 1:
@@ -902,24 +955,31 @@ func _mode_extras(main_node: Node, gold: int, goblins: Array, kpos: Vector2, mov
 					_bot_counters["bot_bounty_enemy"] = int(_bot_counters.get("bot_bounty_enemy", 0)) + 1
 				gold = int(main_node.gold)
 
-	# --- флаги разведки (прокачка/золото гоблинам) ---
-	var explore_limit: int = 2 if mode == "aggressive" else (1 if mode == "balanced" else 0)
+	# --- флаги разведки (честные: впереди на маршруте, далеко от короля, достижимые) ---
+	var explore_limit: int = 1 if mode in ["aggressive", "balanced"] else 0
 	if explore_limit > 0:
 		var cd_e: float = float(main_node.stim_cd_left.get(Stimulus.StimulusType.EXPLORE, 0.0))
 		var active_e: int = _count_active(main_node, Stimulus.StimulusType.EXPLORE)
 		var need_gold_e: int = 20 if mode == "aggressive" else 30
-		if gold >= need_gold_e and cd_e <= 0.0 and active_e < explore_limit:
-			var ahead: Vector2 = kpos
-			if bool(main_node.king.has_target):
-				var to_t: Vector2 = main_node.king.target_position - kpos
-				if to_t.length() > 40.0:
-					ahead = kpos + to_t.normalized() * minf(220.0, to_t.length())
-			ahead = _snap_pos(ahead)
-			var before_e: int = gold
-			main_node._place_explore_reward_at(ahead)
-			if before_e - int(main_node.gold) >= 5:
-				_bot_counters["bot_explore"] = int(_bot_counters.get("bot_explore", 0)) + 1
-			gold = int(main_node.gold)
+		var moving_far: bool = bool(main_node.king.has_target) and kpos.distance_to(main_node.king.target_position) > 500.0
+		if gold >= need_gold_e and cd_e <= 0.0 and active_e < explore_limit and moving_far and (elapsed - _last_explore_time) >= 30.0:
+			var to_t: Vector2 = main_node.king.target_position - kpos
+			var ahead: Vector2 = kpos + to_t.normalized() * 300.0
+			if ahead.distance_to(kpos) >= 260.0:
+				ahead = _snap_pos(ahead)
+				var path_ok: bool = true
+				if main_node.map.has_method("get_path_world"):
+					var ep: PackedVector2Array = main_node.map.get_path_world(kpos, ahead)
+					path_ok = not ep.is_empty() and ep[ep.size() - 1].distance_to(ahead) <= float(main_node.map.tile_size) + 4.0
+				if path_ok and main_node.map.has_method("same_component"):
+					path_ok = main_node.map.same_component(kpos, ahead)
+				if path_ok:
+					var before_e: int = gold
+					main_node._place_explore_reward_at(ahead)
+					if before_e - int(main_node.gold) >= 5:
+						_bot_counters["bot_explore"] = int(_bot_counters.get("bot_explore", 0)) + 1
+						_last_explore_time = elapsed
+					gold = int(main_node.gold)
 
 	# --- оппортунистический грабёж деревни (только агрессия) ---
 	if mode == "aggressive" and elapsed < sim_seconds * 0.65 and goblins.size() >= 10 and gold >= 12 and int(main_node.human_anger) <= 75:
@@ -937,7 +997,7 @@ func _mode_extras(main_node: Node, gold: int, goblins: Array, kpos: Vector2, mov
 					continue
 				if kpos.distance_to((v as Node2D).global_position) <= 450.0:
 					var before_r: int = gold
-					main_node._place_village_raid_marker(v)
+					main_node._place_attack_bounty_at((v as Node2D).global_position)
 					if int(main_node.gold) < before_r:
 						_bot_counters["bot_village_raid"] = int(_bot_counters.get("bot_village_raid", 0)) + 1
 					break
@@ -964,7 +1024,25 @@ func _sample(main_node: Node) -> void:
 		var es: String = str(e.state) if "state" in e else "?"
 		_enemy_state_counts[es] = int(_enemy_state_counts.get(es, 0)) + 1
 		e_states[es] = int(e_states.get(es, 0)) + 1
-	_timeline.append({"t": snappedf(elapsed, 0.1), "g": g_states, "e": e_states, "g_alive": goblins.size(), "e_alive": enemies.size()})
+	var kx: float = 0.0
+	var ky: float = 0.0
+	var tx: float = 0.0
+	var ty: float = 0.0
+	var thp: int = 0
+	if main_node.king != null and is_instance_valid(main_node.king):
+		kx = snappedf(main_node.king.global_position.x, 0.1)
+		ky = snappedf(main_node.king.global_position.y, 0.1)
+		if "has_target" in main_node.king and bool(main_node.king.has_target) and "target_position" in main_node.king:
+			tx = snappedf(main_node.king.target_position.x, 0.1)
+			ty = snappedf(main_node.king.target_position.y, 0.1)
+		if "hp" in main_node.king:
+			thp = int(main_node.king.hp)
+	var pressure_now: int = int(main_node.world_pressure_level) if ("world_pressure_level" in main_node) else 0
+	if pressure_now > _max_pressure_level:
+		_max_pressure_level = pressure_now
+	if thp > 0 and thp < _king_hp_min:
+		_king_hp_min = thp
+	_timeline.append({"t": snappedf(elapsed, 0.1), "g": g_states, "e": e_states, "g_alive": goblins.size(), "e_alive": enemies.size(), "kx": kx, "ky": ky, "tx": tx, "ty": ty, "khp": thp, "p": pressure_now})
 
 func _print_report(main_node: Node) -> void:
 	var goblins_alive: int = main_node.get_goblins().size()
@@ -1026,6 +1104,7 @@ func _print_report(main_node: Node) -> void:
 		counters[bk] = _bot_counters[bk]
 	counters["bot_lairs_destroyed"] = destroyed
 	counters["bot_lair_progress"] = float(destroyed) / float(maxi(1, lairs_total))
+	var world_time_end: float = float(main_node._world_time) if main_node != null and ("_world_time" in main_node) else elapsed
 	var config := {
 		"sim_seconds": sim_seconds,
 		"seconds_requested": requested_seconds,
@@ -1034,7 +1113,8 @@ func _print_report(main_node: Node) -> void:
 		"scenario": scenario,
 		"seed": seed_val,
 		"sim_hz": 60.0,
-		"fixed_fps": true,
+		"fixed_fps": fixed_fps,
+		"world_time_end": world_time_end,
 		"policy_tree": bool(main_node.policy_tree_enabled) if "policy_tree_enabled" in main_node else false,
 		"engine": "godot4",
 		"godot_version": RunMetrics.godot_version_string(),
@@ -1057,11 +1137,17 @@ func _print_report(main_node: Node) -> void:
 		"tags": ["sim", "bot", mode],
 		"seed": seed_val,
 		"seconds": elapsed,
+		"world_time_end": world_time_end,
 		"seconds_requested": requested_seconds,
 		"ended_reason": ended_reason,
 		"goblins_alive": goblins_alive,
 		"enemies_alive": enemies_alive,
 		"gold": int(main_node.gold),
+		"king_hp_min": _king_hp_min if _king_hp_min < 999999 else (int(main_node.king.hp) if main_node.king != null else 0),
+		"pressure_level_end": int(main_node.world_pressure_level) if ("world_pressure_level" in main_node) else 0,
+		"max_pressure_level": _max_pressure_level,
+		"win_reason": str(main_node.last_win_reason) if ("last_win_reason" in main_node) else "",
+		"lose_reason": str(main_node.last_lose_reason) if ("last_lose_reason" in main_node) else "",
 		"phase": str(main_node.phase),
 		"counters": counters,
 		"state_samples": {"goblin": _state_counts, "enemy": _enemy_state_counts},

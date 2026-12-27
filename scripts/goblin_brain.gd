@@ -9,7 +9,7 @@ const WANDER_BASE_SCORE := 0.16
 const POLICY_CONFIDENCE_MIN := 0.65
 const POLICY_BONUS_MAX := 0.40
 const NEEDS_COMMIT_ACTIONS := ["carry", "gold", "eat_food", "stone", "explore", "raid_village", "collect_flag"]
-const NEEDS_COMMIT_OVERRIDES := ["attack", "attack_lair", "seek_ally"]
+const NEEDS_COMMIT_OVERRIDES := ["attack", "attack_lair", "seek_ally", "carry"]
 
 var current_choice: String = ""
 var needs_commit_action: String = ""
@@ -196,6 +196,8 @@ func evaluate_needs(g: Variant, policy_pref: String) -> Dictionary:
 		if not g._free_for_self() and dexp > 120.0:
 			explore_score *= 0.15
 		explore_score += float(g.drives.get("greed", 0.0)) * 0.12 + float(g.drives.get("bravado", 0.0)) * 0.10 + (1.0 - float(g.drives.get("fear", 0.0))) * 0.04
+		if g.has_method("_skill_gold_desire_bonus"):
+			explore_score += float(g._skill_gold_desire_bonus()) * 0.8
 		if float(g._roam_timer) > 0.0 and dexp < 400.0:
 			explore_score *= 1.5
 		explore_score += g._policy_bonus_for("explore", 0.25, g.POLICY_BONUS_MAX)
@@ -382,6 +384,8 @@ func evaluate_gold(g: Variant, free_self: bool) -> Dictionary:
 			else:
 				sc *= 0.45
 		sc += float(g.drives.get("greed", 0.0)) * 0.18
+		if g.has_method("_skill_gold_desire_bonus"):
+			sc += float(g._skill_gold_desire_bonus())
 		sc += g._policy_bonus_for("gold", 0.25, g.POLICY_BONUS_MAX)
 		# Уже идёт к этой куче — небольшой бонус удержания цели.
 		if ("_gather_target" in g) and g._gather_target == s:

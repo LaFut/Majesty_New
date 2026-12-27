@@ -57,6 +57,9 @@ static func bounty_bonus_for_target_list(g: Variant, target: Node, bounty_stims:
 	for s: Variant in bounty_stims:
 		if not is_instance_valid(s): continue
 		if "taken" in s and s.taken: continue
+		# P0: бесплатные PackRaid-метки не дают права на штурм логова.
+		if s.has_meta("pack_raid") and bool(s.get_meta("pack_raid")):
+			continue
 		if target_lair_id >= 0:
 			if "target_lair" in s and int(s.target_lair) == target_lair_id:
 				var bl := 0.50
@@ -80,6 +83,8 @@ static func has_lair_bounty(g: Variant, lair_id: int = -1) -> bool:
 	for s: Variant in g.world.get_stimuli("bounty"):
 		if not is_instance_valid(s) or ("taken" in s and s.taken):
 			continue
+		if s.has_meta("pack_raid") and bool(s.get_meta("pack_raid")):
+			continue
 		if not ("target_lair" in s):
 			continue
 		var tid: int = int(s.target_lair)
@@ -101,18 +106,23 @@ static func best_lair_attack_plan(g: Variant) -> Dictionary:
 	for l: Variant in g.world.get_lairs():
 		if not is_instance_valid(l) or not l.alive: continue
 		if g._unreachable_stimuli.has(int(l.get_instance_id())): continue
+		if g.map != null and g.map.has_method("same_component") and not g.map.same_component(g_pos, l.global_position) and not g.map.same_component(king_pos, l.global_position):
+			continue
 		var bonus: float = bounty_bonus_for_target_list(g, l, bounty_stims)
 		if bonus <= 0.0: continue
 		var d_me: float = g_pos.distance_to(l.global_position)
 		var d_king: float = king_pos.distance_to(l.global_position)
 		if d_me > g.AGGRO_SEE_RADIUS * 2.4 and d_king > 600.0:
 			continue
-		# Сила логова: привязанные защитники вокруг + прочность самого логова
-		var enemy_power: float = maxf(12.0, float(l.hp) * 0.28)
+		# Сила логова: привязанные/временные защитники вокруг + прочность и укрепление логова.
+		var reinforcement_bonus: float = float(int(l.get("reinforcement"))) * 12.0 if ("reinforcement" in l) else 0.0
+		var enemy_power: float = maxf(18.0, float(l.hp) * 0.20) + reinforcement_bonus
 		for e: Variant in g.world.get_enemies():
 			if not is_instance_valid(e): continue
 			if "alive" in e and not e.alive: continue
-			if "lair_id" in e and int(e.lair_id) == int(l.lair_id) and l.global_position.distance_to(e.global_position) <= 240.0:
+			if ("state" in e) and int(e.state) in [7, 9]:
+				continue
+			if "lair_id" in e and int(e.lair_id) == int(l.lair_id) and l.global_position.distance_to(e.global_position) <= 360.0:
 				enemy_power += power(g, e, g)
 		var ally_power: float = power(g, g, l)
 		var ally_count: int = 0
@@ -150,6 +160,11 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 		return best
 	var g_pos: Vector2 = g.global_position
 	var king_pos: Vector2 = g.king.global_position if g.king != null and is_instance_valid(g.king) else g_pos
+	var king_attacker: Variant = null
+	if g.king != null and is_instance_valid(g.king) and ("last_attacker" in g.king):
+		var la: Variant = g.king.last_attacker
+		if la != null and is_instance_valid(la):
+			king_attacker = la
 	# Кэшируем силу каждого противника против g один раз: раньше power() пересчитывался
 	# в квадратичном цикле «кандидат × все враги в PACK_RADIUS».
 	var alive_targets: Array = []
@@ -165,8 +180,11 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 	for e: Variant in alive_targets:
 		var d_me: float = g_pos.distance_to((e as Node2D).global_position)
 		var d_king: float = king_pos.distance_to((e as Node2D).global_position)
+		if g.map != null and g.map.has_method("same_component") and not g.map.same_component(g_pos, (e as Node2D).global_position):
+			continue
 		if defend_king:
-			if d_king > 350.0 and d_me > 220.0:
+			# P1: защищаем короля только от реальной близкой угрозы (или от того, кто только что его ударил).
+			if d_king > 220.0 and e != king_attacker:
 				continue
 		else:
 			if d_me > g.AGGRO_SEE_RADIUS:
@@ -191,7 +209,7 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 		if g._unreachable_stimuli.has(int(e.get_instance_id())): continue
 		# per-target bounty
 		var bounty: float = 0.0
-		if bounty_bonus_for_target_list(g, e, bounty_stims) > 0.0:
+		if not defend_king and bounty_bonus_for_target_list(g, e, bounty_stims) > 0.0:
 			bounty = 1.0
 		var required: float = calc_required_attack_ratio(bounty, defend_king)
 		# enemy pack (count all enemies near target)
@@ -206,7 +224,7 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 		for ally: Variant in allies:
 			ally_power += power(g, ally, e)
 		var ratio: float = ally_power / maxf(enemy_power, 1.0)
-		if ratio < required and not defend_king:
+		if ratio < required:
 			# remember closest rejected candidate for diagnostics
 			var rej_score := ratio - required
 			if not best_rejected.has("score") or rej_score > float(best_rejected.get("score", -999.0)):
@@ -224,7 +242,11 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 		if ally_count > 0:
 			es += 0.05 * float(ally_count)
 		if defend_king:
-			es = maxf(es, 0.9)
+			# Защита короля: приоритет реальному нападающему и близости к королю.
+			var dk: float = king_pos.distance_to(epos)
+			es += 0.20 + maxf(0.0, 1.0 - dk / 240.0) * 0.80 - dk * 0.002
+			if king_attacker != null and is_instance_valid(king_attacker) and e == king_attacker:
+				es += 0.80
 		# commit bias to current target
 		if g._attack_target == e and g._attack_commit_cd > 0.0:
 			es += 0.10

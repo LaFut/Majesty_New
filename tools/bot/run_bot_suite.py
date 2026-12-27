@@ -18,9 +18,11 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -118,8 +120,11 @@ def run_one(task: dict) -> dict:
     payload = None
     try:
         with open(log_path, "w", encoding="utf-8", errors="replace") as lf:
+            env = os.environ.copy()
+            if task.get("code_hash"):
+                env["GOBLIN_GIT_SHA"] = str(task["code_hash"])
             proc = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT,
-                                  timeout=max(90.0, seconds * 1.5), check=False)
+                                  timeout=max(90.0, seconds * 1.5), check=False, env=env)
         if proc.returncode != 0:
             err = f"rc={proc.returncode}"
     except subprocess.TimeoutExpired:
@@ -131,10 +136,11 @@ def run_one(task: dict) -> dict:
             payload = json.loads(payload_local.read_text(encoding="utf-8", errors="replace"))
         except Exception as e:
             err = err or f"bad_payload_json: {e}"
-    if payload is None and log_path.exists():
+    if log_path.exists():
         txt = log_path.read_text(encoding="utf-8", errors="replace")
-        payload = parse_payload_from_log(txt)
-        if payload is None and not err:
+        if payload is None:
+            payload = parse_payload_from_log(txt)
+        if not err:
             for line in txt.splitlines():
                 if "SCRIPT ERROR" in line or "Parse Error" in line:
                     err = line[:200]
@@ -218,6 +224,7 @@ def main() -> int:
     ap.add_argument("--upload-url", default=DEFAULT_UPLOAD)
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--summary-out", default="")
+    ap.add_argument("--freeze", action="store_true", help="P0: run a frozen copy of the project for the whole series")
     args = ap.parse_args()
 
     seeds = parse_seeds(args.seeds)
@@ -225,10 +232,31 @@ def main() -> int:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_dir_win = to_win_path(out_dir)
+    project_local = Path(args.project_wsl)
+    project_arg = args.project
+    if args.freeze:
+        src = Path(args.project_wsl)
+        dst = Path(args.out_dir).parent / "frozen_runs" / "Goblin-king-run"
+        if dst.exists():
+            shutil.rmtree(dst)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".git", "art", "docs", "tools", ".opencode"))
+        project_local = dst
+        project_arg = to_win_path(dst)
+    # P0: хеш содержимого скриптов (а не только git HEAD) — фиксирует незакоммиченные правки в SIM_JSON.
+    code_hash = ""
+    try:
+        h = hashlib.sha256()
+        for p in sorted((project_local / "scripts").glob("*.gd")) + [project_local / "tests" / "bot_autoplay.gd"]:
+            if p.exists():
+                h.update(p.read_bytes())
+        code_hash = h.hexdigest()[:12]
+    except Exception:
+        code_hash = ""
     tasks = [{
         "seed": s, "mode": m, "sim_seconds": args.sim_seconds,
-        "godot": args.godot, "project": args.project, "project_wsl": args.project_wsl,
-        "out_dir": str(out_dir), "out_dir_win": out_dir_win,
+        "godot": args.godot, "project": project_arg, "project_wsl": str(project_local),
+        "out_dir": str(out_dir), "out_dir_win": out_dir_win, "code_hash": code_hash,
     } for s in seeds for m in modes]
     print(f"[suite] runs={len(tasks)} modes={modes} seeds={seeds} seconds={args.sim_seconds} workers={args.workers}")
     print(f"[suite] godot={args.godot} project={args.project} out={out_dir}")
