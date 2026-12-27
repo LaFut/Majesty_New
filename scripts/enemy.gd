@@ -1335,7 +1335,7 @@ func _grant_death_exp(attacker: Node) -> void:
 		if others.is_empty():
 			shares[killer.get_instance_id()] = remaining
 		else:
-			var killer_share: int = int(ceil(float(remaining) * 0.5))
+			var killer_share: int = int(ceil(float(remaining) * 0.65))
 			shares[killer.get_instance_id()] = killer_share
 			var rest: int = remaining - killer_share
 			if rest > 0:

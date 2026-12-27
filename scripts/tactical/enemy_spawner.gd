@@ -90,7 +90,8 @@ static func from_lair(world, lair: Node, type: int, role: String, is_sally: bool
 	e.level_cap = cap_eff
 	# P0: логова не «мясо», но ранняя игра (P<10) не тронута: старт с 1 уровня при P<10/r=0.
 	var reinforcement_n: int = maxi(0, (int(lair.reinforcement) if "reinforcement" in lair else 0) - int(lair.training))
-	var start_level: int = clampi(1 + mini(reinforcement_n, 2) + int(p_lvl / 10), 1, maxi(1, cap_eff - 1))
+	var reinforcement_bonus: int = mini(maxi(0, reinforcement_n - 1), 2)
+	var start_level: int = clampi(1 + reinforcement_bonus + int(p_lvl / 10), 1, maxi(1, cap_eff - 1))
 	if role == "defender":
 		start_level = mini(cap_eff, start_level + 1)
 	e.level = start_level

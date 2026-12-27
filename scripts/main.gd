@@ -2753,6 +2753,9 @@ func on_enemy_died(e: Node, killer: Node = null) -> void:
 		drop_amount = 3 + lvl * 2 + strv
 		if "enemy_type" in e:
 			drop_amount += int(EnemyCatalog.def_for(int(e.enemy_type)).get("gold_bonus", 0))
+		# P1: на большой карте (>=160×120) немного больше золота за убийство для найма/оживления.
+		if _world_scale() >= 2.0:
+			drop_amount = int(ceil(float(drop_amount) * 1.12))
 		# M1: мясо с убитых по таблице (пауки и крысы стоянки исключены; привязанные к логову — шанс ×0.6).
 		_drop_meat_for_enemy(e)
 		_spawn_gold_drop(e.global_position, drop_amount)

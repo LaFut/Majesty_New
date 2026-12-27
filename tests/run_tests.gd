@@ -4543,13 +4543,13 @@ func _test_talent_tree_p1() -> void:
 	g._apply_type_base_stats()
 	g.alive = true
 	g.level = 2
-	g.personal_gold = 7
+	g.personal_gold = 5
 	_assert(g.talent_tree_key() == "peon", "tree: peon type key")
 	_assert(g.can_learn_tree_talent("peon_quick_learner") == true, "tree: peon level 2 can learn quick learner for gold")
 	_assert(g.learn_tree_talent("peon_quick_learner") == true, "tree: learn quick learner")
 	_assert(g.personal_gold == 0 and g.tree_has("peon_quick_learner"), "tree: gold spent and node learned")
 	_assert(g.can_learn_tree_talent("peon_quick_learner") == false, "tree: cannot learn same node twice")
-	g.personal_gold = 13
+	g.personal_gold = 10
 	_assert(g.can_learn_tree_talent("peon_adaptable") == false, "tree: adaptable blocked by level")
 	g.level = 3
 	_assert(g.can_learn_tree_talent("peon_adaptable") == true, "tree: adaptable available at level 3 with prereq and gold")
@@ -4559,7 +4559,7 @@ func _test_talent_tree_p1() -> void:
 	_assert(absf(float(g.aptitude.get("melee", 0.0)) - apt_before - 1.15) < 0.001, "tree: adaptable boosts aptitude gain by 15%")
 	_assert(g.can_learn_tree_talent("warrior_fierce") == false, "tree: peon cannot learn warrior node")
 	var old_max: int = g.max_hp
-	g.personal_gold = 7
+	g.personal_gold = 5
 	g.level = 3
 	_assert(g.learn_tree_talent("peon_resilient") == true, "tree: learn resilient")
 	_assert(g.max_hp >= old_max + 15, "tree: resilient adds HP")
@@ -4641,8 +4641,8 @@ func _test_p0_p1_world_sync() -> void:
 	_assert(G.exp_curve(1) == 20 and G.exp_curve(5) == 80, "P1 exp curve: lvl 1-5 unchanged")
 	_assert(G.exp_curve(6) == 97 and G.exp_curve(10) == 205 and G.exp_curve(16) == 487, "P1 exp curve: quadratic tail after lvl 5")
 	# Все цены подняты + новые тиры 10-16.
-	_assert(TT.gold_cost("peon_quick_learner") == 7 and TT.gold_cost("warrior_fierce") == 7, "P1 prices: tier 2-3 = 7")
-	_assert(TT.gold_cost("warrior_reckless") == 13 and TT.gold_cost("warrior_cleave") == 21, "P1 prices: tier 4-7 = 13/21")
+	_assert(TT.gold_cost("peon_quick_learner") == 5 and TT.gold_cost("warrior_fierce") == 5, "P0 prices: early tier 2-3 = 5")
+	_assert(TT.gold_cost("warrior_reckless") == 10 and TT.gold_cost("warrior_cleave") == 16, "P0 prices: tier 4-7 = 10/16")
 	_assert(TT.gold_cost("warrior_bloodthirst") == 32 and TT.gold_cost("warrior_warlord") == 44, "P1 prices: tier 8-11 = 32/44")
 	_assert(TT.gold_cost("warrior_cruel") == 60 and TT.gold_cost("warrior_berserk_rage") == 80, "P1 prices: tier 12+ = 60/80")
 	_assert(TT.total_nodes(G.GoblinType.WARRIOR) == 14 and TT.total_nodes(G.GoblinType.GATHERER) == 13, "P1 tree: mastery branches added")
@@ -4680,7 +4680,7 @@ func _test_p0_p1_world_sync() -> void:
 	var p = G.new(); p.goblin_type = G.GoblinType.WARRIOR; p._apply_type_base_stats(); p.level = 2; p.exp_to_next = 99999
 	e1.attack_participants[p.get_instance_id()] = p
 	e1._grant_death_exp(k)
-	_assert(k.exp_points == 50 and p.exp_points == 50, "P1 xp split: killer 50%, participant 50%")
+	_assert(k.exp_points == 65 and p.exp_points == 35, "P0 xp split: killer 65%, participant 35%")
 	e1.free()
 	var e2 = E.new()
 	e2.enemy_type = E.EnemyType.RAT
@@ -4736,7 +4736,9 @@ func _test_p0_p1_world_sync() -> void:
 	lair.world = m
 	m.enemies.append(e3)
 	lair.reinforce()
-	_assert(e3.level >= 2, "P0 lair reinforce: guards gain a level")
+	_assert(e3.level == 1, "P0 lair reinforce: first tick only HP")
+	lair.reinforce()
+	_assert(e3.level >= 2, "P0 lair reinforce: second tick gives guards a level")
 	m.free(); e3.free(); lair.free()
 
 

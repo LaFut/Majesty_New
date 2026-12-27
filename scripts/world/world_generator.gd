@@ -55,7 +55,7 @@ func generate() -> void:
 		{"type": "bandit_camp", "biomes": ["dark_forest", "old_road"]},
 		{"type": "brute_den", "biomes": ["rocky_ridge"]},
 	]
-	var count: int = mini(14, 5 + int(round((_world_scale() - 1.0) * 5.0)))
+	var count: int = mini(11, 5 + int(round((_world_scale() - 1.0) * 5.0)))
 	for i in range(count):
 		var t: float = 0.20 + 0.68 * (float(i) / float(maxi(1, count - 1)))
 		var def: Dictionary = lair_defs[i % lair_defs.size()]

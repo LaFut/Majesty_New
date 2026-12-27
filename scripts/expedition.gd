@@ -105,6 +105,12 @@ func _pick_off_route(t: float, side: float, dist: float) -> Vector2:
 	var b: Vector2 = _finish_pos()
 	var base: Vector2 = a.lerp(b, t)
 	var dir: Vector2 = b - a
+	# P1: ключи/клетки/обряд привязаны к фактическому маршруту, а не к прямой старт–финиш.
+	if world != null and world.map != null and world.map.has_method("sample_route"):
+		var sample: Array = world.map.sample_route(t)
+		if sample.size() >= 2:
+			base = sample[0]
+			dir = sample[1]
 	if dir.length() < 1.0:
 		dir = Vector2.RIGHT
 	dir = dir.normalized()
@@ -125,10 +131,17 @@ func _place_keys() -> void:
 	var ts: Array[float] = [0.24, 0.5, 0.78]
 	if required_keys == 4:
 		ts = [0.2, 0.42, 0.62, 0.82]
+	var map_scale: float = 1.0
+	if world != null:
+		if world.has_method("_world_scale"):
+			map_scale = float(world._world_scale())
+		elif "map" in world and world.map != null and "map_width" in world.map:
+			map_scale = maxf(float(world.map.map_width) / 64.0, float(world.map.map_height) / 48.0)
+	var off_scale: float = pow(clampf(1.75 / maxf(1.0, map_scale), 0.75, 1.0), 0.5)
 	for i in range(required_keys):
 		var t: float = ts[i] if i < ts.size() else 0.5
 		var side: float = -1.0 if (i % 2) == 0 else 1.0
-		var pos: Vector2 = _pick_off_route(t, side, 300.0 + float(i) * 30.0)
+		var pos: Vector2 = _pick_off_route(t, side, (300.0 + float(i) * 30.0) * off_scale)
 		key_points.append({"pos": pos, "taken": false})
 
 func _place_cages() -> void:

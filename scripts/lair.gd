@@ -144,13 +144,13 @@ func setup(_map: Node, _king: Node, _world: Node, center: Vector2, id: int, seed
 	# P1: ранний первый выход логова (не меняя CONFIG.exit_interval для длинных прогонов).
 	match poi_type:
 		"rat_nest":
-			_exit_timer = rng.randf_range(36.0, 64.0)
+			_exit_timer = rng.randf_range(36.0, 64.0) * _sally_pace()
 		"bandit_camp":
-			_exit_timer = rng.randf_range(50.0, 85.0)
+			_exit_timer = rng.randf_range(50.0, 85.0) * _sally_pace()
 		"brute_den":
-			_exit_timer = rng.randf_range(75.0, 115.0)
+			_exit_timer = rng.randf_range(75.0, 115.0) * _sally_pace()
 		_:
-			_exit_timer = exit_interval * rng.randf_range(0.55, 1.0)
+			_exit_timer = exit_interval * rng.randf_range(0.55, 1.0) * _sally_pace()
 	leader_id = -1
 	treasure = 0
 	reinforcement = 0
@@ -267,8 +267,9 @@ func reinforce() -> void:
 	reinforcement += 1
 	max_hp = roundi(max_hp * 1.1)
 	hp = max_hp
-	# P0: укрепление поднимает ровно +1 уровень каждому живому монстру логова (не выше эфф. капа).
-	if world != null and world.has_method("get_enemies"):
+	# P0: укрепление поднимает ровно +1 уровень каждому живому монстру логова,
+	# но только со второго тика (reinforcement >= 2), чтобы не было «стены» на 120 с.
+	if reinforcement >= 2 and world != null and world.has_method("get_enemies"):
 		var p_lvl: int = int(world.world_pressure_level) if "world_pressure_level" in world else 0
 		var cap_eff: int = level_cap + mini(3, int(p_lvl / 5)) + mini(2, int(maxi(0, p_lvl - 15) / 15))
 		for e in world.get_enemies():
@@ -286,6 +287,17 @@ func reinforce() -> void:
 			e.gain_exp(need)
 			if world.has_method("inc_stat"):
 				world.inc_stat("lair_reinforce_levelup")
+
+func _sally_pace() -> float:
+	# P0: на большой карте первые вылазки всех логов не должны схлопываться в одно окно.
+	if world == null:
+		return 1.0
+	var sc: float = 1.0
+	if world.has_method("_world_scale"):
+		sc = float(world._world_scale())
+	elif "map" in world and world.map != null and "map_width" in world.map:
+		sc = maxf(float(world.map.map_width) / 64.0, float(world.map.map_height) / 48.0)
+	return clampf(sc / 1.75, 1.0, 1.35)
 
 func tick(delta: float) -> void:
 	if not alive:
@@ -351,7 +363,7 @@ func tick(delta: float) -> void:
 	_exit_timer -= delta
 	if _exit_timer > 0.0:
 		return
-	_exit_timer = exit_interval
+	_exit_timer = exit_interval * _sally_pace()
 	# P1: под давлением вылазки чаще, но не быстрее 0.5× базового интервала (P>=8 замедляем прирост).
 	if world != null and ("world_pressure_level" in world):
 		var p_raw: int = int(world.world_pressure_level)

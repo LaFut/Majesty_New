@@ -209,15 +209,15 @@ static func node_cost(node_id: String) -> int:
 	return int(n.get("cost", 1))
 
 static func gold_cost(node_id: String) -> int:
-	# P1: подняты все цены (5/10/16/24 -> 7/13/21/32) и добавлены тиры 10–16.
+	# P0/P1: ранние тиры возвращены к 5/10/16, мастерские 8+ — 32/44/60/80.
 	var n: Dictionary = node_by_id(node_id)
 	var lvl: int = int(n.get("level", 1))
 	if lvl <= 3:
-		return 7
+		return 5
 	if lvl <= 5:
-		return 13
+		return 10
 	if lvl <= 7:
-		return 21
+		return 16
 	if lvl <= 9:
 		return 32
 	if lvl <= 11:
