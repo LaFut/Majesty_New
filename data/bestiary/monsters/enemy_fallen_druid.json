@@ -13,23 +13,24 @@
   "status": "ready",
   "in_game": false,
   "asset_status": "needs_work",
-  "role": "caster",
+  "role": "elite_boss",
   "tags": [
     "new",
     "caster",
     "ranged",
-    "dark_forest",
-    "magic"
+    "magic",
+    "boss",
+    "dark_forest"
   ],
-  "description_ru": "Друид-отступник тёмного леса: дальний кастер с пробитием брони, задуман как хилер/призыватель зверей в v2.",
-  "design_notes_ru": "T7 маг-саппорт: 60 HP/14 dmg/броня 1/pen 2; без лечения союзников в v1, иначе пачки становятся неубиваемыми без капа. Ассет доработать.",
+  "description_ru": "Друид-отступник — уникальный босс каменного круга: дальний кастер с пробитием брони; в v2 задуман как хилер/призыватель зверей.",
+  "design_notes_ru": "T7 уникальный POI-босс: 150 HP/21 dmg/броня 1/pen 2 (×2.5 HP и ×1.5 урона), не в волнах; каменный круг — арена, лечение/шипы в v2.",
   "stats": {
-    "base_hp": 54,
+    "base_hp": 144,
     "strength": 6,
     "agility": 4,
     "armor": 1,
     "armor_pen": 2,
-    "base_dmg": 11,
+    "base_dmg": 18,
     "base_speed": 42,
     "base_cooldown": 1.68,
     "attack_range": 150,
@@ -66,15 +67,13 @@
     "pressure_min": 40,
     "pressure_max": null,
     "wave_slots": [],
-    "lair_types": [
-      "stone_circle"
-    ],
+    "lair_types": [],
     "guard_roles": [
-      "poi"
+      "boss_poi"
     ],
     "biome_inhabitant": false,
-    "boss": false,
-    "notes": "Не в волны в v1 (поддержка/призыватель); каменный круг / элитный страж POI; учитывать в ranged cap, если попадёт в волну."
+    "boss": true,
+    "notes": "Только тёмный лес: уникальный POI-босс «каменный круг» (role=guard, boss_poi), не в волнах и не в логовах."
   },
   "assets": {
     "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_druid",

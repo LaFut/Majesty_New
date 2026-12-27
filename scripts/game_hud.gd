@@ -1246,7 +1246,7 @@ func _build_skill_tree_panel() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(545, 440)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	skill_tree_view = SkillTreeViewScript.new()
 	skill_tree_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	skill_tree_view.node_selected.connect(_on_skill_tree_node_selected)

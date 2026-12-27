@@ -1,5 +1,5 @@
 extends RefCounted
-const VILLAGE_TYPE_NAMES := {"meadow": "Луговой хутор", "old_road": "Придорожный хутор", "dark_forest": "Лесная заимка"}
+const VILLAGE_TYPE_NAMES := {"meadow": "Луговой хутор", "old_road": "Придорожный хутор", "dark_forest": "Лесная заимка", "bog": "Топяной хутор"}
 
 static func fits(center_cell: Vector2i, map_ref: Node, village_type: String, is_rich: bool) -> bool:
 	var walk: Dictionary = {}

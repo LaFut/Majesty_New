@@ -138,40 +138,6 @@
       "destroy_exp": 60,
       "pressure_min": 36,
       "in_code": false
-    },
-    "old_battlefield": {
-      "biome": "meadow",
-      "enemy_type": "FALLEN_KNIGHT",
-      "base_bound": 1,
-      "bound_cap": 3,
-      "defense_allowance": 2,
-      "exit_interval": 200.0,
-      "roam_radius": 540.0,
-      "sally_duration": 95.0,
-      "retreat_hp_ratio": 0.0,
-      "level_cap": 8,
-      "max_hp": 300,
-      "destroy_gold": 80,
-      "destroy_exp": 70,
-      "pressure_min": 40,
-      "in_code": false
-    },
-    "stone_circle": {
-      "biome": "dark_forest",
-      "enemy_type": "FALLEN_DRUID",
-      "base_bound": 1,
-      "bound_cap": 2,
-      "defense_allowance": 2,
-      "exit_interval": 200.0,
-      "roam_radius": 560.0,
-      "sally_duration": 100.0,
-      "retreat_hp_ratio": 0.3,
-      "level_cap": 8,
-      "max_hp": 260,
-      "destroy_gold": 75,
-      "destroy_exp": 70,
-      "pressure_min": 40,
-      "in_code": false
     }
   }
 }

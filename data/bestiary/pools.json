@@ -23,7 +23,8 @@
       "CROWNED_SPIDER",
       "MUD_ELEMENTAL",
       "ROT_SAPLING",
-      "FALLEN_DRUID"
+      "FALLEN_DRUID",
+      "FALLEN_KNIGHT"
     ],
     "boss_tiers_min_for_waves": 99
   },
@@ -82,12 +83,10 @@
           "ARCHER",
           "ROAD_RAIDER",
           "SICKLE_BANDIT",
-          "MOSS_TROLL",
-          "FALLEN_KNIGHT"
+          "MOSS_TROLL"
         ],
         "heavy": [
-          "MOSS_TROLL",
-          "FALLEN_KNIGHT"
+          "MOSS_TROLL"
         ]
       }
     ],
@@ -216,13 +215,11 @@
           "ARCHER",
           "FOREST_SPIDER",
           "OGRE_FLAME",
-          "BRUTE",
-          "FALLEN_KNIGHT"
+          "BRUTE"
         ],
         "heavy": [
           "OGRE_FLAME",
-          "BRUTE",
-          "FALLEN_KNIGHT"
+          "BRUTE"
         ]
       }
     ],
@@ -244,8 +241,7 @@
           "ROAD_RAIDER",
           "ARCHER",
           "FOREST_SPIDER",
-          "SICKLE_BANDIT",
-          "FALLEN_KNIGHT"
+          "SICKLE_BANDIT"
         ]
       }
     ],

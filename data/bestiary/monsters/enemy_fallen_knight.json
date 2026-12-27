@@ -13,23 +13,24 @@
   "status": "ready",
   "in_game": false,
   "asset_status": "accepted",
-  "role": "heavy_infantry",
+  "role": "elite_boss",
   "tags": [
     "new",
     "undead",
     "tank",
+    "boss",
     "heavy",
     "meadow"
   ],
-  "description_ru": "Падший рыцарь-труп: тяжёлый пехотинец со щитом, высокой бронёй и медленным разворотом; не отступает.",
-  "design_notes_ru": "T7 тяжёлый танк: 66 HP/14 dmg/броня 3/pen 2, чуть медленнее BRUTE, не охотится за королём; держать не выше 66–70 HP.",
+  "description_ru": "Падший рыцарь-труп — уникальный босс старого поля боя: тяжёлый пехотинец со щитом, высокой бронёй и медленным разворотом; не отступает.",
+  "design_notes_ru": "T7 уникальный POI-босс: 165 HP/21 dmg/броня 3/pen 2 (×2.5 HP и ×1.5 урона к рядовому T7), не в волнах; арена — старое поле боя.",
   "stats": {
-    "base_hp": 56,
+    "base_hp": 155,
     "strength": 10,
     "agility": 2,
     "armor": 3,
     "armor_pen": 2,
-    "base_dmg": 9,
+    "base_dmg": 16,
     "base_speed": 34,
     "base_cooldown": 1.24,
     "attack_range": 22,
@@ -65,19 +66,14 @@
     ],
     "pressure_min": 40,
     "pressure_max": 52,
-    "wave_slots": [
-      "heavy"
-    ],
-    "lair_types": [
-      "old_battlefield"
-    ],
+    "wave_slots": [],
+    "lair_types": [],
     "guard_roles": [
-      "key",
-      "poi"
+      "boss_poi"
     ],
     "biome_inhabitant": false,
-    "boss": false,
-    "notes": "Очень поздний тяжёлый слот волн лугов P40–52 (≤1, hunts_king=false); охрана ключей/POI; логово «старое поле боя» позже."
+    "boss": true,
+    "notes": "Только луга: уникальный POI-босс «старое поле боя» (role=guard, boss_poi), не в волнах и не в логовах."
   },
   "assets": {
     "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight",

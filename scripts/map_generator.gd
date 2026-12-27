@@ -7,8 +7,8 @@ class_name MapGenerator
 
 signal map_generated
 
-@export var map_width: int = 112
-@export var map_height: int = 84
+@export var map_width: int = 160
+@export var map_height: int = 120
 @export var tile_size: int = 32
 @export var wall_chance: float = 0.42
 @export var smooth_steps: int = 4
@@ -22,7 +22,7 @@ var grid: Array = [] # 2D: 0 = floor, 1 = wall
 var biome_grid: Array = [] # 2D: String biome id
 var astar: AStarGrid2D
 var start_cell: Vector2i = Vector2i(2, 2)
-var finish_cell: Vector2i = Vector2i(109, 81)
+var finish_cell: Vector2i = Vector2i(157, 117)
 var debug_draw: bool = false
 # --- «Тракт 2.0»: сплайн-маршрут, зоны и резервы площадок ---
 var route_cells: Array[Vector2i] = []
@@ -51,7 +51,7 @@ var river_dist: Array = []
 # Текстуры чанков собираются лениво при попадании в камеру и хранятся в LRU-кэше,
 # поэтому нет одной огромной текстуры и лимита GPU на её размер.
 const CHUNK_CELLS: int = 16
-var chunk_cache_limit: int = 64
+var chunk_cache_limit: int = 128
 var _chunks: Dictionary = {} # Vector2i(ccx, ccy) -> ImageTexture
 var _chunk_order: Array[Vector2i] = []
 var _chunk_build_count: int = 0
@@ -330,6 +330,8 @@ func _choose_campaign_route(rng: RandomNumberGenerator, margin: int) -> void:
 func _build_biome_regions(rng: RandomNumberGenerator) -> void:
 	var area: int = map_width * map_height
 	var count: int = clampi(7 + int(round(float(area) / 30000.0)), 8, 10)
+	if area > 15000:
+		count = clampi(8 + int(round(float(area) / 20000.0)), 10, 12)
 	regions.clear()
 	region_grid.clear()
 	region_edges.clear()

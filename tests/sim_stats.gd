@@ -502,6 +502,12 @@ func _print_report(main: Node, elapsed: float) -> void:
 			"str_growth": int(g.str_growth) if "str_growth" in g else 0,
 			"agi_growth": int(g.agi_growth) if "agi_growth" in g else 0,
 			"aptitude": (g.aptitude as Dictionary).duplicate(true) if "aptitude" in g else {},
+			"tree_learned": int(g.tree_learned_count()) if g.has_method("tree_learned_count") else 0,
+			"tree_learned_total": int(g.tree_total_learned_count()) if g.has_method("tree_total_learned_count") else 0,
+			"tree_maxed": bool(g.tree_maxed()) if g.has_method("tree_maxed") else false,
+			"talent_tree": (g.talent_tree as Dictionary).keys() if "talent_tree" in g else [],
+			"exp_points": int(g.exp_points) if "exp_points" in g else 0,
+			"exp_to_next": int(g.exp_to_next) if "exp_to_next" in g else 0,
 		})
 	var decisions: Array = []
 	var all_decisions: Array = []

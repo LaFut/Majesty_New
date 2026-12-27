@@ -13,7 +13,7 @@ static func spawn(world, type: Enemy.EnemyType, pos: Vector2) -> Enemy:
 	# Множители живут в Enemy и сохраняются при level-up (_recalc_stats).
 	if world.world_pressure_level > 0:
 		e.hp_mult = world.pressure_hp_mult(world.world_pressure_level)
-		e.dmg_mult = 1.0 + minf(float(world.world_pressure_level) * 0.012, 0.55)
+		e.dmg_mult = _pressure_dmg_mult(int(world.world_pressure_level))
 		e._recalc_stats()
 		e.hp = e.max_hp
 	world.enemies.append(e)
@@ -21,9 +21,20 @@ static func spawn(world, type: Enemy.EnemyType, pos: Vector2) -> Enemy:
 	return e
 
 static func configure(world, e: Node, base_exp: int) -> void:
-	e.level_cap = 2 + mini(4, int(world.world_pressure_level / 6))
+	var p_lvl: int = int(world.world_pressure_level)
+	e.level_cap = wave_level_cap(p_lvl)
 	e.exp_to_next_base = base_exp
 	e.exp_to_next = base_exp
+
+static func wave_level_cap(p_lvl: int) -> int:
+	# P0/P1: до P6 — 2 (как раньше); дальше растёт каждые 6–8 давления до 12.
+	return 2 + mini(4, int(p_lvl / 6)) + mini(6, int(maxi(0, p_lvl - 24) / 8))
+
+static func _pressure_dmg_mult(p_lvl: int) -> float:
+	return 1.0 + minf(0.012 * float(p_lvl), 0.48) + minf(0.006 * maxf(float(p_lvl - 40), 0.0), 0.36)
+
+static func lair_level_cap_eff(lair: Node, p_lvl: int) -> int:
+	return int(lair.level_cap) + mini(3, int(p_lvl / 5)) + mini(2, int(maxi(0, p_lvl - 15) / 15))
 
 static func at_home(world, type: Enemy.EnemyType, pos: Vector2, home: Vector2, patrol: Array[Vector2], smart: bool = false, lair: Node = null, role: String = "stray") -> Enemy:
 	world.sim_stats["enemy_spawned"] = int(world.sim_stats.get("enemy_spawned",0)) + 1
@@ -74,7 +85,20 @@ static func from_lair(world, lair: Node, type: int, role: String, is_sally: bool
 	e.retreat_hp_ratio = 0.0 if role == "defender" else float(lair.retreat_hp_ratio)
 	# Сначала общая прогрессия (exp-порог), затем кап уровня логова — иначе он затирается.
 	configure(world, e, 14 + int(type) * 4)
-	e.level_cap = int(lair.level_cap) + mini(3, int(world.world_pressure_level / 5))
+	var p_lvl: int = int(world.world_pressure_level)
+	var cap_eff: int = lair_level_cap_eff(lair, p_lvl)
+	e.level_cap = cap_eff
+	# P0: логова не «мясо», но ранняя игра (P<10) не тронута: старт с 1 уровня при P<10/r=0.
+	var reinforcement_n: int = maxi(0, (int(lair.reinforcement) if "reinforcement" in lair else 0) - int(lair.training))
+	var start_level: int = clampi(1 + mini(reinforcement_n, 2) + int(p_lvl / 10), 1, maxi(1, cap_eff - 1))
+	if role == "defender":
+		start_level = mini(cap_eff, start_level + 1)
+	e.level = start_level
+	if p_lvl > 0 and "hp_mult" in e and "dmg_mult" in e:
+		e.hp_mult = 1.0 + minf(0.010 * float(p_lvl), 0.80)
+		e.dmg_mult = 1.0 + minf(0.007 * float(p_lvl), 0.50)
+	e._recalc_stats()
+	e.hp = e.max_hp
 	for step in range(lair.training):
 		e.gain_exp(e.exp_to_next)
 	if role == "defender":

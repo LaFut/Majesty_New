@@ -21,7 +21,7 @@ var cage_guards: Array = [] # по индексу клетки: Array живых
 var key_guards: Array = [] # по индексу куска ключа: Array стражей-монстров
 var _guard_scale_timer: float = 0.0
 const GUARD_PACK_SIZE: int = 4
-const GUARD_MAX_LEVEL: int = 5
+const GUARD_MAX_LEVEL: int = 7
 const GUARD_SCALE_FREEZE_RADIUS: float = 350.0
 const PRISONER_TYPE_WEIGHTS: Array = [3, 2, 2, 2, 1, 1] # peon, carrier, warrior, gatherer, archer, drummer
 

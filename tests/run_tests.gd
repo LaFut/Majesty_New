@@ -361,6 +361,7 @@ func _init() -> void:
 	_test_p1_difficulty_and_defense_fixes()
 	_test_expedition_and_new_goals()
 	_test_talent_tree_p1()
+	_test_p0_p1_world_sync()
 	_test_pause_and_reward_split()
 	_test_carrier_need_antideadlock()
 	_test_king_survivability_p0()
@@ -567,7 +568,7 @@ func _test_enemy_lair_states_and_exp() -> void:
 	var hp_l1: int = e2.max_hp
 	e2.level = 2
 	e2._recalc_stats()
-	_assert(e2.max_hp - hp_l1 == 2, "enemy hp per level softened to +2")
+	_assert(e2.max_hp - hp_l1 == 3, "P0: enemy hp scales multiplicatively per level")
 	e2.free()
 
 func _test_stimulus_lair_bounty() -> void:
@@ -972,9 +973,9 @@ func _test_surface_tile_blending() -> void:
 func _test_map_and_blind_tools() -> void:
 	var M = load("res://scripts/map_generator.gd")
 	var m = M.new()
-	_assert(m.map_width == 112, "default map width 112")
-	_assert(m.map_height == 84, "default map height 84")
-	_assert(m.finish_cell == Vector2i(109, 81), "default finish cell matches map size")
+	_assert(m.map_width == 160, "default map width 160")
+	_assert(m.map_height == 120, "default map height 120")
+	_assert(m.finish_cell == Vector2i(157, 117), "default finish cell matches map size")
 	m.free()
 	var blind = load("res://tests/blind_playthrough.gd")
 	_assert(blind != null, "blind playthrough script loads")
@@ -1065,7 +1066,7 @@ func _test_p0_balance_and_talents() -> void:
 	_assert(int(main_script.START_GOLD) == 30, "P0: start gold 30")
 	var G = load("res://scripts/goblin.gd")
 	_assert(absf(float(G.CARRY_DRAIN_PER_SEC) - 7.5) < 0.001, "P0: carry drain 7.5")
-	# Таланты: выбор ветки по истории действий, стоимость, эффект
+	# P1: старые общие ветки свёрнуты в дерево; legacy-таланты дают эффекты только из старых снимков.
 	var g = G.new()
 	g.alive = true
 	g.goblin_type = g.GoblinType.PEON
@@ -1074,24 +1075,21 @@ func _test_p0_balance_and_talents() -> void:
 	g.level = 3
 	g.action_history = {"attack": 10}
 	g.personal_gold = 10
-	var atk_before: int = g._calc_outgoing_damage(null, 10)
-	_assert(g._maybe_pick_talent() == true, "talent picked at level 3 with enough gold")
-	_assert(g.talent_branch == "warrior", "talent branch selected by action history")
-	_assert(g.talents.has("warrior_hard_hit"), "warrior tier 1 talent added")
-	_assert(g.personal_gold == 5, "talent cost deducted from personal gold")
-	_assert(g._calc_outgoing_damage(null, 10) == 12 and atk_before == 10, "warrior hard hit gives +20% damage")
-	# Не хватает золота — талант не берётся
+	_assert(g._maybe_pick_talent() == false, "legacy talent auto-pick disabled (folded into tree)")
+	var atk_before: int = g.attack_damage
+	g.talents.append("warrior_hard_hit")
+	g._recalc_stats()
+	_assert(absf(g.tree_fx("dmg_mult") - 0.20) < 0.001, "legacy warrior hard hit gives +20% damage via tree_fx")
+	_assert(g.attack_damage > atk_before, "legacy damage bonus affects attack_damage via recalc")
+	# Legacy-эффекты старого снимка сохраняются, новые не выдаются.
 	var g2 = G.new()
 	g2.alive = true
 	g2.level = 3
 	g2.personal_gold = 0
 	g2.action_history = {"carry": 10}
-	_assert(g2._maybe_pick_talent() == false, "talent not picked without enough gold")
-	g2.personal_gold = 5
-	_assert(g2._maybe_pick_talent() == true and g2.talent_branch == "carrier", "carrier branch picked by carry history")
-	# Ветка сохраняется на следующих тирах
-	g2.action_history = {"attack": 100}
-	_assert(g2._pick_talent_branch() == "carrier", "chosen talent branch persists")
+	_assert(g2._maybe_pick_talent() == false, "legacy talent not picked")
+	g2.talents.append("carrier_tireless")
+	_assert(absf(g2.tree_fx("carry_drain_mult") + 0.30) < 0.001, "legacy carrier tireless folded into tree_fx")
 	# Эффекты талантов
 	var g3 = G.new()
 	g3.alive = true
@@ -2383,7 +2381,7 @@ func _test_p1_world_automation() -> void:
 	c.free()
 	# 5) Основной мир: смягчённый рост HP и барабанный зов
 	var m = load("res://scripts/main.gd").new()
-	_assert(absf(m.pressure_hp_mult(20) - 1.36) < 0.001, "P1: pressure HP multiplier softened to 0.018/level")
+	_assert(absf(m.pressure_hp_mult(20) - 1.36) < 0.001, "P0: pressure HP mult 0.018/level до P40")
 	_assert(m.has_method("spawn_drum_call"), "P1: main exposes spawn_drum_call")
 	m.free()
 	# 6) Авто-выдергивание застрявшего гоблина к союзнику
@@ -4544,13 +4542,13 @@ func _test_talent_tree_p1() -> void:
 	g._apply_type_base_stats()
 	g.alive = true
 	g.level = 2
-	g.personal_gold = 5
+	g.personal_gold = 7
 	_assert(g.talent_tree_key() == "peon", "tree: peon type key")
 	_assert(g.can_learn_tree_talent("peon_quick_learner") == true, "tree: peon level 2 can learn quick learner for gold")
 	_assert(g.learn_tree_talent("peon_quick_learner") == true, "tree: learn quick learner")
 	_assert(g.personal_gold == 0 and g.tree_has("peon_quick_learner"), "tree: gold spent and node learned")
 	_assert(g.can_learn_tree_talent("peon_quick_learner") == false, "tree: cannot learn same node twice")
-	g.personal_gold = 10
+	g.personal_gold = 13
 	_assert(g.can_learn_tree_talent("peon_adaptable") == false, "tree: adaptable blocked by level")
 	g.level = 3
 	_assert(g.can_learn_tree_talent("peon_adaptable") == true, "tree: adaptable available at level 3 with prereq and gold")
@@ -4560,7 +4558,7 @@ func _test_talent_tree_p1() -> void:
 	_assert(absf(float(g.aptitude.get("melee", 0.0)) - apt_before - 1.15) < 0.001, "tree: adaptable boosts aptitude gain by 15%")
 	_assert(g.can_learn_tree_talent("warrior_fierce") == false, "tree: peon cannot learn warrior node")
 	var old_max: int = g.max_hp
-	g.personal_gold = 5
+	g.personal_gold = 7
 	g.level = 3
 	_assert(g.learn_tree_talent("peon_resilient") == true, "tree: learn resilient")
 	_assert(g.max_hp >= old_max + 15, "tree: resilient adds HP")
@@ -4585,6 +4583,116 @@ func _test_talent_tree_p1() -> void:
 	var snap: Dictionary = g.make_snapshot()
 	_assert((snap.get("talent_tree", {}) as Dictionary).is_empty() and int(snap.get("personal_gold", -1)) == 0, "tree: snapshot stores tree and wallet")
 	g.free(); g_auto.free()
+
+
+func _test_p0_p1_world_sync() -> void:
+	var G = load("res://scripts/goblin.gd")
+	var E = load("res://scripts/enemy.gd")
+	var M = load("res://scripts/main.gd")
+	var Spawner = load("res://scripts/tactical/enemy_spawner.gd")
+	var TT = load("res://scripts/talent_trees.gd")
+	var Exp = load("res://scripts/expedition.gd")
+	# Кривая опыта: ранние уровни как раньше, после 5 — квадратичный хвост.
+	_assert(G.exp_curve(1) == 20 and G.exp_curve(5) == 80, "P1 exp curve: lvl 1-5 unchanged")
+	_assert(G.exp_curve(6) == 97 and G.exp_curve(10) == 205 and G.exp_curve(16) == 487, "P1 exp curve: quadratic tail after lvl 5")
+	# Все цены подняты + новые тиры 10-16.
+	_assert(TT.gold_cost("peon_quick_learner") == 7 and TT.gold_cost("warrior_fierce") == 7, "P1 prices: tier 2-3 = 7")
+	_assert(TT.gold_cost("warrior_reckless") == 13 and TT.gold_cost("warrior_cleave") == 21, "P1 prices: tier 4-7 = 13/21")
+	_assert(TT.gold_cost("warrior_bloodthirst") == 32 and TT.gold_cost("warrior_warlord") == 44, "P1 prices: tier 8-11 = 32/44")
+	_assert(TT.gold_cost("warrior_cruel") == 60 and TT.gold_cost("warrior_berserk_rage") == 80, "P1 prices: tier 12+ = 60/80")
+	_assert(TT.total_nodes(G.GoblinType.WARRIOR) == 14 and TT.total_nodes(G.GoblinType.GATHERER) == 13, "P1 tree: mastery branches added")
+	var gw = G.new()
+	gw.goblin_type = G.GoblinType.WARRIOR
+	gw._apply_type_base_stats()
+	gw.alive = true
+	gw.level = 10
+	gw.personal_gold = 100
+	gw.talent_tree["warrior_cleave"] = true
+	gw.talent_tree["warrior_retaliate"] = true
+	_assert(gw.can_learn_tree_talent("warrior_warlord") == true and gw.learn_tree_talent("warrior_warlord") == true, "P1 tree: lvl 10 mastery node learnable")
+	gw.level = 12
+	gw.personal_gold = 100
+	_assert(gw.can_learn_tree_talent("warrior_cruel") == true and gw.learn_tree_talent("warrior_cruel") == true, "P1 tree: lvl 12 mastery node learnable")
+	_assert(absf(gw.tree_fx("siege_dmg_mult") - 0.25) < 0.001 and gw.tree_fx("crit_chance") > 0.0, "P1 tree: mastery effects aggregated")
+	gw.free()
+	# Пеонские узлы после эволюции остаются в снимке, но не дают бонусов.
+	var gp = G.new()
+	gp.goblin_type = G.GoblinType.PEON
+	gp._apply_type_base_stats()
+	gp.alive = true
+	gp.talent_tree["peon_quick_learner"] = true
+	_assert(absf(gp.tree_fx("exp_mult") - 0.25) < 0.001 and gp.tree_learned_count() == 1, "P0 peon nodes: active for peon")
+	gp.goblin_type = G.GoblinType.WARRIOR
+	_assert(absf(gp.tree_fx("exp_mult")) < 0.001 and gp.tree_learned_count() == 0, "P0 peon nodes: inactive after evolution")
+	_assert(gp.tree_total_learned_count() == 1, "P0 peon nodes: kept in snapshot/state")
+	gp.free()
+	# Опыт за убийство делится между участниками, анти-оверлевел режет долю.
+	var e1 = E.new()
+	e1.enemy_type = E.EnemyType.RAT
+	e1.level = 2
+	e1.exp_reward = 100
+	var k = G.new(); k.goblin_type = G.GoblinType.WARRIOR; k._apply_type_base_stats(); k.level = 2; k.exp_to_next = 99999
+	var p = G.new(); p.goblin_type = G.GoblinType.WARRIOR; p._apply_type_base_stats(); p.level = 2; p.exp_to_next = 99999
+	e1.attack_participants[p.get_instance_id()] = p
+	e1._grant_death_exp(k)
+	_assert(k.exp_points == 50 and p.exp_points == 50, "P1 xp split: killer 50%, participant 50%")
+	e1.free()
+	var e2 = E.new()
+	e2.enemy_type = E.EnemyType.RAT
+	e2.level = 2
+	e2.exp_reward = 100
+	k.exp_points = 0
+	k.level = 12
+	e2._grant_death_exp(k)
+	_assert(k.exp_points <= 25 and k.exp_points >= 20, "P0 anti-overlevel: much higher goblin gets <=25% xp")
+	e2.free()
+	k.free(); p.free()
+	# P0: статы врага за уровень, пассивный опыт, кап волн, давление, логова, стражи.
+	var e3 = E.new()
+	e3.enemy_type = E.EnemyType.RAT
+	e3._apply_type_stats()
+	e3.level = 1
+	e3._recalc_stats()
+	var hp1: int = e3.max_hp
+	e3.level = 7
+	e3._recalc_stats()
+	_assert(e3.max_hp - hp1 == 20, "P0 enemy scale: multiplicative +5% HP/level")
+	var m = M.new()
+	m.world_pressure_level = 0
+	e3.lair_id = -1
+	e3.world = m
+	_assert(e3.passive_xp_amount() == 1, "P0 passive xp: always 1 per tick")
+	var r0: float = e3.passive_xp_rate()
+	m.world_pressure_level = 12
+	var r12: float = e3.passive_xp_rate()
+	_assert(r12 < r0 and e3.passive_xp_amount() == 1, "P0 passive xp: pressure speeds interval, not amount")
+	Spawner.configure(m, e3, 20)
+	_assert(e3.level_cap == 4, "P0 wave level_cap: P12 allows level 4")
+	m.world_pressure_level = 20
+	Spawner.configure(m, e3, 20)
+	_assert(e3.level_cap == 5, "P0 wave level_cap: P20 allows level 5")
+	m.world_pressure_level = 40
+	Spawner.configure(m, e3, 20)
+	_assert(e3.level_cap == 8, "P0 wave level_cap: P40 allows level 8")
+	m.world_pressure_level = 60
+	Spawner.configure(m, e3, 20)
+	_assert(e3.level_cap == 10, "P0 wave level_cap: P60 allows level 10")
+	_assert(absf(m.pressure_hp_mult(5) - 1.09) < 0.001 and absf(m.pressure_hp_mult(20) - 1.36) < 0.001, "P0 pressure multipliers: P20=1.36")
+	_assert(absf(m.pressure_hp_mult(60) - 1.96) < 0.001, "P0 pressure multipliers: P60=1.96")
+	_assert(Exp.GUARD_MAX_LEVEL == 7, "P0 guards: max level 7")
+	e3.level = 1
+	e3.exp_points = 0
+	e3.exp_to_next = 5
+	e3.level_cap = 5
+	e3.lair_id = 5
+	var L = load("res://scripts/lair.gd")
+	var lair = L.new()
+	lair.lair_id = 5
+	lair.world = m
+	m.enemies.append(e3)
+	lair.reinforce()
+	_assert(e3.level >= 2, "P0 lair reinforce: guards gain a level")
+	m.free(); e3.free(); lair.free()
 
 
 func _test_pause_and_reward_split() -> void:
@@ -5029,16 +5137,16 @@ func _test_survival_and_waves_p0() -> void:
 		if int(ge10.level) != 3:
 			frozen_ok = false
 	_assert(frozen_ok, "guards fix: no mid-fight rescale/heal while squad is within 350px of cage")
-	# Отряд ушёл далеко -> стражи подтягиваются к ceil(avg)+1 с капом 5.
+	# Отряд ушёл далеко -> стражи подтягиваются к ceil(avg)+1 с капом 7.
 	squad_lvl1.global_position = Vector2(6000, 6000)
 	squad_lvl3.global_position = Vector2(6200, 6000)
 	exp._guard_scale_timer = 0.0
 	exp._update_guard_pack(0.1)
 	var scaled_ok: bool = gstub.spawned_enemies.size() == 11
 	for ge11: Variant in gstub.spawned_enemies:
-		if int(ge11.level) != 5:
+		if int(ge11.level) != 6:
 			scaled_ok = false
-	_assert(scaled_ok, "guards fix: guards rescale to ceil(avg)+1 with cap 5 when squad is away")
+	_assert(scaled_ok, "guards fix: guards rescale to ceil(avg)+1 with cap 7 when squad is away")
 	squad_lvl1.level = 1
 	squad_lvl3.level = 3
 	squad_lvl1.global_position = Vector2.ZERO
@@ -5274,7 +5382,7 @@ func _test_survival_and_waves_p0() -> void:
 	_assert(b0 > b1 and b1 > 0.04 and b0 <= 0.141, "P0 tree: skill gold desire is gradient by deficit")
 	ga.personal_gold = 0
 	var best_aff: String = ga.best_tree_node_available()
-	ga.personal_gold = 5
+	ga.personal_gold = 7
 	var best_with_gold: String = ga.best_tree_node_available()
 	_assert(best_aff != "" and best_with_gold != "" and ga.can_learn_tree_talent(best_with_gold), "P0 tree: auto-pick prefers an affordable node")
 	ga.free()

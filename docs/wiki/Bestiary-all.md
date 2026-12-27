@@ -22,8 +22,8 @@
 | T6 | dark_forest | [Гнилой энтинг](bestiary/enemy_rot_sapling.md) | контроллер | нет |
 | T6 | meadow | [Заросший тролль](bestiary/enemy_moss_troll.md) | регенерирующий танк | нет |
 | T7 | rocky_ridge, dark_forest, bog | [Громила](bestiary/enemy_brute.md) | брут | да |
-| T7 | dark_forest | [Друид-отступник](bestiary/enemy_fallen_druid.md) | кастер | нет |
-| T7 | meadow | [Падший рыцарь-труп](bestiary/enemy_fallen_knight.md) | тяжёлая пехота | нет |
+| T7 | dark_forest | [Друид-отступник](bestiary/enemy_fallen_druid.md) | элитный босс | нет |
+| T7 | meadow | [Падший рыцарь-труп](bestiary/enemy_fallen_knight.md) | элитный босс | нет |
 | T8 | meadow | [Голиаф-улитка](bestiary/enemy_goliath_snail.md) | осадный босс | нет |
 | T8 | bog | [Костяной дракончик болот](bestiary/enemy_bone_dragonkin.md) | элитный босс | нет |
 | T9 | dark_forest | [Король пауков](bestiary/enemy_crowned_spider.md) | босс | нет |

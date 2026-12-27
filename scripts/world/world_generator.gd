@@ -55,7 +55,7 @@ func generate() -> void:
 		{"type": "bandit_camp", "biomes": ["dark_forest", "old_road"]},
 		{"type": "brute_den", "biomes": ["rocky_ridge"]},
 	]
-	var count: int = mini(10, 5 + int(round((_world_scale() - 1.0) * 5.0)))
+	var count: int = mini(14, 5 + int(round((_world_scale() - 1.0) * 5.0)))
 	for i in range(count):
 		var t: float = 0.20 + 0.68 * (float(i) / float(maxi(1, count - 1)))
 		var def: Dictionary = lair_defs[i % lair_defs.size()]
@@ -197,6 +197,9 @@ func _spawn_villages() -> void:
 		{"type": "old_road", "rich": true, "peasants": 5, "t": 0.62},
 		{"type": "dark_forest", "rich": false, "peasants": 3, "t": 0.80},
 	]
+	# P0: на большой карте (160×120+) добавляем пятую деревню в топь.
+	if _world_scale() >= 2.0:
+		defs.append({"type": "bog", "rich": false, "peasants": 3, "t": 0.70})
 	for i in range(defs.size()):
 		var d: Dictionary = defs[i]
 		var placed: bool = _try_place_village(i, str(d["type"]), bool(d["rich"]), int(d["peasants"]), float(d["t"]))

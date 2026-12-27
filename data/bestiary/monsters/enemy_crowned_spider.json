@@ -24,14 +24,14 @@
     "needs_decision"
   ],
   "description_ru": "Король пауков: босс-засадник тёмного леса с паутиной-замедлением, высокой броней и скоростью; призыв паучат в v2.",
-  "design_notes_ru": "T9 босс: 170 HP/24 dmg/броня 4/pen 4/скорость 78. Решение по ассету требует подтверждения: T9 Король пауков (dark_forest) или переназначить на Топь T3 Грязекраб (bog_t3_3, отдельный ассет позже).",
+  "design_notes_ru": "T9 уникальный босс-засадник: 340 HP/36 dmg/броня 4/pen 4/скорость 78 (×2 HP и ×1.5 урона); паутина замедляет, призыв паучат в v2. Ассет требует решения T9 Король пауков / T3 Грязекраб.",
   "stats": {
-    "base_hp": 158,
+    "base_hp": 328,
     "strength": 12,
     "agility": 10,
     "armor": 4,
     "armor_pen": 4,
-    "base_dmg": 18,
+    "base_dmg": 30,
     "base_speed": 68,
     "base_cooldown": 1.2,
     "attack_range": 18,
@@ -74,7 +74,7 @@
     ],
     "biome_inhabitant": false,
     "boss": true,
-    "notes": "Только тёмный лес: «паучья бездна», уникальный POI-страж (role=guard, boss_poi), P64+; никогда в волны."
+    "notes": "Только тёмный лес: уникальный POI-босс «паучья бездна» (role=guard, boss_poi), P64+; никогда в волны."
   },
   "assets": {
     "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider",

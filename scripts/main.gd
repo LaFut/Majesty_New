@@ -30,6 +30,7 @@ const Expedition = preload("res://scripts/expedition.gd")
 const Generator = preload("res://scripts/world/world_generator.gd")
 const EnemySpawner = preload("res://scripts/tactical/enemy_spawner.gd")
 const RegionLoader = preload("res://scripts/tactical/region_loader.gd")
+const TalentTreesScript = preload("res://scripts/talent_trees.gd")
 var mission: Mission
 var expedition = null
 var paused: bool = false
@@ -39,8 +40,8 @@ var last_lose_reason: String = ""
 var _king_defense_incident_cd: float = 0.0
 signal mission_finished(result: Result)
 
-@export var map_width: int = 112
-@export var map_height: int = 84
+@export var map_width: int = 160
+@export var map_height: int = 120
 @export var tile_size: int = 32
 @export var start_seed: int = 0 # 0 = случайный сид; ненулевой — детерминированная карта (для слепых прогонов)
 
@@ -97,7 +98,7 @@ var _camp_distance_ref: float = 0.0
 const BASE_GLOBAL_AUTO_ENEMY_CAP: int = 48
 const ENEMY_THINK_BUDGET_PER_FRAME: int = 8
 # P1: резерв глобального капа под волны давления (не-pressure спавны его не занимают).
-const PRESSURE_RESERVE_SLOTS: int = 20
+const PRESSURE_RESERVE_SLOTS: int = 28
 # P0: флаг разведки — минимальная дистанция от короля и срок жизни.
 const EXPLORE_MIN_KING_DIST: float = 240.0
 const EXPLORE_FLAG_LIFETIME: float = 45.0
@@ -486,6 +487,13 @@ func _build_live_payload(is_final: bool, reason: String) -> Dictionary:
 			"str_growth": int(g.str_growth) if "str_growth" in g else 0,
 			"agi_growth": int(g.agi_growth) if "agi_growth" in g else 0,
 			"aptitude": (g.aptitude as Dictionary).duplicate(true) if "aptitude" in g else {},
+			"tree_learned": int(g.tree_learned_count()) if g.has_method("tree_learned_count") else 0,
+			"tree_learned_total": int(g.tree_total_learned_count()) if g.has_method("tree_total_learned_count") else 0,
+			"tree_total_nodes": int(TalentTreesScript.total_nodes(int(g.goblin_type))) if "goblin_type" in g else 0,
+			"tree_maxed": bool(g.tree_maxed()) if g.has_method("tree_maxed") else false,
+			"talent_tree": (g.talent_tree as Dictionary).keys() if "talent_tree" in g else [],
+			"exp_points": int(g.exp_points) if "exp_points" in g else 0,
+			"exp_to_next": int(g.exp_to_next) if "exp_to_next" in g else 0,
 		})
 	var map_ok: bool = map != null and is_instance_valid(map)
 	var seed_val: int = int(map.map_seed) if map_ok else int(start_seed)
@@ -528,6 +536,9 @@ func _build_live_payload(is_final: bool, reason: String) -> Dictionary:
 		"goblins_alive": get_goblins().size(),
 		"enemies_alive": get_enemies().size(),
 		"gold": int(gold),
+		"king_hp": int(king.hp) if king != null and is_instance_valid(king) else 0,
+		"king_max_hp": int(king.max_hp) if king != null and is_instance_valid(king) and "max_hp" in king else 0,
+		"world_pressure_level": int(world_pressure_level),
 		"phase": str(phase),
 		"final_reason": reason,
 		"counters": sim_stats.duplicate(true),
@@ -602,7 +613,7 @@ func get_ai_config() -> Dictionary:
 		},
 		"economy": {"start_gold": START_GOLD, "start_explore_reward_gold": 7, "start_explore_reward_exp": 14,
 			"explore_min_king_dist": EXPLORE_MIN_KING_DIST, "explore_flag_lifetime": EXPLORE_FLAG_LIFETIME},
-		"pressure": {"interval": _pressure_interval, "wave_min": 5, "wave_max": 9, "spawn_dist_min": 240.0, "spawn_dist_max": 420.0, "reserve_slots": PRESSURE_RESERVE_SLOTS, "hunter_fraction": 1.0, "hunter_max": 9, "ranged_max": 3, "brute_min_level": 2, "brute_chance": 0.30},
+		"pressure": {"interval": _pressure_interval, "wave_min": 5, "wave_max": 14, "spawn_dist_min": 240.0, "spawn_dist_max": 420.0, "reserve_slots": PRESSURE_RESERVE_SLOTS, "hunter_fraction": 1.0, "hunter_max": 14, "ranged_max": 3, "brute_min_level": 2, "brute_chance": 0.30},
 		"lairs": Lair.get_config_all(),
 		"camp": Camp.get_config_all(),
 		"global_auto_enemy_cap": global_auto_enemy_cap(),
@@ -1422,8 +1433,8 @@ func _punitive_status_text() -> String:
 func pressure_hp_mult(level: int) -> float:
 	if level <= 0:
 		return 1.0
-	# Смягчённый рост HP врагов под давлением (P1: 0.025 -> 0.018), чтобы длинные прогоны не вымирали.
-	return 1.0 + minf(float(level) * 0.018, 1.2)
+	# P0: до P40 — прежний рост 1.8%/уровень; после P40 — мягкий хвост 1.2%/уровень (до 2.44).
+	return 1.0 + minf(0.018 * float(level), 0.72) + minf(0.012 * maxf(float(level - 40), 0.0), 0.72)
 
 
 func _spawn_enemy(type: Enemy.EnemyType, pos: Vector2) -> Enemy:
@@ -2055,8 +2066,8 @@ func _update_world_pressure(delta: float) -> void:
 		_distance_progress += moved
 	_last_king_pos = king.global_position
 	_pressure_timer += delta
-	# Долгий прогон: интервал плавно растёт, чтобы давление не захлёстывало за час
-	var interval := _pressure_interval + minf(40.0, float(world_pressure_level) * 2.0)
+	# Долгий прогон: интервал плавно растёт, чтобы давление не захлёстывало; после P60 замедляется.
+	var interval := _pressure_interval + minf(40.0, float(world_pressure_level) * 2.0) + minf(30.0, maxf(0.0, float(world_pressure_level - 60)) * 0.5)
 	if king.has_target and king.can_move():
 		interval += 10.0
 	if _pressure_timer < interval:
@@ -2161,13 +2172,13 @@ func _world_scale() -> float:
 	return maxf(maxf(1.0, float(map.map_width) / 64.0), float(map.map_height) / 48.0)
 
 func global_auto_enemy_cap() -> int:
-	# Для часового прогона и выросшей карты: кап растёт с давлением и площадью, но ограничен для FPS
-	var from_pressure: int = mini(48, world_pressure_level)
-	var from_map: int = int(round((_world_scale() - 1.0) * 24.0))
+	# P0/P1: кап растёт с давлением (до +64) и площадью карты; потолок 160 для FPS.
+	var from_pressure: int = mini(64, world_pressure_level)
+	var from_map: int = int(round((_world_scale() - 1.0) * 32.0))
 	var cap: int = BASE_GLOBAL_AUTO_ENEMY_CAP + from_pressure + from_map
 	if _world_scale() >= 1.5:
 		cap = int(ceil(float(cap) * 1.25))
-	return mini(140, cap)
+	return mini(160, cap)
 
 func _can_auto_spawn_enemy(allow_reserve: bool = false) -> bool:
 	var cap: int = global_auto_enemy_cap()
@@ -2340,7 +2351,7 @@ func _spawn_pressure_wave() -> void:
 		inc_stat("global_cap_blocked")
 		record_world_event("global_cap_blocked", {"enemies": get_enemies().size(), "cap": global_auto_enemy_cap(), "source": "pressure"})
 		return
-	var n: int = clampi(5 + int(float(world_pressure_level) * 1.0), 5, 9)
+	var n: int = 5 + mini(int(world_pressure_level), 4) + mini(5, int(maxi(0, int(world_pressure_level) - 4) / 5))
 	var anchor: Vector2 = _find_pressure_spawn_pos()
 	if anchor == Vector2.ZERO:
 		record_world_event("pressure_wave_spawned", {"level": world_pressure_level, "count": 0, "reason": "no_spawn_pos"})
@@ -2355,9 +2366,9 @@ func _spawn_pressure_wave() -> void:
 	}
 	var pool: Array = pools.get(biome, pools["meadow"])
 	var non_rat_needed: int = int(ceil(float(n) * 0.5))
-	var hunter_cap: int = clampi(int(ceil(float(n) * 1.0)), 1, 9)
+	var hunter_cap: int = clampi(int(ceil(float(n) * 1.0)), 1, 14)
 	var ranged_cap: int = 3
-	var start_lv: int = clampi(1 + int(world_pressure_level / 2), 1, 7)
+	var start_lv: int = clampi(1 + int(world_pressure_level / 2), 1, 12)
 	var spawned_meta: Array = []
 	var biome_counts: Dictionary = {}
 	var hunters_assigned: int = 0
@@ -2412,8 +2423,8 @@ func _spawn_pressure_wave() -> void:
 		e._counted_engage = false
 		inc_stat("pressure_wave_enemies")
 		biome_counts[biome] = int(biome_counts.get(biome, 0)) + 1
-		spawned_meta.append({"type": str(Enemy.EnemyType.keys()[int(t)]), "biome": biome, "x": p.x, "y": p.y, "level": start_lv, "hunter": is_hunter})
-	record_world_event("pressure_wave_spawned", {"level": world_pressure_level, "count": spawned_meta.size(), "biomes": biome_counts, "spawned": spawned_meta, "anchor_x": anchor.x, "anchor_y": anchor.y, "hunters": hunters_assigned, "ranged": ranged_assigned})
+		spawned_meta.append({"type": str(Enemy.EnemyType.keys()[int(t)]), "biome": biome, "x": p.x, "y": p.y, "level": start_lv, "actual_level": int(e.level), "hunter": is_hunter})
+	record_world_event("pressure_wave_spawned", {"level": world_pressure_level, "count": spawned_meta.size(), "biomes": biome_counts, "spawned": spawned_meta, "anchor_x": anchor.x, "anchor_y": anchor.y, "hunters": hunters_assigned, "ranged": ranged_assigned, "level_cap": int(EnemySpawner.wave_level_cap(int(world_pressure_level))), "wave_size_requested": n})
 
 func _find_pressure_spawn_pos() -> Vector2:
 	if king == null or not is_instance_valid(king) or map == null:
@@ -3308,6 +3319,8 @@ func free_sally_slots(lair: Node, mode: String = "promote") -> int:
 		if ("role" in e) and str(e.role) == "sally" and ("alive" in e) and bool(e.alive):
 			active_sallies += 1
 	var active_limit: int = 3 if mode == "revenge" else 2
+	if world_pressure_level >= 30:
+		active_limit += 1
 	return maxi(0, active_limit - active_sallies)
 
 func promote_lair_sally(lair: Node, min_count: int = 0, mode: String = "promote") -> bool:

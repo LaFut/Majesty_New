@@ -22,14 +22,14 @@
     "meadow"
   ],
   "description_ru": "Голиаф-улитка лугов: осадный босс-стена с огромным запасом HP, слизью-замедлением и медленным давлением.",
-  "design_notes_ru": "T8 танк-стена: 140 HP/18 dmg/броня 3/скорость 30 — осадный POI-страж, а не преследователь. Ассет доработать.",
+  "design_notes_ru": "T8 осадный уникальный босс: 260 HP/27 dmg/броня 3/скорость 30 (×2.5 HP и ×1.5 урона) — POI-страж, а не преследователь; кислотная дорожка в v2.",
   "stats": {
-    "base_hp": 130,
+    "base_hp": 250,
     "strength": 10,
     "agility": 1,
     "armor": 3,
     "armor_pen": 0,
-    "base_dmg": 13,
+    "base_dmg": 22,
     "base_speed": 29,
     "base_cooldown": 1.72,
     "attack_range": 26,
@@ -72,7 +72,7 @@
     ],
     "biome_inhabitant": false,
     "boss": true,
-    "notes": "Только луга: уникальный POI-страж (role=guard, boss_poi), событие; не в волны; можно обойти (аггро 180, лиж 200)."
+    "notes": "Только луга: уникальный POI-босс «ракушечная впадина» (role=guard, boss_poi), не в волны; можно обойти (аггро 180, лиж 200)."
   },
   "assets": {
     "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail",

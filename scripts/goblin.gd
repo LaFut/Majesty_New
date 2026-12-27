@@ -226,6 +226,24 @@ const TALENT_BRANCHES := {
 		],
 	},
 }
+# P1: старые общие ветки свёрнуты в дерево; таблица ниже — только legacy-эффекты для старых снимков.
+const LEGACY_TALENT_FX := {
+	"warrior_hard_hit": {"dmg_mult": 0.20},
+	"warrior_crit": {"crit_chance": 0.15},
+	"warrior_berserk": {"low_hp_dmg_mult": 0.30},
+	"carrier_broad_shoulders": {"carry_recover_mult": 0.25},
+	"carrier_tireless": {"carry_drain_mult": -0.30},
+	"carrier_iron_grip": {"carry_motivation_floor": 10.0},
+	"scout_light_step": {"speed_mult": 0.15, "leash_flat": 80.0},
+	"scout_keen_eye": {"gather_gold_mult": 0.25, "gather_exp_mult": 0.25, "gold_pickup_exp_mult": 0.25, "leash_flat": 60.0},
+	"scout_shadow": {"speed_mult": 0.20, "flee_dr": 0.20, "leash_flat": 100.0},
+	"siege_ram": {"siege_dmg_mult": 0.25},
+	"siege_shield_wall": {"hp_mult": 0.15, "armor": 1},
+	"siege_unbreakable": {"siege_no_flee": 1.0},
+	"survivor_tough_skin": {"hp_flat": 10.0, "armor": 1},
+	"survivor_fast_regen": {"regen_mult": 0.50},
+	"survivor_veteran": {"hp_mult": 0.15, "dmg_mult": 0.15},
+}
 var action_history: Dictionary = {}
 var talents: Array[String] = []
 var talent_branch: String = ""
@@ -233,6 +251,8 @@ var armor_bonus: int = 0
 # P1: дерево навыков по типу гоблина (ручное изучение за очки навыков).
 var skill_points: int = 0
 var talent_tree: Dictionary = {}
+var _xp_frac: float = 0.0
+var xp_curve_version: int = 2
 var armor_pierce: int = 0
 var _tree_kill_stacks: int = 0
 var _tree_kill_timer: float = 0.0
@@ -824,20 +844,7 @@ func _recalc_stats() -> void:
 	var dmg_mult_t: float = 1.0
 	var speed_mult_t: float = spec_speed_mult
 	armor_bonus = spec_armor_bonus
-	if _has_talent("survivor_tough_skin"):
-		hp_flat += 10.0
-		armor_bonus += 1
-	if _has_talent("siege_shield_wall"):
-		hp_mult_t *= 1.15
-		armor_bonus += 1
-	if _has_talent("survivor_veteran"):
-		hp_mult_t *= 1.15
-		dmg_mult_t *= 1.15
-	if _has_talent("scout_light_step"):
-		speed_mult_t *= 1.15
-	if _has_talent("scout_shadow"):
-		speed_mult_t *= 1.20
-	# P1: эффекты дерева навыков (аддитивно к старым талантам).
+	# P1: эффекты дерева + legacy-талантов через tree_fx (единый расчёт).
 	hp_flat += tree_fx("hp_flat")
 	hp_mult_t *= 1.0 + tree_fx("hp_mult")
 	dmg_mult_t *= 1.0 + tree_fx("dmg_mult")
@@ -849,7 +856,12 @@ func _recalc_stats() -> void:
 	move_speed = (base_speed + agility * 1.8 + (level - 1) * 1.0) * speed_mult_t
 	attack_cooldown = maxf(0.35, 0.9 - agility * 0.03 - (level - 1) * 0.02)
 	attack_range = base_attack_range * spec_range_mult * (1.0 + tree_fx("range_mult"))
-	exp_to_next = 20 + (level - 1) * 15
+	exp_to_next = exp_curve(level)
+
+static func exp_curve(lvl: int) -> int:
+	# P1: ранние уровни (1–5) не меняются; после 5 — квадратичный хвост, чтобы отряд не убегал от мира.
+	var over: int = maxi(0, lvl - 5)
+	return 20 + (lvl - 1) * 15 + 2 * over * over
 
 func _has_talent(id: String) -> bool:
 	return talents.has(id)
@@ -863,10 +875,20 @@ func talent_tree_data() -> Dictionary:
 	return TalentTreesScript.tree_for_type(int(goblin_type))
 
 func tree_has(node_id: String) -> bool:
+	# Активен только узел, принадлежащий текущему типу (пеонские после эволюции не действуют).
+	return talent_tree.has(node_id) and bool(talent_tree[node_id]) and TalentTreesScript.node_belongs_to_type(node_id, int(goblin_type))
+
+func tree_has_any(node_id: String) -> bool:
 	return talent_tree.has(node_id) and bool(talent_tree[node_id])
 
 func tree_fx(key: String) -> float:
-	return TalentTreesScript.aggregate(talent_tree, key)
+	# Пеонские узлы сохраняются в снимке после эволюции, но не дают бонусов не-пеонам.
+	var total: float = TalentTreesScript.aggregate(talent_tree, key, int(goblin_type))
+	for id: Variant in talents:
+		var legacy: Dictionary = LEGACY_TALENT_FX.get(str(id), {})
+		if legacy.has(key):
+			total += float(legacy[key])
+	return total
 
 func tree_has_flag(node_id: String) -> bool:
 	return tree_has(node_id)
@@ -914,12 +936,18 @@ func learn_tree_talent(node_id: String) -> bool:
 	return true
 
 func reset_talent_tree(cost_gold: int = 10) -> bool:
-	if talent_tree.is_empty():
+	var active: Array = []
+	for id_v: Variant in talent_tree.keys():
+		if bool(talent_tree[id_v]) and TalentTreesScript.node_belongs_to_type(str(id_v), int(goblin_type)):
+			active.append(str(id_v))
+	if active.is_empty():
 		return false
 	if personal_gold < cost_gold:
 		return false
 	personal_gold -= cost_gold
-	talent_tree.clear()
+	# Чистим только узлы текущего типа; пеонские узлы остаются в снимке как неактивные.
+	for id_v2: Variant in active:
+		talent_tree.erase(id_v2)
 	_recalc_stats()
 	hp = mini(hp, max_hp)
 	if world != null and world.has_method("inc_stat"):
@@ -1005,7 +1033,7 @@ func tree_node_preference(node_id: String) -> float:
 		# чтобы плоские бонусы не перевешивали процентные в десятки раз.
 		var val: float = absf(float(fx[key])) / float(TREE_FX_SCALE.get(str(key), 1.0))
 		match str(key):
-			"dmg_mult", "crit_chance", "crit_extra_mult", "cleave", "bloodthirst", "low_hp_dmg_mult", "armor_pierce", "defend_dmg_mult", "range_mult":
+			"dmg_mult", "crit_chance", "crit_extra_mult", "cleave", "bloodthirst", "low_hp_dmg_mult", "armor_pierce", "defend_dmg_mult", "range_mult", "siege_dmg_mult":
 				score += val * w_off
 			"hp_flat", "hp_mult", "armor", "low_hp_dr", "high_hp_dr", "dmg_taken_mult", "dodge_chance", "no_flee_low":
 				score += val * w_def
@@ -1023,7 +1051,9 @@ func tree_node_preference(node_id: String) -> float:
 				score += val * 0.5
 	# Небольшая добавка за ветку, соответствующую типу (чтобы не распыляться).
 	var br: String = TalentTreesScript.node_branch_id(node_id)
-	if goblin_type == GoblinType.WARRIOR and br in ["strength", "defense", "tactics"]:
+	if br == "mastery":
+		score += 0.12
+	elif goblin_type == GoblinType.WARRIOR and br in ["strength", "defense", "tactics"]:
 		score += 0.10
 	elif goblin_type == GoblinType.CARRIER and br in ["wall", "logistics"]:
 		score += 0.10
@@ -1092,9 +1122,20 @@ func _tree_think(delta: float) -> void:
 func tree_learned_count() -> int:
 	var n: int = 0
 	for id: Variant in talent_tree.keys():
+		if bool(talent_tree[id]) and TalentTreesScript.node_belongs_to_type(str(id), int(goblin_type)):
+			n += 1
+	return n
+
+func tree_total_learned_count() -> int:
+	# Все изученные узлы, включая неактивные пеонские после эволюции (для телеметрии).
+	var n: int = 0
+	for id: Variant in talent_tree.keys():
 		if bool(talent_tree[id]):
 			n += 1
 	return n
+
+func tree_maxed() -> bool:
+	return tree_learned_count() >= TalentTreesScript.total_nodes(int(goblin_type))
 
 func tree_progress_text() -> String:
 	return "%d/%d" % [tree_learned_count(), TalentTreesScript.total_nodes(int(goblin_type))]
@@ -1353,33 +1394,8 @@ func _pick_talent_branch() -> String:
 	return "survivor"
 
 func _maybe_pick_talent() -> bool:
-	if not alive:
-		return false
-	var next_index: int = talents.size()
-	if next_index >= 3:
-		return false
-	if level < (next_index + 1) * 3:
-		return false
-	var branch: String = _pick_talent_branch()
-	var list: Array = TALENT_BRANCHES[branch]["talents"]
-	var t: Dictionary = list[next_index]
-	var cost: int = int(t["cost"])
-	if personal_gold < cost:
-		return false
-	personal_gold -= cost
-	talent_branch = branch
-	talents.append(str(t["id"]))
-	if next_index >= 1 and world != null and world.has_method("inc_stat"):
-		world.inc_stat("talent_tier_2_picked")
-	var old_max: int = max_hp
-	_recalc_stats()
-	hp = mini(max_hp, hp + maxi(0, max_hp - old_max))
-	if world != null and world.has_method("inc_stat"):
-		world.inc_stat("talent_picked")
-	if world != null and world.has_method("record_world_event"):
-		world.record_world_event("talent_picked", {"goblin": goblin_name, "branch": branch, "talent": str(t["id"]), "cost": cost, "level": level, "personal_gold": personal_gold})
-	_log("TALENT %s branch=%s cost=%d wallet=%d" % [str(t["id"]), branch, cost, personal_gold])
-	return true
+	# Legacy-ветки свёрнуты в дерево: новые старые таланты не выдаются.
+	return false
 
 func make_snapshot() -> Dictionary:
 	return {
@@ -1400,6 +1416,8 @@ func make_snapshot() -> Dictionary:
 		"talent_branch": talent_branch,
 		"skill_points": skill_points,
 		"talent_tree": talent_tree.duplicate(true),
+		"xp_curve_version": xp_curve_version,
+		"xp_frac": _xp_frac,
 		"personal_gold": personal_gold,
 		"stones": stones,
 		"action_history": action_history.duplicate(true),
@@ -1441,6 +1459,8 @@ func apply_snapshot(snap: Dictionary) -> void:
 		for tk: Variant in (tt_src as Dictionary).keys():
 			if bool((tt_src as Dictionary)[tk]):
 				talent_tree[str(tk)] = true
+	_xp_frac = float(snap.get("xp_frac", 0.0))
+	xp_curve_version = int(snap.get("xp_curve_version", 1))
 	specialization = str(snap.get("specialization", ""))
 	str_growth = int(snap.get("str_growth", 0))
 	agi_growth = int(snap.get("agi_growth", 0))
@@ -1454,6 +1474,11 @@ func apply_snapshot(snap: Dictionary) -> void:
 	action_history = (hist_src as Dictionary).duplicate(true) if hist_src is Dictionary else {}
 	is_leader = bool(snap.get("is_leader", false))
 	_recalc_stats()
+	# Миграция старых снимков на новую кривую опыта: не даём мгновенный multi-level.
+	if xp_curve_version < 2:
+		exp_points = clampi(exp_points, 0, maxi(0, exp_to_next - 1))
+		xp_curve_version = 2
+		_xp_frac = 0.0
 	hp = max_hp
 	carry_motivation = 100.0
 	_morale = 1.0
@@ -1488,33 +1513,53 @@ func _talent_names_ru() -> String:
 		for t: Variant in TALENT_BRANCHES[branch_key]["talents"]:
 			if talents.has(str(t["id"])):
 				out.append(str(t["name"]))
-	return ", ".join(out)
+	return "Старые таланты (наследие): " + ", ".join(out)
 
-func gain_exp(amount: int) -> void:
+func _xp_level_factor() -> float:
+	# P0/P1: анти-оверлевел для всех источников XP. Уровни <=5 и P<6 не затрагиваются.
+	if level <= 5 or world == null or not ("world_pressure_level" in world):
+		return 1.0
+	var p_lvl: int = int(world.world_pressure_level)
+	if p_lvl < 6:
+		return 1.0
+	var frontier: int = 5 + int((p_lvl - 6) / 8)
+	var cut: float = 0.20 * float(maxi(0, level - frontier))
+	return maxf(0.25, 1.0 - cut)
+
+func gain_exp(amount: int, source: String = "") -> void:
+	var raw: float = 0.0
 	if amount > 0:
-		amount = maxi(1, int(round(float(amount) * (1.0 + tree_fx("exp_mult")))))
+		raw = float(amount) * (1.0 + tree_fx("exp_mult")) * _xp_level_factor()
+		_xp_frac += raw
+		var whole: int = int(floor(_xp_frac + 0.000001))
+		_xp_frac = maxf(0.0, _xp_frac - float(whole))
+		amount = whole
+		if amount <= 0:
+			if source != "" and world != null and world.has_method("inc_stat"):
+				world.inc_stat("goblin_xp_overlevel_cut", int(round(raw)))
+			return
+		if raw < float(amount) and source != "" and world != null and world.has_method("inc_stat"):
+			world.inc_stat("goblin_xp_overlevel_cut", 0)
 	exp_points += amount
+	if source != "" and world != null and world.has_method("inc_stat"):
+		world.inc_stat("goblin_xp_" + source, amount)
 	while exp_points >= exp_to_next:
 		exp_points -= exp_to_next
-		level_up()
+		level_up(source)
 
 func receive_bounty_reward(gold_amount: int, exp_amount: int, _kind: String = "") -> void:
 	var g_amt: int = maxi(0, gold_amount)
 	var e_amt: int = maxi(0, exp_amount)
-	if _has_talent("scout_keen_eye") and _kind == "explore":
-		g_amt = int(ceil(float(g_amt) * 1.25))
-		e_amt = int(ceil(float(e_amt) * 1.25))
 	if _kind in ["explore", "gold"]:
 		g_amt = int(ceil(float(g_amt) * (1.0 + tree_fx("gather_gold_mult"))))
 	if _kind in ["explore", "gold", "stone"]:
 		e_amt = int(ceil(float(e_amt) * (1.0 + tree_fx("gather_exp_mult"))))
 	personal_gold += g_amt
 	if e_amt > 0:
-		gain_exp(e_amt)
-	_maybe_pick_talent()
+		gain_exp(e_amt, "reward")
 	_log("REWARD kind=%s +%dg +%dexp wallet=%d" % [_kind, g_amt, e_amt, personal_gold])
 
-func level_up() -> void:
+func level_up(source: String = "") -> void:
 	level += 1
 	# Дифференцированный рост: ведущая склонность усиливает профильный стат (+2/+0),
 	# без явного перевеса — прежний сбалансированный рост (+1/+1).
@@ -1541,7 +1586,11 @@ func level_up() -> void:
 	_recalc_stats()
 	hp = min(max_hp, hp + (max_hp - old_max))
 	_maybe_specialize()
-	_maybe_pick_talent()
+	if world != null:
+		if world.has_method("inc_stat"):
+			world.inc_stat("goblin_level_up_count")
+		if world.has_method("record_world_event"):
+			world.record_world_event("goblin_level_up", {"name": goblin_name, "type": talent_tree_key(), "level": level, "source": source})
 
 func _process(delta: float) -> void:
 	if not alive:
@@ -1768,8 +1817,6 @@ func _update_passive_regen(delta: float) -> void:
 	if _regen_timer <= 0.0:
 		_regen_timer = 1.0
 		var heal_amt: float = float(maxi(1, int(ceil(max_hp * 0.04))))
-		if _has_talent("survivor_fast_regen"):
-			heal_amt *= 1.5
 		heal_amt *= 1.0 + tree_fx("regen_mult")
 		hp = mini(max_hp, hp + int(ceil(heal_amt)))
 
@@ -1810,8 +1857,7 @@ func _update_carry_motivation(delta: float) -> void:
 				drum_inf = maxf(drum_inf, 0.7)
 		drum_inf = maxf(drum_inf, 0.6)
 		_apply_drummer_aura(delta)
-	var motiv_recover_mult: float = 1.25 if _has_talent("carrier_broad_shoulders") else 1.0
-	motiv_recover_mult *= 1.0 + tree_fx("carry_recover_mult")
+	var motiv_recover_mult: float = 1.0 + tree_fx("carry_recover_mult")
 	if drum_inf > 0.01:
 		carry_motivation += drum_inf * delta * 18.0 * motiv_recover_mult
 	if goblin_type == GoblinType.PEON and drum_inf > 0.15:
@@ -1822,8 +1868,6 @@ func _update_carry_motivation(delta: float) -> void:
 		var drain_mult: float = 1.0
 		if world != null and world.has_method("get_carry_drain_multiplier"):
 			drain_mult = world.get_carry_drain_multiplier()
-		if _has_talent("carrier_tireless"):
-			drain_mult *= 0.70
 		drain_mult *= maxf(0.1, 1.0 + tree_fx("carry_drain_mult"))
 		carry_motivation -= delta * CARRY_DRAIN_PER_SEC * drain_mult
 		_add_aptitude("carry", delta * CARRY_APTITUDE_PER_SEC)
@@ -1836,8 +1880,6 @@ func _update_carry_motivation(delta: float) -> void:
 	carry_motivation = clampf(carry_motivation, 0.0, 100.0)
 	if state == State.CARRYING:
 		var floor_m: float = tree_fx("carry_motivation_floor")
-		if _has_talent("carrier_iron_grip"):
-			floor_m = maxf(floor_m, 10.0)
 		if floor_m > 0.0:
 			carry_motivation = maxf(carry_motivation, floor_m)
 
@@ -3126,7 +3168,7 @@ func _on_arrived() -> void:
 					if world != null and world.has_method("add_gold"):
 						world.add_gold(gold_amount - personal_share)
 					_add_aptitude("gather", GATHER_GOLD_APTITUDE)
-					gain_exp(10 if _has_talent("scout_keen_eye") else 8)
+					gain_exp(int(round(8.0 * (1.0 + tree_fx("gold_pickup_exp_mult")))), "gold")
 					_stat("gold_picked")
 					if personal_share > 0:
 						_stat("gold_personal_share", personal_share)
@@ -3156,13 +3198,7 @@ func _calc_outgoing_damage(target: Variant, base_dmg: int) -> int:
 		dmg *= VILLAGER_SHOUT_DAMAGE_MULT
 	if spec_low_hp_dmg_mult > 1.0 and float(hp) / float(maxi(1, max_hp)) < 0.50:
 		dmg *= spec_low_hp_dmg_mult
-	if _has_talent("warrior_hard_hit"):
-		dmg *= 1.20
-	if _has_talent("warrior_berserk") and float(hp) / float(maxi(1, max_hp)) < 0.40:
-		dmg *= 1.30
-	if _has_talent("warrior_crit") and randf() < 0.15:
-		dmg *= 2.0
-	# P1: эффекты дерева навыков.
+	# P1: эффекты дерева навыков (включая legacy-таланты через tree_fx).
 	var tree_crit: float = tree_fx("crit_chance")
 	if tree_crit > 0.0 and randf() < tree_crit:
 		dmg *= 2.0 + tree_fx("crit_extra_mult")
@@ -3176,8 +3212,9 @@ func _calc_outgoing_damage(target: Variant, base_dmg: int) -> int:
 		dmg *= 1.0 + defend_mult
 	dmg *= 1.0 + _tree_aura_dmg_bonus()
 	if target != null and is_instance_valid(target) and not ("enemy_type" in target) and not _is_hostile_human_target(target):
-		if _has_talent("siege_ram"):
-			dmg *= 1.25
+		var siege_mult: float = tree_fx("siege_dmg_mult")
+		if siege_mult > 0.0:
+			dmg *= 1.0 + siege_mult
 	return maxi(1, int(round(dmg)))
 
 func _tree_aura_dmg_bonus() -> float:
@@ -3434,8 +3471,6 @@ func _do_attack(delta: float) -> void:
 				if throw_killed:
 					_tree_on_kill()
 				_add_aptitude("ranged", THROW_APTITUDE + (THROW_KILL_APTITUDE if throw_killed else 0.0))
-				if not ("is_camp_vermin" in _attack_target and bool(_attack_target.is_camp_vermin)) and not _is_villager_target(_attack_target):
-					gain_exp(1)
 				_record_decision("attack_hit", "throw_hit", float(throw_dmg), _attack_target, {"kind":"stone","target_hp": int(_attack_target.hp) if ("hp" in _attack_target) else -1, "target_hp_max": int(_attack_target.max_hp) if ("max_hp" in _attack_target) else -1})
 		return
 	if d > attack_range:
@@ -3485,8 +3520,6 @@ func _do_attack(delta: float) -> void:
 					_tree_cleave((_attack_target as Node2D).global_position, melee_dmg, float(tree_fx("cleave_radius")), cleave_fx)
 				var melee_kind: String = "ranged" if attack_range > 60.0 else "melee"
 				_add_aptitude(melee_kind, MELEE_HIT_APTITUDE + (KILL_BONUS_APTITUDE if melee_killed else 0.0))
-				if not ("is_camp_vermin" in _attack_target and bool(_attack_target.is_camp_vermin)) and not _is_villager_target(_attack_target):
-					gain_exp(1) # small exp for using attack skill
 				_record_decision("attack_hit", "melee_hit", float(melee_dmg), _attack_target, {"kind":"melee","target_hp": int(_attack_target.hp) if ("hp" in _attack_target) else -1, "target_hp_max": int(_attack_target.max_hp) if ("max_hp" in _attack_target) else -1})
 
 func _tree_on_kill() -> void:
@@ -3528,8 +3561,6 @@ func take_damage(amount: int, _attacker: Node = null) -> void:
 		_log("DODGE")
 		return
 	var dmg_in: int = amount
-	if _has_talent("scout_shadow") and state == State.FLEEING:
-		dmg_in = int(ceil(float(dmg_in) * 0.80))
 	var hp_ratio_td: float = float(hp) / float(maxi(1, max_hp))
 	var taken_m: float = 1.0 + tree_fx("dmg_taken_mult")
 	if hp_ratio_td > 0.60:
@@ -4252,7 +4283,7 @@ func _should_flee() -> bool:
 	elif personality == "coward":
 		flee_hp += 0.05
 		morale_flee += 0.10
-	if _has_talent("siege_unbreakable") and hp_ratio > 0.20 and state == State.ATTACKING and _attack_target != null and is_instance_valid(_attack_target) and not ("enemy_type" in _attack_target) and not _is_villager_target(_attack_target):
+	if tree_fx("siege_no_flee") > 0.0 and hp_ratio > 0.20 and state == State.ATTACKING and _attack_target != null and is_instance_valid(_attack_target) and not ("enemy_type" in _attack_target) and not _is_villager_target(_attack_target):
 		return false
 	if state == State.CARRYING and tree_has("carrier_unyielding") and hp_ratio > 0.15:
 		return false
@@ -4496,12 +4527,7 @@ func _personal_leash() -> float:
 		base += 40.0
 	elif personality == "coward":
 		base -= 60.0
-	if _has_talent("scout_light_step"):
-		base += 80.0
-	if _has_talent("scout_keen_eye"):
-		base += 60.0
-	if _has_talent("scout_shadow"):
-		base += 100.0
+	base += tree_fx("leash_flat")
 	base += spec_leash_bonus
 	return maxf(80.0, base)
 
@@ -4522,7 +4548,7 @@ func _explore_eligible() -> float:
 	var br: float = _bravado_effective()
 	if goblin_type == GoblinType.WARRIOR and br > 0.2:
 		return 0.3 + 0.3 * br
-	if _has_talent("scout_light_step") or _has_talent("scout_keen_eye") or _has_talent("scout_shadow"):
+	if tree_fx("leash_flat") > 0.0 or tree_fx("gather_gold_mult") > 0.0:
 		return 0.6 + 0.3 * br
 	if level >= 2 and personality != "coward":
 		return 0.25 + 0.25 * br

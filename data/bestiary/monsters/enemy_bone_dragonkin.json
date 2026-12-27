@@ -24,14 +24,14 @@
     "bog"
   ],
   "description_ru": "Костяной дракончик болот: летающая элита-мини-босс с ядовитым дыханием (pen 3) и кайтом вокруг POI.",
-  "design_notes_ru": "T8 летающая элита: 104 HP/18 dmg/броня 2/pen 3/скорость 66; лиж 420 ограничивает кайт вокруг POI. Ассет доработать.",
+  "design_notes_ru": "T8 летающий уникальный босс: 260 HP/27 dmg/броня 2/pen 3/скорость 66 (×2.5 HP и ×1.5 урона); лиж 420 ограничивает кайт вокруг POI.",
   "stats": {
-    "base_hp": 96,
+    "base_hp": 252,
     "strength": 8,
     "agility": 6,
     "armor": 2,
     "armor_pen": 3,
-    "base_dmg": 14,
+    "base_dmg": 23,
     "base_speed": 60,
     "base_cooldown": 1.72,
     "attack_range": 150,
@@ -74,7 +74,7 @@
     ],
     "biome_inhabitant": false,
     "boss": true,
-    "notes": "Только топь: уникальный POI-страж (role=guard, boss_poi), событие; P52+, никогда в волнах/стартовой экспедиции."
+    "notes": "Только топь: уникальный POI-босс «болотное кладбище» (role=guard, boss_poi), не в волнах/стартовой экспедиции."
   },
   "assets": {
     "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin",

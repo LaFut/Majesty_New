@@ -22,14 +22,14 @@
     "apex_predator"
   ],
   "description_ru": "Кракен топей: апекс-босс болот, затаившийся в воде; хватает щупальцами, замедляет и наносит огромный урон.",
-  "design_notes_ru": "T10 апекс: 240 HP/34 dmg/броня 5/pen 4/скорость 32; при провале фокуса снижать dmg до 30, а не HP. Ассет доработать.",
+  "design_notes_ru": "T10 апекс-босс: 480 HP/51 dmg/броня 5/pen 4/скорость 32 (×2 HP и ×1.5 урона); хватка замедляет; утягивание/AoE в v2. При провале фокуса снижать dmg, а не HP.",
   "stats": {
-    "base_hp": 226,
+    "base_hp": 466,
     "strength": 14,
     "agility": 1,
     "armor": 5,
     "armor_pen": 4,
-    "base_dmg": 27,
+    "base_dmg": 44,
     "base_speed": 31,
     "base_cooldown": 1.52,
     "attack_range": 30,
@@ -72,7 +72,7 @@
     ],
     "biome_inhabitant": false,
     "boss": true,
-    "notes": "Только топь: «бездна», уникальный апекс-POI (role=guard, boss_poi), P64+; никогда в волны."
+    "notes": "Только топь: уникальный апекс-POI «сердце топей» (role=guard, boss_poi), P64+; никогда в волны."
   },
   "assets": {
     "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bog_kraken",

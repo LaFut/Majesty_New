@@ -13,6 +13,7 @@ const TREES := {
 				{"id": "peon_adaptable", "name": "Адаптивный", "level": 3, "cost": 1, "req": ["peon_quick_learner"], "desc": "+15% ко всем склонностям", "fx": {"aptitude_mult": 0.15}},
 				{"id": "peon_eager", "name": "Ретивый", "level": 5, "cost": 2, "req": ["peon_adaptable"], "desc": "+10% скорости, +5% урона", "fx": {"speed_mult": 0.10, "dmg_mult": 0.05}},
 				{"id": "peon_versatile", "name": "Разносторонний", "level": 8, "cost": 3, "req": ["peon_eager", "peon_survival_instinct", "peon_team_player"], "desc": "+10 HP, +5% урона/скорости, +10% опыта", "fx": {"hp_flat": 10.0, "dmg_mult": 0.05, "speed_mult": 0.05, "exp_mult": 0.10}},
+				{"id": "peon_chosen", "name": "Избранник", "level": 9, "cost": 3, "req": ["peon_versatile"], "desc": "+20% опыта, +10% к склонностям", "fx": {"exp_mult": 0.20, "aptitude_mult": 0.10}},
 			]},
 			{"id": "toughness", "name_ru": "Стойкость", "nodes": [
 				{"id": "peon_resilient", "name": "Живучий", "level": 3, "cost": 1, "req": [], "desc": "+15 HP, +1 броня", "fx": {"hp_flat": 15.0, "armor": 1}},
@@ -40,6 +41,12 @@ const TREES := {
 				{"id": "carrier_mule", "name": "Вьючный", "level": 4, "cost": 1, "req": ["carrier_steady_pace"], "desc": "+25% восстановления мотивации от еды/барабана", "fx": {"carry_recover_mult": 0.25}},
 				{"id": "carrier_iron_will", "name": "Железная воля", "level": 5, "cost": 2, "req": ["carrier_mule"], "desc": "Мотивация не падает ниже 15 при переноске", "fx": {"carry_motivation_floor": 15.0}},
 			]},
+			{"id": "mastery", "name_ru": "Мастерство", "nodes": [
+				{"id": "carrier_fortress", "name": "Крепость", "level": 10, "cost": 3, "req": ["carrier_last_stand"], "desc": "+25 HP, +2 брони, +10% урона", "fx": {"hp_flat": 25.0, "armor": 2, "dmg_mult": 0.10}},
+				{"id": "carrier_marathon", "name": "Марафон", "level": 12, "cost": 3, "req": ["carrier_fortress"], "desc": "−20% расход мотивации, +20% восстановления в ауре, +10% скорости", "fx": {"carry_drain_mult": -0.20, "carry_recover_mult": 0.20, "speed_mult": 0.10}},
+				{"id": "carrier_unstoppable", "name": "Несокрушимый", "level": 14, "cost": 3, "req": ["carrier_marathon"], "desc": "+20 HP, −20% урона при HP < 40%", "fx": {"hp_flat": 20.0, "low_hp_dr": 0.20}},
+				{"id": "carrier_titan", "name": "Титановая ноша", "level": 16, "cost": 3, "req": ["carrier_unstoppable"], "desc": "+30 HP, +2 брони, −15% расход мотивации", "fx": {"hp_flat": 30.0, "armor": 2, "carry_drain_mult": -0.15}},
+			]},
 		],
 	},
 	"warrior": {
@@ -61,6 +68,12 @@ const TREES := {
 				{"id": "warrior_intimidate", "name": "Устрашение", "level": 5, "cost": 2, "req": ["warrior_fierce", "warrior_tough"], "desc": "−10% урона по вам от врагов рядом (радиус 80 px)", "fx": {"dmg_taken_mult": -0.10}},
 				{"id": "warrior_intercept", "name": "Перехват", "level": 7, "cost": 2, "req": ["warrior_intimidate"], "desc": "+20% урона по врагам у короля", "fx": {"defend_dmg_mult": 0.20}},
 			]},
+			{"id": "mastery", "name_ru": "Мастерство", "nodes": [
+				{"id": "warrior_warlord", "name": "Закалённый рубака", "level": 10, "cost": 3, "req": ["warrior_cleave", "warrior_retaliate"], "desc": "+12% урона, +10% HP, +1 броня", "fx": {"dmg_mult": 0.12, "hp_mult": 0.10, "armor": 1}},
+				{"id": "warrior_cruel", "name": "Жестокий", "level": 12, "cost": 3, "req": ["warrior_warlord"], "desc": "15% шанс крита (×2.5), +25% урона по логовам", "fx": {"crit_chance": 0.15, "crit_extra_mult": 0.5, "siege_dmg_mult": 0.25}},
+				{"id": "warrior_berserk_rage", "name": "Ярость берсерка", "level": 14, "cost": 3, "req": ["warrior_cruel"], "desc": "HP < 50%: +20% урона, +10% скорости", "fx": {"low_hp_dmg_mult": 0.20, "speed_mult": 0.10}},
+				{"id": "warrior_legend", "name": "Военный вождь", "level": 16, "cost": 3, "req": ["warrior_berserk_rage"], "desc": "+15% урона, +20 HP, +20% регенерации", "fx": {"dmg_mult": 0.15, "hp_flat": 20.0, "regen_mult": 0.20}},
+			]},
 		],
 	},
 	"gatherer": {
@@ -80,6 +93,12 @@ const TREES := {
 				{"id": "gatherer_self_reliant", "name": "Самостоятельный", "level": 5, "cost": 2, "req": ["gatherer_keen_eye", "gatherer_nimble"], "desc": "+20 HP, +1 броня, +15% регенерации", "fx": {"hp_flat": 20.0, "armor": 1, "regen_mult": 0.15}},
 				{"id": "gatherer_evasive", "name": "Увертливый", "level": 7, "cost": 2, "req": ["gatherer_self_reliant"], "desc": "+25% шанс уклонения от атаки", "fx": {"dodge_chance": 0.25}},
 				{"id": "gatherer_resourceful", "name": "Находчивый", "level": 9, "cost": 3, "req": ["gatherer_treasure_sense", "gatherer_pathfinder", "gatherer_evasive"], "desc": "+40% золота, +30% скорости, +2 брони", "fx": {"gather_gold_mult": 0.40, "speed_mult": 0.30, "armor": 2}},
+			]},
+			{"id": "mastery", "name_ru": "Мастерство", "nodes": [
+				{"id": "gatherer_merchant", "name": "Торговец", "level": 10, "cost": 3, "req": ["gatherer_treasure_sense", "gatherer_pathfinder"], "desc": "+30% золота, +10% скорости", "fx": {"gather_gold_mult": 0.30, "speed_mult": 0.10}},
+				{"id": "gatherer_explorer", "name": "Исследователь", "level": 12, "cost": 3, "req": ["gatherer_merchant"], "desc": "+15% скорости, −20% урона при побеге, +20% опыта за сбор", "fx": {"speed_mult": 0.15, "flee_dr": 0.20, "gather_exp_mult": 0.20}},
+				{"id": "gatherer_golden_touch", "name": "Золотое касание", "level": 14, "cost": 3, "req": ["gatherer_explorer"], "desc": "+30% золота, +10 HP, +2 брони", "fx": {"gather_gold_mult": 0.30, "hp_flat": 10.0, "armor": 2}},
+				{"id": "gatherer_trail_master", "name": "Хозяин троп", "level": 16, "cost": 3, "req": ["gatherer_golden_touch"], "desc": "+15% скорости, +15% урона, +20% регенерации", "fx": {"speed_mult": 0.15, "dmg_mult": 0.15, "regen_mult": 0.20}},
 			]},
 		],
 	},
@@ -101,6 +120,12 @@ const TREES := {
 				{"id": "archer_covering_fire", "name": "Прикрывающий огонь", "level": 5, "cost": 2, "req": ["archer_precise", "archer_mobile"], "desc": "+15% урона", "fx": {"dmg_mult": 0.15}},
 				{"id": "archer_suppressive", "name": "Подавляющий огонь", "level": 7, "cost": 2, "req": ["archer_covering_fire"], "desc": "−15% скорости атаки врагам рядом (радим 100 px)", "fx": {"dmg_mult": 0.10}},
 			]},
+			{"id": "mastery", "name_ru": "Мастерство", "nodes": [
+				{"id": "archer_deadly", "name": "Смертоносный", "level": 10, "cost": 3, "req": ["archer_marksmanship"], "desc": "+15% урона, +10% шанс крита, +10 HP, +1 броня", "fx": {"dmg_mult": 0.15, "crit_chance": 0.10, "hp_flat": 10.0, "armor": 1}},
+				{"id": "archer_barrage", "name": "Шквал", "level": 12, "cost": 3, "req": ["archer_deadly"], "desc": "+15% урона, +10% дальности", "fx": {"dmg_mult": 0.15, "range_mult": 0.10}},
+				{"id": "archer_hunter", "name": "Охотник", "level": 14, "cost": 3, "req": ["archer_barrage"], "desc": "+20% дальности, +2 бронепробития, +20% регенерации", "fx": {"range_mult": 0.20, "armor_pierce": 2.0, "regen_mult": 0.20}},
+				{"id": "archer_death_shot", "name": "Смертельный выстрел", "level": 16, "cost": 3, "req": ["archer_hunter"], "desc": "+15% крита (×2.5), +10% урона, +20 HP", "fx": {"crit_chance": 0.15, "crit_extra_mult": 0.5, "dmg_mult": 0.10, "hp_flat": 20.0}},
+			]},
 		],
 	},
 	"drummer": {
@@ -120,6 +145,12 @@ const TREES := {
 			{"id": "team", "name_ru": "Команда", "nodes": [
 				{"id": "drummer_harmony", "name": "Гармония", "level": 5, "cost": 2, "req": ["drummer_inspiring", "drummer_hardy"], "desc": "+20% эффективности ауры", "fx": {"aura_power_mult": 0.20}},
 				{"id": "drummer_conductor", "name": "Дирижёр", "level": 7, "cost": 2, "req": ["drummer_harmony"], "desc": "+20% мотивации в ауре, +20% опыта союзникам", "fx": {"aura_motiv_mult": 0.20, "exp_mult": 0.10}},
+			]},
+			{"id": "mastery", "name_ru": "Мастерство", "nodes": [
+				{"id": "drummer_thunder_rhythm", "name": "Громовой ритм", "level": 10, "cost": 3, "req": ["drummer_unstoppable_march"], "desc": "+20% силы ауры", "fx": {"aura_power_mult": 0.20}},
+				{"id": "drummer_march", "name": "Марш", "level": 12, "cost": 3, "req": ["drummer_thunder_rhythm"], "desc": "+15% радиуса ауры", "fx": {"aura_radius_mult": 0.15}},
+				{"id": "drummer_warcry", "name": "Клич", "level": 14, "cost": 3, "req": ["drummer_march"], "desc": "+10% урона союзникам в ауре, +20% мотивации в ауре", "fx": {"aura_dmg_mult": 0.10, "aura_motiv_mult": 0.20}},
+				{"id": "drummer_legend", "name": "Легенда орды", "level": 16, "cost": 3, "req": ["drummer_warcry"], "desc": "+25% силы ауры, +20 HP, +1 броня", "fx": {"aura_power_mult": 0.25, "hp_flat": 20.0, "armor": 1}},
 			]},
 		],
 	},
@@ -178,23 +209,32 @@ static func node_cost(node_id: String) -> int:
 	return int(n.get("cost", 1))
 
 static func gold_cost(node_id: String) -> int:
-	# Стоимость изучения в личном золоте по тиру узла (P1: гоблины платят сами).
+	# P1: подняты все цены (5/10/16/24 -> 7/13/21/32) и добавлены тиры 10–16.
 	var n: Dictionary = node_by_id(node_id)
 	var lvl: int = int(n.get("level", 1))
 	if lvl <= 3:
-		return 5
+		return 7
 	if lvl <= 5:
-		return 10
+		return 13
 	if lvl <= 7:
-		return 16
-	return 24
+		return 21
+	if lvl <= 9:
+		return 32
+	if lvl <= 11:
+		return 44
+	if lvl <= 13:
+		return 60
+	return 80
 
-static func aggregate(learned: Dictionary, fx_key: String) -> float:
+static func aggregate(learned: Dictionary, fx_key: String, goblin_type: int = -1) -> float:
 	var total: float = 0.0
 	if learned.is_empty():
 		return 0.0
 	for id: Variant in learned.keys():
 		if not bool(learned[id]):
+			continue
+		# P0/P1: пеонские узлы сохраняются после эволюции, но не дают бонусов не-пеонам.
+		if goblin_type > 0 and str(id).begins_with("peon_"):
 			continue
 		var n: Dictionary = node_by_id(str(id))
 		if n.is_empty():

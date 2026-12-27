@@ -5,10 +5,10 @@ extends Control
 const UI = preload("res://scripts/ui_style.gd")
 const TalentTreesScript = preload("res://scripts/talent_trees.gd")
 
-const NODE_W := 156.0
+const NODE_W := 128.0
 const NODE_H := 44.0
-const COL_GAP := 18.0
-const ROW_GAP := 14.0
+const COL_GAP := 10.0
+const ROW_GAP := 12.0
 const PAD := 8.0
 
 var goblin: Node = null

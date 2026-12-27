@@ -225,6 +225,9 @@ var hunts_king: bool = false
 var _defender_idle_t: float = 0.0
 var _counted_engage: bool = false
 # P1: участники атаки (для деления награды между всеми, кто бил цель).
+var _hit_xp_total: int = 0
+var _hit_xp_by: Dictionary = {}
+var _regen_combat_timer: float = 0.0
 var attack_participants: Dictionary = {}
 
 func _apply_type_stats() -> void:
@@ -263,8 +266,10 @@ func _apply_type_stats() -> void:
 	_recalc_stats()
 
 func _recalc_stats() -> void:
-	var raw_hp: float = float(_base_max_hp + strength * 1 + (level - 1) * 2)
-	var raw_dmg: float = float(_base_attack_damage + int(floor(strength * 0.5)) + (level - 1))
+	# P0/P1: мультипликативный рост за уровень; уровень 1 совпадает с базовыми статами.
+	var lv1: int = level - 1
+	var raw_hp: float = float(_base_max_hp + strength + 2 * lv1) * (1.0 + 0.05 * float(lv1))
+	var raw_dmg: float = float(_base_attack_damage + int(floor(strength * 0.5)) + lv1) * (1.0 + 0.03 * float(lv1))
 	max_hp = maxi(1, int(round(raw_hp * maxf(0.05, hp_mult))))
 	attack_damage = maxi(1, int(round(raw_dmg * maxf(0.05, dmg_mult))))
 	move_speed = _base_move_speed + agility * 1.0
@@ -284,18 +289,32 @@ func passive_xp_rate() -> float:
 		base_interval *= 0.75
 	if lair != null and is_instance_valid(lair) and lair.has_method("is_leader") and lair.is_leader(self):
 		base_interval *= 0.5
-	base_interval *= 1.0 + 0.2 * float(maxi(0, level - 1))
+	base_interval *= 1.0 + 0.30 * float(maxi(0, level - 1))
 	if world != null and "world_pressure_level" in world:
-		base_interval *= maxf(0.5, 1.0 - float(world.world_pressure_level) * 0.02)
-	return maxf(5.0, base_interval)
+		base_interval *= maxf(0.5, 1.0 - float(world.world_pressure_level) * 0.015)
+	return maxf(6.0, base_interval)
 
 
 func passive_xp_amount() -> int:
+	# P0: 1 XP за тик; рост логова идёт за счёт множителей частоты и потолка, а не пачки очков.
 	return 1
+
+
+func _passive_level_cap() -> int:
+	# Пассивный опыт не поднимает выше конфиг-капа логова + min(2, укрепление); выше — только убийства/ментор/спарринг.
+	if lair != null and is_instance_valid(lair):
+		var base_cap: int = int(lair.level_cap) if "level_cap" in lair else 5
+		var re: int = int(lair.reinforcement) if "reinforcement" in lair else 0
+		return base_cap + mini(2, re)
+	return 999
 
 
 func _update_passive_xp(delta: float) -> void:
 	if is_camp_vermin:
+		return
+	if role == "guard":
+		return
+	if level >= _passive_level_cap():
 		return
 	_xp_timer += delta
 	var interval: float = passive_xp_rate()
@@ -305,6 +324,8 @@ func _update_passive_xp(delta: float) -> void:
 		gain_exp(passive_xp_amount())
 		if world != null and world.has_method("inc_stat"):
 			world.inc_stat("enemy_passive_xp_tick")
+			if level >= _passive_level_cap() and lair != null:
+				world.inc_stat("lair_passive_capped")
 		if level > before and world != null and world.has_method("record_world_event"):
 			world.record_world_event("enemy_level_up_passive", {"enemy": name, "level": level, "lair_id": lair_id})
 
@@ -1185,11 +1206,28 @@ func take_damage(amount: int, attacker: Node = null) -> void:
 	if neutral:
 		provoked = true
 	var hp_before := hp
-	var eff_armor: int = armor
+	# P0: броня растёт на 5 и 9 уровнях (плоский бонус к броне из типа).
+	var eff_armor: int = armor + (1 if level >= 5 else 0) + (1 if level >= 9 else 0)
 	if attacker != null and is_instance_valid(attacker) and ("armor_pierce" in attacker):
-		eff_armor = maxi(0, armor - int(attacker.armor_pierce))
+		eff_armor = maxi(0, eff_armor - int(attacker.armor_pierce))
 	var reduced: int = maxi(1, amount - eff_armor)
 	hp -= reduced
+	_regen_combat_timer = 4.0
+	# XP-пул за удары: не более 50% exp_reward на врага и не более 25% на одного гоблина.
+	if attacker != null and is_instance_valid(attacker) and ("goblin_name" in attacker) and not is_camp_vermin:
+		var hit_pool: int = int(floor(float(exp_reward) * 0.5))
+		var per_cap: int = int(ceil(float(exp_reward) * 0.25))
+		var att_id: int = attacker.get_instance_id()
+		var att_hits: int = int(_hit_xp_by.get(att_id, 0))
+		if _hit_xp_total < hit_pool and att_hits < per_cap:
+			_hit_xp_total += 1
+			_hit_xp_by[att_id] = att_hits + 1
+			attacker.gain_exp(1, "hit")
+			if world != null and world.has_method("inc_stat"):
+				world.inc_stat("hit_xp_earned")
+				world.inc_stat("goblin_xp_hit")
+		elif _hit_xp_total >= hit_pool and world != null and world.has_method("inc_stat"):
+			world.inc_stat("enemy_hit_xp_cap_blocked")
 	var main_node := get_parent()
 	if main_node != null and main_node.has_method("spawn_damage_number"):
 		main_node.spawn_damage_number(global_position + Vector2(0, -18), reduced, Color(1.0,0.8,0.2))
@@ -1258,12 +1296,78 @@ func take_damage(amount: int, attacker: Node = null) -> void:
 				"dist_target": 0.0,
 				"extra": {"pos_x": global_position.x, "pos_y": global_position.y, "enemy_type": str(enemy_type)}
 			})
-		# Exp goes only to killer. Крысы стоянки — анти-AFK: только 1 опыт в main.on_enemy_died.
-		if not is_camp_vermin and attacker != null and is_instance_valid(attacker) and attacker.has_method("gain_exp"):
-			attacker.gain_exp(exp_reward)
+		# P0: опыт за убийство делится между участниками атаки; убийца получает 50%,
+		# остальные 50% — поровну; анти-оверлевел режет долю, если гоблин намного выше врага.
+		if not is_camp_vermin:
+			_grant_death_exp(attacker)
 		if world != null and world.has_method("on_enemy_died"):
 			world.on_enemy_died(self, attacker)
 		queue_free()
+
+func _grant_death_exp(attacker: Node) -> void:
+	if exp_reward <= 0:
+		return
+	var remaining: int = maxi(0, exp_reward - _hit_xp_total)
+	if remaining <= 0:
+		return
+	var participants: Array = []
+	var seen := {}
+	for id_v: Variant in attack_participants.keys():
+		var p: Variant = attack_participants[id_v]
+		if not is_instance_valid(p) or p == null:
+			continue
+		if ("alive" in p) and not bool(p.alive):
+			continue
+		if not p.has_method("gain_exp") or not ("goblin_name" in p):
+			continue
+		if not seen.has(p.get_instance_id()):
+			seen[p.get_instance_id()] = true
+			participants.append(p)
+	var killer: Node = null
+	if attacker != null and is_instance_valid(attacker) and attacker.has_method("gain_exp") and ("goblin_name" in attacker) and ("alive" not in attacker or bool(attacker.alive)):
+		killer = attacker
+		if not seen.has(attacker.get_instance_id()):
+			seen[attacker.get_instance_id()] = true
+			participants.append(attacker)
+	if participants.is_empty():
+		return
+	var shares := {}
+	if killer != null:
+		var others: Array = participants.filter(func(p): return p != killer)
+		if others.is_empty():
+			shares[killer.get_instance_id()] = remaining
+		else:
+			var killer_share: int = int(ceil(float(remaining) * 0.5))
+			shares[killer.get_instance_id()] = killer_share
+			var rest: int = remaining - killer_share
+			if rest > 0:
+				var base: int = rest / others.size()
+				var rem: int = rest % others.size()
+				for i in range(others.size()):
+					shares[others[i].get_instance_id()] = base + (1 if i < rem else 0)
+	else:
+		var base2: int = remaining / participants.size()
+		var rem2: int = remaining % participants.size()
+		for i in range(participants.size()):
+			shares[participants[i].get_instance_id()] = base2 + (1 if i < rem2 else 0)
+	var granted: int = 0
+	for p: Variant in participants:
+		var share: int = int(shares.get(p.get_instance_id(), 0))
+		if share <= 0:
+			continue
+		var lvl_diff: int = 0
+		if "level" in p:
+			lvl_diff = maxi(0, int(p.level) - level)
+		var decay: float = clampf(1.0 - 0.10 * float(lvl_diff), 0.25, 1.0)
+		var amount: int = int(round(float(share) * decay))
+		if amount > 0:
+			if world != null and world.has_method("inc_stat"):
+				world.inc_stat("kill_xp_earned", amount)
+				world.inc_stat("kill_xp_participants_total")
+			p.gain_exp(amount, "kill")
+			granted += amount
+	if granted > 0 and world != null and world.has_method("record_world_event"):
+		world.record_world_event("enemy_kill_xp_split", {"enemy": name, "enemy_type": int(enemy_type), "level": level, "xp_total": exp_reward, "xp_hit": _hit_xp_total, "xp_remaining": remaining, "xp_granted": granted, "participants": participants.size()})
 
 func gain_exp(amount: int) -> void:
 	if amount <= 0:

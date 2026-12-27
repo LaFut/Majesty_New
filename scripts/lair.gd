@@ -139,7 +139,7 @@ func setup(_map: Node, _king: Node, _world: Node, center: Vector2, id: int, seed
 	destroy_exp = int(cfg.get("destroy_exp", 20))
 	# Позже появившиеся логова уже учитывают давление мира
 	var pressure: int = int(world.world_pressure_level) if world != null and ("world_pressure_level" in world) else 0
-	max_hp = int(cfg.get("max_hp", 80)) + mini(40, pressure * 2)
+	max_hp = int(cfg.get("max_hp", 80)) + mini(80, pressure * 2)
 	hp = max_hp
 	# P1: ранний первый выход логова (не меняя CONFIG.exit_interval для длинных прогонов).
 	match poi_type:
@@ -170,8 +170,8 @@ func setup(_map: Node, _king: Node, _world: Node, center: Vector2, id: int, seed
 
 func effective_bound_cap() -> int:
 	var pressure: int = int(world.world_pressure_level) if world != null and ("world_pressure_level" in world) else 0
-	# Поселения усиливаются постепенно за часовой прогон, но не бесконечно
-	return bound_cap + mini(2, int(pressure / 4))
+	# Поселения усиливаются постепенно за часовой прогон, но не бесконечно.
+	return bound_cap + mini(2, int(pressure / 4)) + (1 if reinforcement >= 3 else 0)
 
 
 func effective_defense_allowance() -> int:
@@ -260,9 +260,6 @@ func apply_training() -> void:
 	while training < campaign.training:
 		training += 1
 		reinforce()
-		for e in world.get_enemies():
-			if e.lair_id == lair_id:
-				e.gain_exp(e.exp_to_next)
 
 func reinforce() -> void:
 	if reinforcement >= 3:
@@ -270,6 +267,25 @@ func reinforce() -> void:
 	reinforcement += 1
 	max_hp = roundi(max_hp * 1.1)
 	hp = max_hp
+	# P0: укрепление поднимает ровно +1 уровень каждому живому монстру логова (не выше эфф. капа).
+	if world != null and world.has_method("get_enemies"):
+		var p_lvl: int = int(world.world_pressure_level) if "world_pressure_level" in world else 0
+		var cap_eff: int = level_cap + mini(3, int(p_lvl / 5)) + mini(2, int(maxi(0, p_lvl - 15) / 15))
+		for e in world.get_enemies():
+			if not is_instance_valid(e) or not ("lair_id" in e) or int(e.lair_id) != lair_id:
+				continue
+			if ("alive" in e) and not bool(e.alive):
+				continue
+			if not e.has_method("gain_exp"):
+				continue
+			if "level_cap" in e:
+				e.level_cap = maxi(int(e.level_cap), cap_eff)
+			if not ("level" in e) or int(e.level) >= cap_eff:
+				continue
+			var need: int = maxi(1, int(e.exp_to_next) - int(e.exp_points))
+			e.gain_exp(need)
+			if world.has_method("inc_stat"):
+				world.inc_stat("lair_reinforce_levelup")
 
 func tick(delta: float) -> void:
 	if not alive:
@@ -336,10 +352,11 @@ func tick(delta: float) -> void:
 	if _exit_timer > 0.0:
 		return
 	_exit_timer = exit_interval
-	# P1: под давлением повторные вылазки чаще (но не быстрее 0.6× базового интервала).
+	# P1: под давлением вылазки чаще, но не быстрее 0.5× базового интервала (P>=8 замедляем прирост).
 	if world != null and ("world_pressure_level" in world):
-		var pl: int = mini(int(world.world_pressure_level), 8)
-		_exit_timer *= clampf(1.0 - 0.05 * float(pl), 0.6, 1.0)
+		var p_raw: int = int(world.world_pressure_level)
+		var factor: float = clampf(1.0 - 0.05 * float(mini(p_raw, 8)) - 0.005 * float(clampi(p_raw - 8, 0, 40)), 0.5, 1.0)
+		_exit_timer *= factor
 	if world == null:
 		return
 	# Сначала пополняем лимит (монстр появляется рядом с логовом).
