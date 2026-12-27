@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "id": "enemy_ogre_flame",
+  "enemy_type": "OGRE_FLAME",
+  "enum_index": 15,
+  "enum_status": "planned_append_only",
+  "name_ru": "Огр-камнелом",
+  "biome": "rocky_ridge",
+  "biomes": [
+    "rocky_ridge"
+  ],
+  "tier": 5,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "needs_work",
+  "role": "brute",
+  "tags": [
+    "new",
+    "brute",
+    "heavy",
+    "rocky_ridge"
+  ],
+  "description_ru": "Огр-камнелом каменистого кряжа: тяжёлый брут с ударом дубиной, идёт к королю, но в охране держит позицию.",
+  "design_notes_ru": "T5 мини-брут: 40 HP/9 dmg/броня 2/pen 1; сильнее ROAD_RAIDER в ближнем бою, но позже BRUTE и без охоты за королём в волне. Ассет доработать.",
+  "stats": {
+    "base_hp": 34,
+    "strength": 6,
+    "agility": 2,
+    "armor": 2,
+    "armor_pen": 1,
+    "base_dmg": 6,
+    "base_speed": 38,
+    "base_cooldown": 1.29,
+    "attack_range": 22,
+    "aggro_range": 220,
+    "home_radius": 110,
+    "leash_radius": 280,
+    "exp_reward": 22,
+    "gold_bonus": 4,
+    "passive_xp_interval": 65
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": true,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Брут: prefers_king (H3), как BRUTE, но в role=guard за королём не охотится; «сбивает с ног» = pen 1 + урон, без оглушения."
+  },
+  "spawn": {
+    "biomes": [
+      "rocky_ridge"
+    ],
+    "pressure_min": 20,
+    "pressure_max": 32,
+    "wave_slots": [
+      "heavy"
+    ],
+    "lair_types": [
+      "ogre_cave"
+    ],
+    "guard_roles": [
+      "poi"
+    ],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Волны кряжа P20–32 только тяжёлым слотом (≤1 на волну, hunts_king=false); логово ogre_cave позже."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/enemy_ogre_flame_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/enemy_ogre_flame_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      168,
+      145
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "rocky_ridge_t5_1",
+    "title": "Огр-камнелом"
+  }
+}

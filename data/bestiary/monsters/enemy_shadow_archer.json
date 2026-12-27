@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "id": "enemy_shadow_archer",
+  "enemy_type": "SHADOW_ARCHER",
+  "enum_index": 13,
+  "enum_status": "planned_append_only",
+  "name_ru": "Теневой лучник",
+  "biome": "dark_forest",
+  "biomes": [
+    "dark_forest"
+  ],
+  "tier": 4,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "accepted",
+  "role": "ranged_damage",
+  "tags": [
+    "new",
+    "undead",
+    "ranged",
+    "damage",
+    "dark_forest"
+  ],
+  "description_ru": "Теневой стрелок тёмного леса: бьёт с 150 px, пробивает броню и меняет позицию.",
+  "design_notes_ru": "T4 «ARCHER+»: 22 HP/8 dmg/pen 1, но раньше P16 не появляется, чтобы не усилить ранние волны леса.",
+  "stats": {
+    "base_hp": 17,
+    "strength": 5,
+    "agility": 3,
+    "armor": 0,
+    "armor_pen": 1,
+    "base_dmg": 6,
+    "base_speed": 41,
+    "base_cooldown": 1.56,
+    "attack_range": 150,
+    "aggro_range": 240,
+    "home_radius": 110,
+    "leash_radius": 300,
+    "exp_reward": 18,
+    "gold_bonus": 4,
+    "passive_xp_interval": 45
+  },
+  "ai": {
+    "is_smart": true,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "backoff",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Умный скрытный лучник: range 150, кайт H1; обязательно учитывать в общем ranged cap 3 (H7)."
+  },
+  "spawn": {
+    "biomes": [
+      "dark_forest"
+    ],
+    "pressure_min": 16,
+    "pressure_max": 32,
+    "wave_slots": [
+      "ranged"
+    ],
+    "lair_types": [],
+    "guard_roles": [],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Пулы волн тёмного леса P16–32 (ranged-слот, общий cap 3); биом-население 1–2; позже охрана ключей."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer/enemy_shadow_archer_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer/enemy_shadow_archer_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      336,
+      139
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "dark_forest_t4_3",
+    "title": "Теневой лучник"
+  }
+}

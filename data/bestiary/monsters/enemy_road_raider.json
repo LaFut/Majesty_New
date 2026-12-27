@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "id": "enemy_road_raider",
+  "enemy_type": "ROAD_RAIDER",
+  "enum_index": 5,
+  "enum_status": "existing",
+  "name_ru": "Дорожный разбойник",
+  "biome": "old_road",
+  "biomes": [
+    "old_road",
+    "rocky_ridge",
+    "meadow",
+    "dark_forest",
+    "bog"
+  ],
+  "tier": 5,
+  "status": "anchor",
+  "in_game": true,
+  "asset_status": "existing",
+  "role": "ranged_skirmisher",
+  "tags": [
+    "anchor",
+    "humanoid",
+    "ranged",
+    "skirmisher"
+  ],
+  "description_ru": "Мобильный дальний рейдер: стреляет с 170 px, не отступает при сближении, пробивает 1 брони.",
+  "design_notes_ru": "Мобильный дальний рейдер: стреляет с 170 px, не отступает при сближении, пробивает 1 брони.",
+  "stats": {
+    "base_hp": 18,
+    "strength": 4,
+    "agility": 4,
+    "armor": 1,
+    "armor_pen": 1,
+    "base_dmg": 5,
+    "base_speed": 62,
+    "base_cooldown": 1.3,
+    "attack_range": 170,
+    "aggro_range": 240,
+    "home_radius": 150,
+    "leash_radius": 340,
+    "exp_reward": 16,
+    "gold_bonus": 5,
+    "passive_xp_interval": 50
+  },
+  "ai": {
+    "is_smart": true,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "hold",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Умный дальний рейдер: стреляет с 170 px и не отходит при сближении; armor_pen 1."
+  },
+  "spawn": {
+    "biomes": [
+      "old_road",
+      "rocky_ridge",
+      "meadow",
+      "dark_forest",
+      "bog"
+    ],
+    "pressure_min": 0,
+    "pressure_max": null,
+    "wave_slots": [
+      "ranged"
+    ],
+    "lair_types": [],
+    "guard_roles": [
+      "key",
+      "cell"
+    ],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "В пулах волн всех биомов (общий ranged cap 3)."
+  },
+  "assets": {
+    "dir": "assets/sprites/enemies/enemy_road_raider",
+    "sheet": "assets/sprites/enemies/enemy_road_raider/enemy_road_raider_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_road_raider/enemy_road_raider_preview.png",
+    "meta": "assets/sprites/enemies/enemy_road_raider/enemy_road_raider_sheet.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "frame_pattern": ""
+  },
+  "prompt": {
+    "file": "docs/prompts/enemies/road_raider.md",
+    "anchor": "",
+    "title": "Дорожный разбойник — enemy_road_raider"
+  }
+}

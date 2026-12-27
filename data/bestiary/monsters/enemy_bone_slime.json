@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "enemy_bone_slime",
+  "enemy_type": "BONE_SLIME",
+  "enum_index": 9,
+  "enum_status": "planned_append_only",
+  "name_ru": "Лесной вор-слизень",
+  "biome": "dark_forest",
+  "biomes": [
+    "dark_forest"
+  ],
+  "tier": 3,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "accepted",
+  "role": "controller",
+  "tags": [
+    "new",
+    "controller",
+    "slow",
+    "ooze",
+    "dark_forest"
+  ],
+  "description_ru": "Клейкий лесной слизень: медленный контроллер, чей удар замедляет гоблинов и ворует темп боя.",
+  "design_notes_ru": "T3 контроль темпа: 24 HP/броня 1/мало урона, но 2–3 слизня дают постоянное замедление — не больше одного контроллера на волну.",
+  "stats": {
+    "base_hp": 20,
+    "strength": 4,
+    "agility": 2,
+    "armor": 1,
+    "armor_pen": 0,
+    "base_dmg": 2,
+    "base_speed": 44,
+    "base_cooldown": 1.14,
+    "attack_range": 16,
+    "aggro_range": 140,
+    "home_radius": 90,
+    "leash_radius": 220,
+    "exp_reward": 12,
+    "gold_bonus": 2,
+    "passive_xp_interval": 35
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 0.7,
+      "time": 2.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Удар замедляет 0.70×/2.0с (хук H2); медленный, вязкий; в кампании отступает на 30%."
+  },
+  "spawn": {
+    "biomes": [
+      "dark_forest"
+    ],
+    "pressure_min": 8,
+    "pressure_max": 16,
+    "wave_slots": [
+      "controller"
+    ],
+    "lair_types": [
+      "rot_hollow"
+    ],
+    "guard_roles": [],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Пулы волн тёмного леса P8–16 (контроллер-слот ≤1 на волну); логово rot_hollow (resident)."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/enemy_bone_slime_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/enemy_bone_slime_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      338,
+      138
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "dark_forest_t3_3",
+    "title": "Лесной вор-слизень"
+  }
+}

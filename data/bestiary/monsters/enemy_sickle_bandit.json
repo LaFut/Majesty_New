@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "id": "enemy_sickle_bandit",
+  "enemy_type": "SICKLE_BANDIT",
+  "enum_index": 12,
+  "enum_status": "planned_append_only",
+  "name_ru": "Косарь-разбойничек",
+  "biome": "meadow",
+  "biomes": [
+    "meadow"
+  ],
+  "tier": 4,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "accepted",
+  "role": "skirmisher",
+  "tags": [
+    "new",
+    "humanoid",
+    "skirmisher",
+    "melee",
+    "meadow"
+  ],
+  "description_ru": "Пеший застрельщик с косой: умный дуэлянт, держит дистанцию 34 px и отходит при сближении.",
+  "design_notes_ru": "T4 пеший дуэлянт: 26 HP/7 dmg/броня 1/pen 1; ближе, чем ROAD_RAIDER (range 170), но заметно больнее в упор.",
+  "stats": {
+    "base_hp": 22,
+    "strength": 4,
+    "agility": 5,
+    "armor": 1,
+    "armor_pen": 1,
+    "base_dmg": 5,
+    "base_speed": 57,
+    "base_cooldown": 1.15,
+    "attack_range": 34,
+    "aggro_range": 220,
+    "home_radius": 130,
+    "leash_radius": 300,
+    "exp_reward": 16,
+    "gold_bonus": 3,
+    "passive_xp_interval": 45
+  },
+  "ai": {
+    "is_smart": true,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "backoff",
+    "kite_min_range": 22,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Умный дуэлянт: range 34, короткий кайт-отход (H1), cd 1.05 — не снижать."
+  },
+  "spawn": {
+    "biomes": [
+      "meadow",
+      "old_road"
+    ],
+    "pressure_min": 16,
+    "pressure_max": 28,
+    "wave_slots": [
+      "melee"
+    ],
+    "lair_types": [],
+    "guard_roles": [],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Пулы волн лугов/старой дороги P16–28; биом-население 2–3; позже охрана ключей/клеток."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit/enemy_sickle_bandit_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit/enemy_sickle_bandit_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      199,
+      145
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "meadow_t4_3",
+    "title": "Косарь-разбойничек"
+  }
+}

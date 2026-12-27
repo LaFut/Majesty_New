@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "id": "enemy_archer",
+  "enemy_type": "ARCHER",
+  "enum_index": 1,
+  "enum_status": "existing",
+  "name_ru": "Разбойник-лучник",
+  "biome": "any",
+  "biomes": [
+    "any"
+  ],
+  "tier": 4,
+  "status": "anchor",
+  "in_game": true,
+  "asset_status": "existing",
+  "role": "ranged",
+  "tags": [
+    "anchor",
+    "humanoid",
+    "ranged"
+  ],
+  "description_ru": "Дальний контроль: лучник с 140 px, умный, отходит при сближении; считается в общем капе стрелков.",
+  "design_notes_ru": "Дальний контроль: лучник с 140 px, умный, отходит при сближении; считается в общем капе стрелков.",
+  "stats": {
+    "base_hp": 16,
+    "strength": 4,
+    "agility": 3,
+    "armor": 1,
+    "armor_pen": 0,
+    "base_dmg": 5,
+    "base_speed": 36,
+    "base_cooldown": 1.4,
+    "attack_range": 140,
+    "aggro_range": 260,
+    "home_radius": 120,
+    "leash_radius": 320,
+    "exp_reward": 14,
+    "gold_bonus": 4,
+    "passive_xp_interval": 45
+  },
+  "ai": {
+    "is_smart": true,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "backoff",
+    "kite_min_range": 70,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Кайтит при d < attack_range*0.5; умный, слышит шум, стреляет с 140 px."
+  },
+  "spawn": {
+    "biomes": [
+      "any"
+    ],
+    "pressure_min": 0,
+    "pressure_max": null,
+    "wave_slots": [
+      "ranged"
+    ],
+    "lair_types": [
+      "bandit_camp"
+    ],
+    "guard_roles": [
+      "key",
+      "cell"
+    ],
+    "biome_inhabitant": false,
+    "boss": false,
+    "notes": "Волны: лучник-охотник (общий ranged cap 3); обитает в лагере лучников."
+  },
+  "assets": {
+    "dir": "assets/sprites/enemies/enemy_archer",
+    "sheet": "assets/sprites/enemies/enemy_archer/enemy_archer_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_archer/enemy_archer_preview.png",
+    "meta": "assets/sprites/enemies/enemy_archer/enemy_archer_sheet.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "frame_pattern": ""
+  },
+  "prompt": {
+    "file": "docs/prompts/enemies/archer.md",
+    "anchor": "",
+    "title": "Разбойник-лучник — enemy_archer"
+  }
+}

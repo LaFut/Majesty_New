@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "id": "enemy_wild_boar",
+  "enemy_type": "WILD_BOAR",
+  "enum_index": 3,
+  "enum_status": "existing",
+  "name_ru": "Дикий кабан",
+  "biome": "meadow",
+  "biomes": [
+    "meadow",
+    "dark_forest"
+  ],
+  "tier": 4,
+  "status": "anchor",
+  "in_game": true,
+  "asset_status": "existing",
+  "role": "neutral_charger",
+  "tags": [
+    "anchor",
+    "beast",
+    "neutral",
+    "charge"
+  ],
+  "description_ru": "Нейтральный таран: спокоен, пока не спровоцирован; в погоне ускоряется, удар замедляет.",
+  "design_notes_ru": "Нейтральный таран: спокоен, пока не спровоцирован; в погоне ускоряется, удар замедляет.",
+  "stats": {
+    "base_hp": 28,
+    "strength": 5,
+    "agility": 4,
+    "armor": 1,
+    "armor_pen": 0,
+    "base_dmg": 6,
+    "base_speed": 72,
+    "base_cooldown": 0.9,
+    "attack_range": 14,
+    "aggro_range": 90,
+    "home_radius": 120,
+    "leash_radius": 260,
+    "exp_reward": 18,
+    "gold_bonus": 2,
+    "passive_xp_interval": 40
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": true,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 0.85,
+      "time": 0.8
+    },
+    "charge_speed_mult": 1.35,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Нейтрален до провокации/близкого подхода; в погоне делает рывок ×1.35; удар замедляет 0.85× на 0.8 с."
+  },
+  "spawn": {
+    "biomes": [
+      "meadow",
+      "dark_forest"
+    ],
+    "pressure_min": 0,
+    "pressure_max": null,
+    "wave_slots": [],
+    "lair_types": [],
+    "guard_roles": [],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Не входит в пулы волн; биом-население лугов и тёмного леса."
+  },
+  "assets": {
+    "dir": "assets/sprites/enemies/enemy_wild_boar",
+    "sheet": "assets/sprites/enemies/enemy_wild_boar/enemy_wild_boar_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_wild_boar/enemy_wild_boar_preview.png",
+    "meta": "assets/sprites/enemies/enemy_wild_boar/enemy_wild_boar_sheet.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "frame_pattern": ""
+  },
+  "prompt": {
+    "file": "docs/prompts/enemies/wild_boar.md",
+    "anchor": "",
+    "title": "Дикий кабан — enemy_wild_boar"
+  }
+}

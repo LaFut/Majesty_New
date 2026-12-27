@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "id": "enemy_wandering_scarecrow",
+  "enemy_type": "WANDERING_SCARECROW",
+  "enum_index": 8,
+  "enum_status": "planned_append_only",
+  "name_ru": "Пугало-блуждун",
+  "biome": "meadow",
+  "biomes": [
+    "meadow"
+  ],
+  "tier": 2,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "needs_work",
+  "role": "ambusher",
+  "tags": [
+    "new",
+    "neutral",
+    "ambush",
+    "meadow",
+    "trap"
+  ],
+  "description_ru": "Ожившее пугало: неподвижно стоит в траве, пока его не тронут, затем бросается с коротким рывком; слаб в бою.",
+  "design_notes_ru": "T2 хитрая мина: игрок сам решает, тревожить ли её; урон 3, 16 HP — не ломает ранний баланс. Ассет доработать.",
+  "stats": {
+    "base_hp": 13,
+    "strength": 3,
+    "agility": 2,
+    "armor": 0,
+    "armor_pen": 0,
+    "base_dmg": 2,
+    "base_speed": 52,
+    "base_cooldown": 1.24,
+    "attack_range": 18,
+    "aggro_range": 110,
+    "home_radius": 60,
+    "leash_radius": 150,
+    "exp_reward": 8,
+    "gold_bonus": 1,
+    "passive_xp_interval": 40
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": true,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.4,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "never",
+      "ratio": 0.0
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Нейтрал-обманка: стоит до провокации (аггро 110), после удара — короткий рывок ×1.4; не отступает. Страх как подсистема в v1 не вводится."
+  },
+  "spawn": {
+    "biomes": [
+      "meadow"
+    ],
+    "pressure_min": 0,
+    "pressure_max": null,
+    "wave_slots": [],
+    "lair_types": [],
+    "guard_roles": [],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Не в волнах (нейтрал); биом-население 1–2 у полей; позже страж POI/логово-пугало."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_wandering_scarecrow",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_wandering_scarecrow/enemy_wandering_scarecrow_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_wandering_scarecrow/enemy_wandering_scarecrow_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_wandering_scarecrow/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      333,
+      144
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "meadow_t2_3",
+    "title": "Пугало-блуждун"
+  }
+}

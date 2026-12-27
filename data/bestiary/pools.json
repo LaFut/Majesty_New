@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "status": "proposal",
+  "note": "Предложение tier-gated пулов волн давления. В текущей сборке P10 в коде используются 6 якорей; включать после реализации хуков H1–H4/H7 и прогонов.",
+  "rules": {
+    "ranged_cap_total": 3,
+    "ranged_types": [
+      "ARCHER",
+      "ROAD_RAIDER",
+      "MUSHROOM_SPROUT",
+      "SHADOW_ARCHER",
+      "FALLEN_DRUID",
+      "BONE_DRAGONKIN"
+    ],
+    "heavy_slot_max": 1,
+    "controller_slot_max": 1,
+    "never_in_waves": [
+      "WANDERING_SCARECROW",
+      "STRAW_GOLEM",
+      "BOG_KRAKEN",
+      "BONE_DRAGONKIN",
+      "GOLIATH_SNAIL",
+      "CROWNED_SPIDER",
+      "MUD_ELEMENTAL",
+      "ROT_SAPLING",
+      "FALLEN_DRUID"
+    ],
+    "boss_tiers_min_for_waves": 99
+  },
+  "by_biome": {
+    "meadow": [
+      {
+        "pressure_min": 0,
+        "pressure_max": 8,
+        "types": [
+          "RAT",
+          "FIELD_HARRIER"
+        ]
+      },
+      {
+        "pressure_min": 8,
+        "pressure_max": 16,
+        "types": [
+          "RAT",
+          "FIELD_HARRIER",
+          "ARCHER",
+          "ROAD_RAIDER"
+        ]
+      },
+      {
+        "pressure_min": 16,
+        "pressure_max": 32,
+        "types": [
+          "RAT",
+          "FIELD_HARRIER",
+          "ARCHER",
+          "ROAD_RAIDER",
+          "SICKLE_BANDIT"
+        ]
+      },
+      {
+        "pressure_min": 32,
+        "pressure_max": 52,
+        "types": [
+          "RAT",
+          "FIELD_HARRIER",
+          "ARCHER",
+          "ROAD_RAIDER",
+          "SICKLE_BANDIT",
+          "MOSS_TROLL"
+        ],
+        "heavy": [
+          "MOSS_TROLL"
+        ]
+      },
+      {
+        "pressure_min": 52,
+        "pressure_max": null,
+        "types": [
+          "RAT",
+          "FIELD_HARRIER",
+          "ARCHER",
+          "ROAD_RAIDER",
+          "SICKLE_BANDIT",
+          "MOSS_TROLL",
+          "FALLEN_KNIGHT"
+        ],
+        "heavy": [
+          "MOSS_TROLL",
+          "FALLEN_KNIGHT"
+        ]
+      }
+    ],
+    "dark_forest": [
+      {
+        "pressure_min": 0,
+        "pressure_max": 10,
+        "types": [
+          "RAT",
+          "MUSHROOM_SPROUT",
+          "FOREST_SPIDER"
+        ]
+      },
+      {
+        "pressure_min": 10,
+        "pressure_max": 16,
+        "types": [
+          "RAT",
+          "MUSHROOM_SPROUT",
+          "FOREST_SPIDER",
+          "ARCHER"
+        ]
+      },
+      {
+        "pressure_min": 16,
+        "pressure_max": 32,
+        "types": [
+          "RAT",
+          "MUSHROOM_SPROUT",
+          "FOREST_SPIDER",
+          "ARCHER",
+          "SHADOW_ARCHER",
+          "BONE_SLIME"
+        ],
+        "controller": [
+          "BONE_SLIME"
+        ]
+      },
+      {
+        "pressure_min": 32,
+        "pressure_max": null,
+        "types": [
+          "RAT",
+          "MUSHROOM_SPROUT",
+          "FOREST_SPIDER",
+          "ARCHER",
+          "SHADOW_ARCHER",
+          "BONE_SLIME"
+        ],
+        "controller": [
+          "BONE_SLIME"
+        ]
+      }
+    ],
+    "bog": [
+      {
+        "pressure_min": 0,
+        "pressure_max": 10,
+        "types": [
+          "RAT",
+          "FOREST_SPIDER"
+        ]
+      },
+      {
+        "pressure_min": 10,
+        "pressure_max": 20,
+        "types": [
+          "RAT",
+          "FOREST_SPIDER",
+          "DROWNED_ONE",
+          "ROAD_RAIDER",
+          "ARCHER"
+        ],
+        "controller": [
+          "DROWNED_ONE"
+        ]
+      },
+      {
+        "pressure_min": 20,
+        "pressure_max": 32,
+        "types": [
+          "RAT",
+          "FOREST_SPIDER",
+          "DROWNED_ONE",
+          "ROAD_RAIDER",
+          "ARCHER"
+        ],
+        "controller": [
+          "DROWNED_ONE"
+        ]
+      },
+      {
+        "pressure_min": 32,
+        "pressure_max": null,
+        "types": [
+          "RAT",
+          "FOREST_SPIDER",
+          "DROWNED_ONE",
+          "ROAD_RAIDER",
+          "ARCHER"
+        ],
+        "controller": [
+          "DROWNED_ONE"
+        ]
+      }
+    ],
+    "rocky_ridge": [
+      {
+        "pressure_min": 16,
+        "pressure_max": 32,
+        "types": [
+          "ROAD_RAIDER",
+          "ARCHER",
+          "FOREST_SPIDER",
+          "OGRE_FLAME"
+        ],
+        "heavy": [
+          "OGRE_FLAME"
+        ]
+      },
+      {
+        "pressure_min": 32,
+        "pressure_max": null,
+        "types": [
+          "ROAD_RAIDER",
+          "ARCHER",
+          "FOREST_SPIDER",
+          "OGRE_FLAME",
+          "BRUTE",
+          "FALLEN_KNIGHT"
+        ],
+        "heavy": [
+          "OGRE_FLAME",
+          "BRUTE",
+          "FALLEN_KNIGHT"
+        ]
+      }
+    ],
+    "old_road": [
+      {
+        "pressure_min": 16,
+        "pressure_max": 32,
+        "types": [
+          "ROAD_RAIDER",
+          "ARCHER",
+          "FOREST_SPIDER",
+          "SICKLE_BANDIT"
+        ]
+      },
+      {
+        "pressure_min": 32,
+        "pressure_max": null,
+        "types": [
+          "ROAD_RAIDER",
+          "ARCHER",
+          "FOREST_SPIDER",
+          "SICKLE_BANDIT",
+          "FALLEN_KNIGHT"
+        ]
+      }
+    ],
+    "rock_cliff": [
+      {
+        "pressure_min": 16,
+        "pressure_max": 32,
+        "types": [
+          "ROAD_RAIDER",
+          "ARCHER",
+          "FOREST_SPIDER",
+          "OGRE_FLAME"
+        ],
+        "heavy": [
+          "OGRE_FLAME"
+        ]
+      },
+      {
+        "pressure_min": 32,
+        "pressure_max": null,
+        "types": [
+          "ROAD_RAIDER",
+          "ARCHER",
+          "FOREST_SPIDER",
+          "OGRE_FLAME",
+          "BRUTE"
+        ],
+        "heavy": [
+          "OGRE_FLAME",
+          "BRUTE"
+        ]
+      }
+    ]
+  }
+}

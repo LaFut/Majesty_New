@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "enemy_straw_golem",
+  "enemy_type": "STRAW_GOLEM",
+  "enum_index": 11,
+  "enum_status": "planned_append_only",
+  "name_ru": "Соломенный голем",
+  "biome": "meadow",
+  "biomes": [
+    "meadow"
+  ],
+  "tier": 4,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "accepted",
+  "role": "tank",
+  "tags": [
+    "new",
+    "construct",
+    "tank",
+    "guard",
+    "meadow"
+  ],
+  "description_ru": "Соломенный голем лугов: неповоротливая танковая стена с запасом HP и слабым, но вязким ударом.",
+  "design_notes_ru": "T4 танк-стена: 44 HP/броня 2/5 dmg, очень медленный; «боится огня» без огненной подсистемы не реализуется.",
+  "stats": {
+    "base_hp": 37,
+    "strength": 7,
+    "agility": 1,
+    "armor": 2,
+    "armor_pen": 0,
+    "base_dmg": 2,
+    "base_speed": 29,
+    "base_cooldown": 1.52,
+    "attack_range": 20,
+    "aggro_range": 160,
+    "home_radius": 90,
+    "leash_radius": 220,
+    "exp_reward": 17,
+    "gold_bonus": 2,
+    "passive_xp_interval": 70
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "never",
+      "ratio": 0.0
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Конструкт: не отступает (H4), не спит; броня 2 — не поднимать выше, иначе низкоуровневый отряд не пробьёт."
+  },
+  "spawn": {
+    "biomes": [
+      "meadow"
+    ],
+    "pressure_min": 0,
+    "pressure_max": null,
+    "wave_slots": [],
+    "lair_types": [],
+    "guard_roles": [
+      "key",
+      "cell",
+      "poi"
+    ],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Не в волны (не догонит); биом-население 1; охрана ключей/клеток/POI (guard); логово соломенной фермы — позже."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem/enemy_straw_golem_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem/enemy_straw_golem_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      162,
+      144
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "meadow_t4_2",
+    "title": "Соломенный голем"
+  }
+}

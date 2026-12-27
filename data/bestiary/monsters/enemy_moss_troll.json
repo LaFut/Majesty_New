@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "id": "enemy_moss_troll",
+  "enemy_type": "MOSS_TROLL",
+  "enum_index": 17,
+  "enum_status": "planned_append_only",
+  "name_ru": "Заросший тролль",
+  "biome": "meadow",
+  "biomes": [
+    "meadow"
+  ],
+  "tier": 6,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "accepted",
+  "role": "regen_tank",
+  "tags": [
+    "new",
+    "brute",
+    "tank",
+    "regen",
+    "heavy",
+    "meadow"
+  ],
+  "description_ru": "Заросший тролль лугов: медленный регенерирующий танк с тяжёлым ударом и пробитием брони.",
+  "design_notes_ru": "T6 реген-танк: 68 HP/12 dmg/броня 2/pen 2; реген только вне боя, иначе волна с троллём на P36 становится непробиваемой.",
+  "stats": {
+    "base_hp": 59,
+    "strength": 9,
+    "agility": 1,
+    "armor": 2,
+    "armor_pen": 2,
+    "base_dmg": 8,
+    "base_speed": 37,
+    "base_cooldown": 1.42,
+    "attack_range": 22,
+    "aggro_range": 240,
+    "home_radius": 110,
+    "leash_radius": 280,
+    "exp_reward": 30,
+    "gold_bonus": 4,
+    "passive_xp_interval": 70
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": true,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 1.0,
+    "retreat": {
+      "mode": "ratio",
+      "ratio": 0.25
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Брут-регент: prefers_king (H3), реген 1%/с только вне боя (H6, суммарно с логовом ≤2.5%/с), отступление при 25%."
+  },
+  "spawn": {
+    "biomes": [
+      "meadow"
+    ],
+    "pressure_min": 36,
+    "pressure_max": 52,
+    "wave_slots": [
+      "heavy"
+    ],
+    "lair_types": [
+      "troll_ravine"
+    ],
+    "guard_roles": [],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Очень поздний тяжёлый слот волн лугов P36–52 (≤1, hunts_king=false); позже логово troll_ravine."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/enemy_moss_troll_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/enemy_moss_troll_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      159,
+      144
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "meadow_t6_3",
+    "title": "Заросший тролль"
+  }
+}

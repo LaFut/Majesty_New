@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "id": "enemy_rot_sapling",
+  "enemy_type": "ROT_SAPLING",
+  "enum_index": 16,
+  "enum_status": "planned_append_only",
+  "name_ru": "Гнилой энтинг",
+  "biome": "dark_forest",
+  "biomes": [
+    "dark_forest"
+  ],
+  "tier": 6,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "accepted",
+  "role": "controller",
+  "tags": [
+    "new",
+    "plant",
+    "controller",
+    "slow",
+    "dark_forest",
+    "summoner_planned"
+  ],
+  "description_ru": "Гнилое дерево-энт тёмного леса: пускает корни, замедляет и не отступает; призыв грибков запланирован на v2.",
+  "design_notes_ru": "T6 контроллер-танк: 54 HP/10 dmg/броня 2; в v1 без призыва — просто вязкий замедлитель.",
+  "stats": {
+    "base_hp": 45,
+    "strength": 9,
+    "agility": 1,
+    "armor": 2,
+    "armor_pen": 0,
+    "base_dmg": 6,
+    "base_speed": 35,
+    "base_cooldown": 1.42,
+    "attack_range": 26,
+    "aggro_range": 180,
+    "home_radius": 120,
+    "leash_radius": 260,
+    "exp_reward": 30,
+    "gold_bonus": 3,
+    "passive_xp_interval": 55
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 0.65,
+      "time": 1.5
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "never",
+      "ratio": 0.0
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Удар-корни замедляет 0.65×/1.5с (H2), не отступает; призыв грибков — v2 (H8, кап ≤2 шмыга, без золота)."
+  },
+  "spawn": {
+    "biomes": [
+      "dark_forest"
+    ],
+    "pressure_min": 33,
+    "pressure_max": null,
+    "wave_slots": [],
+    "lair_types": [
+      "rot_grove"
+    ],
+    "guard_roles": [],
+    "biome_inhabitant": false,
+    "boss": false,
+    "notes": "v1 — логово rot_grove (resident/defender), не в волны; призыватель в волны не допускается."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling/enemy_rot_sapling_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling/enemy_rot_sapling_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      309,
+      152
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "dark_forest_t6_2",
+    "title": "Гнилой энтинг"
+  }
+}

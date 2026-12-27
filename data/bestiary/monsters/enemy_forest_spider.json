@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "id": "enemy_forest_spider",
+  "enemy_type": "FOREST_SPIDER",
+  "enum_index": 4,
+  "enum_status": "existing",
+  "name_ru": "Лесной паук",
+  "biome": "dark_forest",
+  "biomes": [
+    "dark_forest",
+    "bog",
+    "rocky_ridge"
+  ],
+  "tier": 3,
+  "status": "anchor",
+  "in_game": true,
+  "asset_status": "existing",
+  "role": "skirmisher",
+  "tags": [
+    "anchor",
+    "beast",
+    "venom",
+    "slow",
+    "melee"
+  ],
+  "description_ru": "Быстрый лесной паук: кусает с ядом-замедлением (0.70× на 2 с), пробивает 2 брони.",
+  "design_notes_ru": "Быстрый лесной паук: кусает с ядом-замедлением (0.70× на 2 с), пробивает 2 брони.",
+  "stats": {
+    "base_hp": 16,
+    "strength": 3,
+    "agility": 6,
+    "armor": 0,
+    "armor_pen": 2,
+    "base_dmg": 5,
+    "base_speed": 92,
+    "base_cooldown": 0.8,
+    "attack_range": 14,
+    "aggro_range": 140,
+    "home_radius": 70,
+    "leash_radius": 220,
+    "exp_reward": 16,
+    "gold_bonus": 2,
+    "passive_xp_interval": 35
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 0.7,
+      "time": 2.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Быстрый засадник: удар замедляет 0.70× на 2.0 с; armor_pen 2."
+  },
+  "spawn": {
+    "biomes": [
+      "dark_forest",
+      "bog",
+      "rocky_ridge"
+    ],
+    "pressure_min": 0,
+    "pressure_max": null,
+    "wave_slots": [
+      "melee"
+    ],
+    "lair_types": [],
+    "guard_roles": [
+      "key",
+      "cell"
+    ],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "В пулах волн леса/топи/кряжа; быстрый засадник."
+  },
+  "assets": {
+    "dir": "assets/sprites/enemies/enemy_forest_spider",
+    "sheet": "assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_preview.png",
+    "meta": "assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "frame_pattern": ""
+  },
+  "prompt": {
+    "file": "docs/prompts/enemies/forest_spider.md",
+    "anchor": "",
+    "title": "Лесной паук — enemy_forest_spider"
+  }
+}

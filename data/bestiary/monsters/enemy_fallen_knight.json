@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "id": "enemy_fallen_knight",
+  "enemy_type": "FALLEN_KNIGHT",
+  "enum_index": 19,
+  "enum_status": "planned_append_only",
+  "name_ru": "Падший рыцарь-труп",
+  "biome": "meadow",
+  "biomes": [
+    "meadow"
+  ],
+  "tier": 7,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "accepted",
+  "role": "heavy_infantry",
+  "tags": [
+    "new",
+    "undead",
+    "tank",
+    "heavy",
+    "meadow"
+  ],
+  "description_ru": "Падший рыцарь-труп: тяжёлый пехотинец со щитом, высокой бронёй и медленным разворотом; не отступает.",
+  "design_notes_ru": "T7 тяжёлый танк: 66 HP/14 dmg/броня 3/pen 2, чуть медленнее BRUTE, не охотится за королём; держать не выше 66–70 HP.",
+  "stats": {
+    "base_hp": 56,
+    "strength": 10,
+    "agility": 2,
+    "armor": 3,
+    "armor_pen": 2,
+    "base_dmg": 9,
+    "base_speed": 34,
+    "base_cooldown": 1.24,
+    "attack_range": 22,
+    "aggro_range": 240,
+    "home_radius": 110,
+    "leash_radius": 280,
+    "exp_reward": 40,
+    "gold_bonus": 4,
+    "passive_xp_interval": 65
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "never",
+      "ratio": 0.0
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Нежить: не отступает (H4); не smart, короля не предпочитает; броня 3 — предел, иначе отряд ур.1–2 почти не пробивает."
+  },
+  "spawn": {
+    "biomes": [
+      "meadow"
+    ],
+    "pressure_min": 40,
+    "pressure_max": 52,
+    "wave_slots": [
+      "heavy"
+    ],
+    "lair_types": [
+      "old_battlefield"
+    ],
+    "guard_roles": [
+      "key",
+      "poi"
+    ],
+    "biome_inhabitant": false,
+    "boss": false,
+    "notes": "Очень поздний тяжёлый слот волн лугов P40–52 (≤1, hunts_king=false); охрана ключей/POI; логово «старое поле боя» позже."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight/enemy_fallen_knight_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight/enemy_fallen_knight_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      159,
+      144
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "meadow_t7_3",
+    "title": "Падший рыцарь-труп"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "id": "enemy_goliath_snail",
+  "enemy_type": "GOLIATH_SNAIL",
+  "enum_index": 21,
+  "enum_status": "planned_append_only",
+  "name_ru": "Голиаф-улитка",
+  "biome": "meadow",
+  "biomes": [
+    "meadow"
+  ],
+  "tier": 8,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "needs_work",
+  "role": "siege_boss",
+  "tags": [
+    "new",
+    "construct",
+    "boss",
+    "tank",
+    "meadow"
+  ],
+  "description_ru": "Голиаф-улитка лугов: осадный босс-стена с огромным запасом HP, слизью-замедлением и медленным давлением.",
+  "design_notes_ru": "T8 танк-стена: 140 HP/18 dmg/броня 3/скорость 30 — осадный POI-страж, а не преследователь. Ассет доработать.",
+  "stats": {
+    "base_hp": 130,
+    "strength": 10,
+    "agility": 1,
+    "armor": 3,
+    "armor_pen": 0,
+    "base_dmg": 13,
+    "base_speed": 29,
+    "base_cooldown": 1.72,
+    "attack_range": 26,
+    "aggro_range": 180,
+    "home_radius": 90,
+    "leash_radius": 200,
+    "exp_reward": 60,
+    "gold_bonus": 10,
+    "passive_xp_interval": 90
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 0.7,
+      "time": 2.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "never",
+      "ratio": 0.0
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Осадный танк: слизь замедляет 0.70×/2.0с (H2), не отступает; кислотная дорожка — новая подсистема, в v1 пропущена."
+  },
+  "spawn": {
+    "biomes": [
+      "meadow"
+    ],
+    "pressure_min": 52,
+    "pressure_max": null,
+    "wave_slots": [],
+    "lair_types": [],
+    "guard_roles": [
+      "boss_poi"
+    ],
+    "biome_inhabitant": false,
+    "boss": true,
+    "notes": "Только луга: уникальный POI-страж (role=guard, boss_poi), событие; не в волны; можно обойти (аггро 180, лиж 200)."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/enemy_goliath_snail_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/enemy_goliath_snail_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 96,
+    "native_cell_size": [
+      270,
+      153
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "meadow_t8_1",
+    "title": "Голиаф-улитка"
+  }
+}

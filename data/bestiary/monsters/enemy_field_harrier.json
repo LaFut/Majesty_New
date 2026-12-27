@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "id": "enemy_field_harrier",
+  "enemy_type": "FIELD_HARRIER",
+  "enum_index": 6,
+  "enum_status": "planned_append_only",
+  "name_ru": "Полевой сарычок",
+  "biome": "meadow",
+  "biomes": [
+    "meadow"
+  ],
+  "tier": 1,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "accepted",
+  "role": "skirmisher",
+  "tags": [
+    "new",
+    "beast",
+    "skirmisher",
+    "melee",
+    "early_game",
+    "meadow"
+  ],
+  "description_ru": "Быстрый налётчик лугов: кусает одиночных гоблинов и отскакивает; при HP < 35% бежит домой.",
+  "design_notes_ru": "T1 filler: меньше HP, чем у крысы, компенсирует скоростью; не опасен для отряда 3+, но убивает одиночного сборщика.",
+  "stats": {
+    "base_hp": 8,
+    "strength": 2,
+    "agility": 12,
+    "armor": 0,
+    "armor_pen": 0,
+    "base_dmg": 1,
+    "base_speed": 58,
+    "base_cooldown": 0.84,
+    "attack_range": 16,
+    "aggro_range": 150,
+    "home_radius": 60,
+    "leash_radius": 160,
+    "exp_reward": 6,
+    "gold_bonus": 0,
+    "passive_xp_interval": 25
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "ratio",
+      "ratio": 0.35
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Быстрый налётчик: кусает и отскакивает; при HP < 35% отступает домой (хук H4 stray-retreat)."
+  },
+  "spawn": {
+    "biomes": [
+      "meadow"
+    ],
+    "pressure_min": 0,
+    "pressure_max": 8,
+    "wave_slots": [
+      "filler"
+    ],
+    "lair_types": [],
+    "guard_roles": [],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Пулы волн лугов P0–8; биом-население 2–3."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/enemy_field_harrier_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/enemy_field_harrier_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      256,
+      154
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "meadow_t1_1",
+    "title": "Полевой сарычок"
+  }
+}

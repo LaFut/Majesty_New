@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "enemy_crowned_spider",
+  "enemy_type": "CROWNED_SPIDER",
+  "enum_index": 22,
+  "enum_status": "planned_append_only",
+  "name_ru": "Король пауков",
+  "biome": "dark_forest",
+  "biomes": [
+    "dark_forest"
+  ],
+  "tier": 9,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "needs_work",
+  "role": "boss",
+  "tags": [
+    "new",
+    "boss",
+    "apex",
+    "dark_forest",
+    "venom",
+    "slow",
+    "needs_decision"
+  ],
+  "description_ru": "Король пауков: босс-засадник тёмного леса с паутиной-замедлением, высокой броней и скоростью; призыв паучат в v2.",
+  "design_notes_ru": "T9 босс: 170 HP/24 dmg/броня 4/pen 4/скорость 78. Решение по ассету требует подтверждения: T9 Король пауков (dark_forest) или переназначить на Топь T3 Грязекраб (bog_t3_3, отдельный ассет позже).",
+  "stats": {
+    "base_hp": 158,
+    "strength": 12,
+    "agility": 10,
+    "armor": 4,
+    "armor_pen": 4,
+    "base_dmg": 18,
+    "base_speed": 68,
+    "base_cooldown": 1.2,
+    "attack_range": 18,
+    "aggro_range": 300,
+    "home_radius": 120,
+    "leash_radius": 340,
+    "exp_reward": 80,
+    "gold_bonus": 13,
+    "passive_xp_interval": 75
+  },
+  "ai": {
+    "is_smart": true,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 0.65,
+      "time": 2.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "never",
+      "ratio": 0.0
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Босс-засадник: паутина замедляет 0.65×/2.0с (H2), не отступает, призыв паучат — v2; цель — гоблины (король только если рядом никого)."
+  },
+  "spawn": {
+    "biomes": [
+      "dark_forest"
+    ],
+    "pressure_min": 64,
+    "pressure_max": null,
+    "wave_slots": [],
+    "lair_types": [],
+    "guard_roles": [
+      "boss_poi"
+    ],
+    "biome_inhabitant": false,
+    "boss": true,
+    "notes": "Только тёмный лес: «паучья бездна», уникальный POI-страж (role=guard, boss_poi), P64+; никогда в волны."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider/enemy_crowned_spider_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider/enemy_crowned_spider_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 96,
+    "native_cell_size": [
+      309,
+      150
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "dark_forest_t9_2",
+    "title": "Король пауков"
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "id": "enemy_rat",
+  "enemy_type": "RAT",
+  "enum_index": 0,
+  "enum_status": "existing",
+  "name_ru": "Гигантская крыса",
+  "biome": "any",
+  "biomes": [
+    "any"
+  ],
+  "tier": 2,
+  "status": "anchor",
+  "in_game": true,
+  "asset_status": "existing",
+  "role": "filler",
+  "tags": [
+    "anchor",
+    "beast",
+    "swarm",
+    "melee"
+  ],
+  "description_ru": "Слабая стайная крыса: базовый филлер и обитатель гнёзд, даёт мало золота и опыта.",
+  "design_notes_ru": "Слабая стайная крыса: базовый филлер и обитатель гнёзд, даёт мало золота и опыта.",
+  "stats": {
+    "base_hp": 12,
+    "strength": 2,
+    "agility": 5,
+    "armor": 0,
+    "armor_pen": 0,
+    "base_dmg": 2,
+    "base_speed": 58,
+    "base_cooldown": 0.7,
+    "attack_range": 16,
+    "aggro_range": 180,
+    "home_radius": 90,
+    "leash_radius": 220,
+    "exp_reward": 8,
+    "gold_bonus": 1,
+    "passive_xp_interval": 30
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Базовый стайный враг; резидент логова отступает при 30% HP, вылазка — по порогу логова."
+  },
+  "spawn": {
+    "biomes": [
+      "any"
+    ],
+    "pressure_min": 0,
+    "pressure_max": null,
+    "wave_slots": [
+      "filler",
+      "melee"
+    ],
+    "lair_types": [
+      "rat_nest"
+    ],
+    "guard_roles": [
+      "key",
+      "cell"
+    ],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "В пулах волн лугов/топи и в охране ключей/клеток; гнездо крыс."
+  },
+  "assets": {
+    "dir": "assets/sprites/enemies/enemy_rat",
+    "sheet": "assets/sprites/enemies/enemy_rat/enemy_rat_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_rat/enemy_rat_preview.png",
+    "meta": "assets/sprites/enemies/enemy_rat/enemy_rat_sheet.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "frame_pattern": ""
+  },
+  "prompt": {
+    "file": "docs/prompts/enemies/rat.md",
+    "anchor": "",
+    "title": "Гигантская крыса — enemy_rat"
+  }
+}

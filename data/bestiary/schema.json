@@ -1,0 +1,129 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/chudoo4a/Majesty_New/data/bestiary/schema.json",
+  "title": "Карточка монстра бестиария",
+  "type": "object",
+  "required": [
+    "schema_version", "id", "enemy_type", "enum_index", "enum_status",
+    "name_ru", "biome", "biomes", "tier", "status", "in_game", "asset_status",
+    "role", "tags", "description_ru", "stats", "ai", "spawn", "assets", "prompt"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "id": {"type": "string", "pattern": "^enemy_[a-z0-9_]+$"},
+    "enemy_type": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]+$"},
+    "enum_index": {"type": "integer", "minimum": 0},
+    "enum_status": {"enum": ["existing", "planned_append_only"]},
+    "name_ru": {"type": "string", "minLength": 2},
+    "biome": {"enum": ["meadow", "dark_forest", "bog", "rocky_ridge", "old_road", "rock_cliff", "any"]},
+    "biomes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"enum": ["meadow", "dark_forest", "bog", "rocky_ridge", "old_road", "rock_cliff", "any"]}
+    },
+    "tier": {"type": "integer", "minimum": 1, "maximum": 10},
+    "status": {"enum": ["anchor", "ready", "stub"]},
+    "in_game": {"type": "boolean"},
+    "asset_status": {"enum": ["existing", "accepted", "needs_work"]},
+    "role": {"type": "string", "minLength": 2},
+    "tags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "description_ru": {"type": "string", "minLength": 10},
+    "design_notes_ru": {"type": "string"},
+    "stats": {
+      "type": "object",
+      "required": [
+        "base_hp", "strength", "agility", "armor", "armor_pen", "base_dmg",
+        "base_speed", "base_cooldown", "attack_range", "aggro_range",
+        "home_radius", "leash_radius", "exp_reward", "gold_bonus", "passive_xp_interval"
+      ],
+      "properties": {
+        "base_hp": {"type": "integer"},
+        "strength": {"type": "integer"},
+        "agility": {"type": "integer"},
+        "armor": {"type": "integer", "minimum": 0},
+        "armor_pen": {"type": "integer", "minimum": 0},
+        "base_dmg": {"type": "integer", "minimum": 1},
+        "base_speed": {"type": "number", "minimum": 1},
+        "base_cooldown": {"type": "number", "minimum": 0.3},
+        "attack_range": {"type": "number", "minimum": 1},
+        "aggro_range": {"type": "number", "minimum": 1},
+        "home_radius": {"type": "number", "minimum": 1},
+        "leash_radius": {"type": "number", "minimum": 1},
+        "exp_reward": {"type": "integer", "minimum": 0},
+        "gold_bonus": {"type": "integer", "minimum": 0},
+        "passive_xp_interval": {"type": "number", "minimum": 5}
+      },
+      "additionalProperties": false
+    },
+    "ai": {
+      "type": "object",
+      "required": ["is_smart", "neutral", "prefers_king", "kiting", "slow_on_hit", "retreat"],
+      "properties": {
+        "is_smart": {"type": "boolean"},
+        "neutral": {"type": "boolean"},
+        "prefers_king": {"type": "boolean"},
+        "kiting": {"enum": ["none", "backoff", "hold"]},
+        "kite_min_range": {"type": "number", "minimum": 0},
+        "slow_on_hit": {
+          "type": "object",
+          "required": ["mult", "time"],
+          "properties": {
+            "mult": {"type": "number", "minimum": 0.1, "maximum": 1.0},
+            "time": {"type": "number", "minimum": 0}
+          }
+        },
+        "charge_speed_mult": {"type": "number", "minimum": 1.0},
+        "regen_pct_per_sec": {"type": "number", "minimum": 0},
+        "retreat": {
+          "type": "object",
+          "required": ["mode", "ratio"],
+          "properties": {
+            "mode": {"enum": ["default", "ratio", "never"]},
+            "ratio": {"type": "number", "minimum": 0, "maximum": 1}
+          }
+        },
+        "wave_hunts_king_default": {"type": "boolean"},
+        "notes": {"type": "string"}
+      }
+    },
+    "spawn": {
+      "type": "object",
+      "required": ["biomes", "pressure_min", "wave_slots", "lair_types", "guard_roles", "biome_inhabitant", "boss"],
+      "properties": {
+        "biomes": {"type": "array", "items": {"type": "string"}},
+        "pressure_min": {"type": "integer", "minimum": 0},
+        "pressure_max": {"type": ["integer", "null"], "minimum": 0},
+        "wave_slots": {"type": "array", "items": {"enum": ["filler", "melee", "ranged", "heavy", "controller"]}},
+        "lair_types": {"type": "array", "items": {"type": "string"}},
+        "guard_roles": {"type": "array", "items": {"enum": ["key", "cell", "poi", "boss_poi"]}},
+        "biome_inhabitant": {"type": "boolean"},
+        "boss": {"type": "boolean"},
+        "notes": {"type": "string"}
+      }
+    },
+    "assets": {
+      "type": "object",
+      "required": ["dir", "sheet", "preview", "meta", "grid", "cell_px_game"],
+      "properties": {
+        "dir": {"type": "string"},
+        "sheet": {"type": "string"},
+        "preview": {"type": "string"},
+        "meta": {"type": "string"},
+        "grid": {"type": "array", "prefixItems": [{"const": 4}, {"const": 8}]},
+        "cell_px_game": {"enum": [64, 96]},
+        "native_cell_size": {"type": "array", "items": {"type": "number"}},
+        "frame_pattern": {"type": "string"}
+      }
+    },
+    "prompt": {
+      "type": "object",
+      "required": ["file", "anchor"],
+      "properties": {
+        "file": {"type": "string"},
+        "anchor": {"type": "string"},
+        "title": {"type": "string"}
+      }
+    }
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "enemy_mushroom_sprout",
+  "enemy_type": "MUSHROOM_SPROUT",
+  "enum_index": 7,
+  "enum_status": "planned_append_only",
+  "name_ru": "Грибной шмыг",
+  "biome": "dark_forest",
+  "biomes": [
+    "dark_forest"
+  ],
+  "tier": 1,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "accepted",
+  "role": "ranged_controller",
+  "tags": [
+    "new",
+    "beast",
+    "ranged",
+    "venom",
+    "slow",
+    "early_game",
+    "dark_forest"
+  ],
+  "description_ru": "Грибной дальник тёмного леса: плюётся спорами с 110 px, замедляет, кайтит и убегает.",
+  "design_notes_ru": "T1 ranged-засадник: слабый урон, но раздражает и учит снимать стрелков; строго в общем ranged cap.",
+  "stats": {
+    "base_hp": 8,
+    "strength": 1,
+    "agility": 4,
+    "armor": 0,
+    "armor_pen": 0,
+    "base_dmg": 2,
+    "base_speed": 52,
+    "base_cooldown": 1.88,
+    "attack_range": 110,
+    "aggro_range": 170,
+    "home_radius": 70,
+    "leash_radius": 180,
+    "exp_reward": 6,
+    "gold_bonus": 0,
+    "passive_xp_interval": 30
+  },
+  "ai": {
+    "is_smart": true,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "backoff",
+    "kite_min_range": 55,
+    "slow_on_hit": {
+      "mult": 0.8,
+      "time": 0.8
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "ratio",
+      "ratio": 0.4
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Дальний споромёт: кайтит при d<55 (хук H1), при HP<40% отступает (H4); учитывается в общем ranged cap 3 (H7)."
+  },
+  "spawn": {
+    "biomes": [
+      "dark_forest"
+    ],
+    "pressure_min": 0,
+    "pressure_max": 10,
+    "wave_slots": [
+      "ranged"
+    ],
+    "lair_types": [],
+    "guard_roles": [],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Пулы волн тёмного леса P0–10 (ranged-слот, общий cap 3); биом-население 2–3."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mushroom_sprout",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mushroom_sprout/enemy_mushroom_sprout_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mushroom_sprout/enemy_mushroom_sprout_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mushroom_sprout/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      167,
+      135
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "dark_forest_t1_1",
+    "title": "Грибной шмыг"
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "id": "enemy_brute",
+  "enemy_type": "BRUTE",
+  "enum_index": 2,
+  "enum_status": "existing",
+  "name_ru": "Громила",
+  "biome": "rocky_ridge",
+  "biomes": [
+    "rocky_ridge",
+    "dark_forest",
+    "bog"
+  ],
+  "tier": 7,
+  "status": "anchor",
+  "in_game": true,
+  "asset_status": "existing",
+  "role": "brute",
+  "tags": [
+    "anchor",
+    "brute",
+    "tank",
+    "heavy"
+  ],
+  "description_ru": "Тяжёлый ближний танк: предпочитает короля, медленный, с 3 бронёй и пробитием 2.",
+  "design_notes_ru": "Тяжёлый ближний танк: предпочитает короля, медленный, с 3 бронёй и пробитием 2.",
+  "stats": {
+    "base_hp": 40,
+    "strength": 7,
+    "agility": 1,
+    "armor": 3,
+    "armor_pen": 2,
+    "base_dmg": 8,
+    "base_speed": 32,
+    "base_cooldown": 1.2,
+    "attack_range": 20,
+    "aggro_range": 300,
+    "home_radius": 110,
+    "leash_radius": 280,
+    "exp_reward": 25,
+    "gold_bonus": 8,
+    "passive_xp_interval": 60
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": true,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "default",
+      "ratio": 0.3
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Тяжёлый танк: предпочитает короля (кроме role=guard); armor 3, pen 2, медленный."
+  },
+  "spawn": {
+    "biomes": [
+      "rocky_ridge",
+      "dark_forest",
+      "bog"
+    ],
+    "pressure_min": 2,
+    "pressure_max": null,
+    "wave_slots": [
+      "heavy"
+    ],
+    "lair_types": [
+      "brute_den"
+    ],
+    "guard_roles": [
+      "key",
+      "cell"
+    ],
+    "biome_inhabitant": false,
+    "boss": false,
+    "notes": "Волны: тяжёлый слот (P>=2, 30%, hunts_king=false); логово громилы."
+  },
+  "assets": {
+    "dir": "assets/sprites/enemies/enemy_brute",
+    "sheet": "assets/sprites/enemies/enemy_brute/enemy_brute_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_brute/enemy_brute_preview.png",
+    "meta": "assets/sprites/enemies/enemy_brute/enemy_brute_sheet.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "frame_pattern": ""
+  },
+  "prompt": {
+    "file": "docs/prompts/enemies/brute.md",
+    "anchor": "",
+    "title": "Громила — enemy_brute"
+  }
+}

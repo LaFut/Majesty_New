@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "enemy_bone_dragonkin",
+  "enemy_type": "BONE_DRAGONKIN",
+  "enum_index": 20,
+  "enum_status": "planned_append_only",
+  "name_ru": "Костяной дракончик болот",
+  "biome": "bog",
+  "biomes": [
+    "bog"
+  ],
+  "tier": 8,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "needs_work",
+  "role": "elite_boss",
+  "tags": [
+    "new",
+    "undead",
+    "boss",
+    "elite",
+    "ranged",
+    "flying",
+    "bog"
+  ],
+  "description_ru": "Костяной дракончик болот: летающая элита-мини-босс с ядовитым дыханием (pen 3) и кайтом вокруг POI.",
+  "design_notes_ru": "T8 летающая элита: 104 HP/18 dmg/броня 2/pen 3/скорость 66; лиж 420 ограничивает кайт вокруг POI. Ассет доработать.",
+  "stats": {
+    "base_hp": 96,
+    "strength": 8,
+    "agility": 6,
+    "armor": 2,
+    "armor_pen": 3,
+    "base_dmg": 14,
+    "base_speed": 60,
+    "base_cooldown": 1.72,
+    "attack_range": 150,
+    "aggro_range": 320,
+    "home_radius": 150,
+    "leash_radius": 420,
+    "exp_reward": 58,
+    "gold_bonus": 10,
+    "passive_xp_interval": 80
+  },
+  "ai": {
+    "is_smart": true,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "backoff",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 1.0,
+      "time": 0.0
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "never",
+      "ratio": 0.0
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Элита-босс: range 150, кайт H1, pen 3 (яд), не отступает; никогда не в волнах; цель — гоблины/король только в своём POI (guard)."
+  },
+  "spawn": {
+    "biomes": [
+      "bog"
+    ],
+    "pressure_min": 52,
+    "pressure_max": null,
+    "wave_slots": [],
+    "lair_types": [],
+    "guard_roles": [
+      "boss_poi"
+    ],
+    "biome_inhabitant": false,
+    "boss": true,
+    "notes": "Только топь: уникальный POI-страж (role=guard, boss_poi), событие; P52+, никогда в волнах/стартовой экспедиции."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 96,
+    "native_cell_size": [
+      227,
+      176
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "bog_t8_2",
+    "title": "Костяной дракончик болот"
+  }
+}

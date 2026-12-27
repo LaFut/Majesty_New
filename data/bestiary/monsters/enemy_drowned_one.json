@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "enemy_drowned_one",
+  "enemy_type": "DROWNED_ONE",
+  "enum_index": 10,
+  "enum_status": "planned_append_only",
+  "name_ru": "Утопленник-бродяга",
+  "biome": "bog",
+  "biomes": [
+    "bog"
+  ],
+  "tier": 3,
+  "status": "ready",
+  "in_game": false,
+  "asset_status": "needs_work",
+  "role": "grappler",
+  "tags": [
+    "new",
+    "undead",
+    "controller",
+    "slow",
+    "bog"
+  ],
+  "description_ru": "Медленный утопленник топи: хватает и замедляет цель, не отступает и держит линию.",
+  "design_notes_ru": "T3 болотный танк-лайт: 26 HP/4 dmg, медленный, держит и замедляет; не догоняет короля в волне — лучше в логове/охране. Ассет доработать.",
+  "stats": {
+    "base_hp": 21,
+    "strength": 5,
+    "agility": 1,
+    "armor": 1,
+    "armor_pen": 0,
+    "base_dmg": 2,
+    "base_speed": 37,
+    "base_cooldown": 1.32,
+    "attack_range": 18,
+    "aggro_range": 150,
+    "home_radius": 90,
+    "leash_radius": 230,
+    "exp_reward": 13,
+    "gold_bonus": 2,
+    "passive_xp_interval": 45
+  },
+  "ai": {
+    "is_smart": false,
+    "neutral": false,
+    "prefers_king": false,
+    "kiting": "none",
+    "kite_min_range": 0,
+    "slow_on_hit": {
+      "mult": 0.75,
+      "time": 1.5
+    },
+    "charge_speed_mult": 1.0,
+    "regen_pct_per_sec": 0.0,
+    "retreat": {
+      "mode": "never",
+      "ratio": 0.0
+    },
+    "wave_hunts_king_default": true,
+    "notes": "Очень медленный граббер: удар замедляет 0.75×/1.5с (H2); нежить — не отступает (H4)."
+  },
+  "spawn": {
+    "biomes": [
+      "bog"
+    ],
+    "pressure_min": 10,
+    "pressure_max": 20,
+    "wave_slots": [
+      "controller"
+    ],
+    "lair_types": [
+      "bog_hollow"
+    ],
+    "guard_roles": [],
+    "biome_inhabitant": true,
+    "boss": false,
+    "notes": "Пулы волн топи P10–20 (контроллер ≤1); логово bog_hollow (resident/defender)."
+  },
+  "assets": {
+    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one",
+    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/enemy_drowned_one_sheet.png",
+    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/enemy_drowned_one_preview.png",
+    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/meta.json",
+    "grid": [
+      4,
+      8
+    ],
+    "cell_px_game": 64,
+    "native_cell_size": [
+      170,
+      177
+    ],
+    "frame_pattern": "cell_r{row}_c{col}.png"
+  },
+  "prompt": {
+    "file": "docs/wiki/MonsterRosterPrompts.md",
+    "anchor": "bog_t3_1",
+    "title": "Утопленник-бродяга"
+  }
+}

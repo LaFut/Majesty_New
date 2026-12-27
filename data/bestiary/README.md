@@ -1,0 +1,45 @@
+# Бестиарий (данные монстров)
+
+Этот каталог — машинночитаемый источник информации о монстрах для вики, валидации и будущей интеграции в игру. Одна карточка = один файл в `monsters/<id>.json`.
+
+## Что где лежит
+
+| Файл | Назначение |
+|---|---|
+| `schema.json` | JSON Schema карточки монстра |
+| `biomes.json` | Список биомов для навигации вики (порядок и русские названия) |
+| `monsters/<id>.json` | Карточка монстра: описание, параметры, ИИ, спавн, ссылки на ассет и промпт |
+| `pools.json` | Предложение tier-gated пулов волн по биомам (статус `proposal`) |
+| `lairs.json` | Предложение новых типов логов (статус `proposal`) |
+| `guard_packs.json` | Текущие составы охраны ключей/клеток из `scripts/expedition.gd` |
+
+Всего карточек: **24** — 6 существующих якорей (`status: "anchor"`, `in_game: true`) и 18 новых монстров из `GK_Arts_Reserv` (`status: "ready"`, `in_game: false`, `enum_status: "planned_append_only"`).
+
+## Как читать карточку
+
+- `stats` — ровно входные поля `_apply_type_stats()` в `scripts/enemy.gd`: `base_hp`, `strength`, `agility`, `armor`, `armor_pen`, `base_dmg`, `base_speed`, `base_cooldown`, `attack_range`, `aggro_range`, `home_radius`, `leash_radius`, `exp_reward`, `gold_bonus`, `passive_xp_interval`. Статы 1 уровня не хранятся в JSON, а считаются генератором/валидатором по формулам кода:
+  - `HP = base_hp + strength`
+  - `DMG = base_dmg + floor(strength / 2)`
+  - `SPD = base_speed + agility`
+  - `CD = base_cooldown − 0.02 × agility`
+- `ai` — желаемый профиль поведения (кайт, замедление, отступление/неотступление, предпочтение короля, реген, рывок). Часть хуков (H1–H8) ещё не реализована в `enemy.gd` — см. `docs/wiki/MonsterRoster.md` и отчёт по бестиарию.
+- `spawn` — tier-gating и роли: `wave_slots`, `pressure_min/max`, `lair_types`, `guard_roles`, `biome_inhabitant`, `boss`. Валидатор запрещает T8+, нейтралов и призывателей в волнах.
+- `assets` — пути к листу/превью/мете относительно корня репозитория. У якорей ассеты в `assets/sprites/enemies/<id>/`, у новых — в `art/generated/incoming_gk_arts_reserv/sliced/<id>/`.
+- `prompt` — `file` + `anchor`: у новых монстров якорь в `docs/wiki/MonsterRosterPrompts.md`, у якорей — отдельный файл `docs/prompts/enemies/<id>.md`.
+- `enum_status`: `existing` — тип уже есть в `Enemy.EnemyType`; `planned_append_only` — тип планируется дописать в конец enum (индексы 6–23, старые 0–5 не менять).
+
+## Валидация и вики
+
+```sh
+python3 tools/bestiary/validate_bestiary.py
+python3 tools/bestiary/generate_wiki.py
+```
+
+`validate_bestiary.py` проверяет JSON ↔ enum ↔ ассеты ↔ промпты ↔ статы ↔ пулы/логова; `generate_wiki.py` пересобирает `docs/wiki/Bestiary.md`, страницы биомов и карточки в `docs/wiki/bestiary/`.
+
+## Как добавить монстра
+
+1. Положите ассет в `art/generated/incoming_gk_arts_reserv/sliced/enemy_<id>/` (лист 4×8, превью, `meta.json`) или в `assets/sprites/enemies/enemy_<id>/` для якоря.
+2. Добавьте запись в `docs/wiki/MonsterRosterPrompts.md` (если это новый промпт) и ссылку в `MonsterRoster.md`.
+3. Создайте `data/bestiary/monsters/enemy_<id>.json` по `schema.json`.
+4. Запустите валидатор и генератор вики; проверьте, что `tools/bestiary/validate_bestiary.py` завершается с `OK`.
