@@ -1,5 +1,7 @@
 # Кнут — стимул `WHIP` (V)
 
+> **Ассеты в git:** [UI-иконка «Кнут (V)»](../../../assets/ui/icons/action_whip.png) · [Анимация иконки](../../../assets/ui/anim/action_whip_idle_strip.png) · [UI-иконка «Флаг сбора (V)»](../../../assets/ui/icons/action_collect_flag.png)
+
 - **Код:** `scripts/stimulus.gd` (`StimulusType.WHIP`), `scripts/main.gd` (`_place_stimulus_at`: стоимость 5, кд 3 с, до 2 активных, радиус 220, время жизни 6 с), `scripts/goblin.gd` (`_update_carry_motivation`: усиливает восстановление мотивации, не зависит от аппетита).
 
 - **Геймплей:** кнут — грубый тактический стимул, который поднимает мотивацию носильщиков страхом; действует ограниченное время. Аппетит уровня на него не влияет.
@@ -22,9 +24,14 @@
 ```
 
 ## Изображения в проекте
-- **UI-иконка «Кнут (V)» из концепта HUD**: [assets/ui/icons/action_whip.png](../../../assets/ui/icons/action_whip.png)
-- **Анимация иконки (8 кадров, взмах)**: [assets/ui/anim/action_whip_idle_strip.png](../../../assets/ui/anim/action_whip_idle_strip.png)
+- **UI-иконка «Кнут (V)»**: [assets/ui/icons/action_whip.png](../../../assets/ui/icons/action_whip.png)
+- **Анимация иконки**: [assets/ui/anim/action_whip_idle_strip.png](../../../assets/ui/anim/action_whip_idle_strip.png)
+- **UI-иконка «Флаг сбора (V)»**: [assets/ui/icons/action_collect_flag.png](../../../assets/ui/icons/action_collect_flag.png)
+- **Анимация иконки флага сбора**: [assets/ui/anim/action_collect_flag_idle_strip.png](../../../assets/ui/anim/action_collect_flag_idle_strip.png)
 
-Мирового спрайта стимула `WHIP` в проекте пока нет — промпт подготовлен к генерации. После генерации сохранить сырьё в `art/generated/items/whip/`, принятый спрайт — в `assets/textures/items/stimulus_whip.png`.
+![UI-иконка «Кнут (V)»](../../../assets/ui/icons/action_whip.png)
+![Анимация иконки](../../../assets/ui/anim/action_whip_idle_strip.png)
+![UI-иконка «Флаг сбора (V)»](../../../assets/ui/icons/action_collect_flag.png)
+![Анимация иконки флага сбора](../../../assets/ui/anim/action_collect_flag_idle_strip.png)
 
-![UI-иконка кнута](../../../assets/ui/icons/action_whip.png)
+> Мирового спрайта стимула `WHIP` в git пока нет — промпт подготовлен к генерации; в игре флаг сбора рисуется процедурно (`scripts/stimulus.gd`), а кнопка использует иконку `action_collect_flag.png`.

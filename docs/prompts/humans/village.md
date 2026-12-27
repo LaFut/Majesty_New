@@ -1,5 +1,7 @@
 # Враждебная деревня — `Village` (P0)
 
+> **Ассеты в git:** [Деревня обычная](../../../assets/textures/villages/village_simple.png) · [Деревня богатая](../../../assets/textures/villages/village_rich.png) · [Деревня лесная заимка](../../../assets/textures/villages/village_forest.png)
+
 - **Код:** `scripts/village.gd`, `scripts/villager.gd`, `scripts/main.gd` (`_spawn_villages`); 4 деревни на карте: 2 луговых хутора (`meadow`), 1 богатая придорожная (`old_road`, `is_rich`, ×1.5 добычи/злости) и 1 лесная заимка (`dark_forest`).
 
 - **Состав по коду:** амбар (3 порции добычи) у всех; домов — 4 у обычной, 2 у лесной заимки, 6 у богатой; грядок — 3 / 2 / 4; колодец, костёр/двор; жители — крестьяне и староста, при тревоге собираются в ополчение. Состояния `LOOTED`/`RECOVERING` визуально разрушенные (обугленные дома и амбар, вытоптанные грядки, сломанный плетень, тлеющий костёр), затем деревня восстанавливается.
@@ -74,4 +76,18 @@
 > Для стадии `RECOVERING` (восстановление) используется тот же разрушенный ассет с добавленными строительными лесами/подпорками; отдельная генерация не обязательна.
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Деревня обычная**: [assets/textures/villages/village_simple.png](../../../assets/textures/villages/village_simple.png)
+- **Деревня богатая**: [assets/textures/villages/village_rich.png](../../../assets/textures/villages/village_rich.png)
+- **Деревня лесная заимка**: [assets/textures/villages/village_forest.png](../../../assets/textures/villages/village_forest.png)
+- **Разрушенная обычная**: [assets/textures/villages/village_simple_destroyed.png](../../../assets/textures/villages/village_simple_destroyed.png)
+- **Разрушенная богатая**: [assets/textures/villages/village_rich_destroyed.png](../../../assets/textures/villages/village_rich_destroyed.png)
+- **Разрушенная лесная заимка**: [assets/textures/villages/village_forest_destroyed.png](../../../assets/textures/villages/village_forest_destroyed.png)
+- **Контактный лист деревень**: [assets/textures/villages/preview.png](../../../assets/textures/villages/preview.png)
+
+![Деревня обычная](../../../assets/textures/villages/village_simple.png)
+![Деревня богатая](../../../assets/textures/villages/village_rich.png)
+![Деревня лесная заимка](../../../assets/textures/villages/village_forest.png)
+![Разрушенная обычная](../../../assets/textures/villages/village_simple_destroyed.png)
+![Разрушенная богатая](../../../assets/textures/villages/village_rich_destroyed.png)
+![Разрушенная лесная заимка](../../../assets/textures/villages/village_forest_destroyed.png)
+![Контактный лист деревень](../../../assets/textures/villages/preview.png)

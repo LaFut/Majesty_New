@@ -1,5 +1,7 @@
 # Мечник королевской стражи — роль `spearman` (визуально мечник)
 
+> **Ассеты в git:** [Мечник королевской стражи — превью](../../../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_preview.png) · [Мечник королевской стражи — лист 4×4](../../../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_sheet.png)
+
 - **Код:** `HumanSoldier.Role.SPEARMAN`, `role_key="spearman"`, 34 HP/6 урона/2 брони; в отряде 3–5 бойцов.
 
 - **Решение:** визуально это мечник королевской стражи, который приходит мстить гоблинам (см. `README.md`).
@@ -28,4 +30,8 @@
 ```
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Мечник королевской стражи — превью**: [assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_preview.png](../../../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_preview.png)
+- **Мечник королевской стражи — лист 4×4**: [assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_sheet.png](../../../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_sheet.png)
+
+![Мечник королевской стражи — превью](../../../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_preview.png)
+![Мечник королевской стражи — лист 4×4](../../../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_sheet.png)

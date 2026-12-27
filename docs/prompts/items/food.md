@@ -1,5 +1,7 @@
 # Еда и дикие источники — `FOOD` (`food_kind="ration"` / `"wild"`)
 
+> **Ассеты в git:** [Походный рацион](../../../assets/textures/items/ration.png) · [Лесные грибы](../../../assets/textures/items/wild_mushroom.png) · [Болотные травы](../../../assets/textures/items/wild_herb.png)
+
 - **Код:** `scripts/main.gd` (`_place_stimulus_at` для `H` — `food_kind="ration"`, `_spawn_biome_resources` — грибы в `dark_forest` и травы в `bog` с `food_kind="wild"`), `scripts/goblin.gd` (`_food_gain_for`, `consume_food_node`), `scripts/meat_drops.gd` (`FOOD_DEFAULT_NUTRITION = 70`, `FOOD_UPGRADE_MULT = 1.4`).
 
 - **Геймплей:** покупная еда `H` (4 зол., кд 2 с, до 3 активных) и дикие источники дают базовую сытость 70 до деления на аппетит уровня; «Сытная похлёбка» умножает базу на 1.4. Мясо с убитых — отдельный файл [meat.md](meat.md).
@@ -42,7 +44,16 @@
 ```
 
 ## Изображения в проекте
-- **UI-иконка «Еда (H)» из концепта HUD**: [assets/ui/icons/action_food.png](../../../assets/ui/icons/action_food.png) (окорок; вырезана из `ingame_variant_b.png`).
-- **Анимация иконки**: [assets/ui/anim/action_food_idle_strip.png](../../../assets/ui/anim/action_food_idle_strip.png) (8 кадров 64×64).
+- **Походный рацион**: [assets/textures/items/ration.png](../../../assets/textures/items/ration.png)
+- **Лесные грибы**: [assets/textures/items/wild_mushroom.png](../../../assets/textures/items/wild_mushroom.png)
+- **Болотные травы**: [assets/textures/items/wild_herb.png](../../../assets/textures/items/wild_herb.png)
+- **Контактный лист предметов**: [assets/textures/items/preview.png](../../../assets/textures/items/preview.png)
+- **UI-иконка «Еда (H)»**: [assets/ui/icons/action_food.png](../../../assets/ui/icons/action_food.png)
+- **Анимация иконки**: [assets/ui/anim/action_food_idle_strip.png](../../../assets/ui/anim/action_food_idle_strip.png)
 
-Мировых спрайтов рациона, грибов и трав в проекте пока нет — промпты подготовлены к генерации. После генерации сохранить сырьё в `art/generated/items/food/`, принятые спрайты — в `assets/textures/items/food_*.png`.
+![Походный рацион](../../../assets/textures/items/ration.png)
+![Лесные грибы](../../../assets/textures/items/wild_mushroom.png)
+![Болотные травы](../../../assets/textures/items/wild_herb.png)
+![Контактный лист предметов](../../../assets/textures/items/preview.png)
+![UI-иконка «Еда (H)»](../../../assets/ui/icons/action_food.png)
+![Анимация иконки](../../../assets/ui/anim/action_food_idle_strip.png)

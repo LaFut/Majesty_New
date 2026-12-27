@@ -1,5 +1,7 @@
 # Староста — `ROLE_ELDER`
 
+> **Ассеты в git:** [Староста — превью](../../../../assets/sprites/humans/villager_elder/villager_elder_preview.png) · [Староста — лист 4×4](../../../../assets/sprites/humans/villager_elder/villager_elder_sheet.png)
+
 - **Код:** `scripts/villager.gd`, `ROLE_ELDER` (24 HP, 3 урона, 1 броня; гибель даёт +15 злости и обращает ополчение в бегство).
 
 - **Роль:** глава деревни, держит посох/ключи от амбара; в бою слабее крестьян, но важнее для морали.
@@ -27,4 +29,8 @@
 ```
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Староста — превью**: [assets/sprites/humans/villager_elder/villager_elder_preview.png](../../../../assets/sprites/humans/villager_elder/villager_elder_preview.png)
+- **Староста — лист 4×4**: [assets/sprites/humans/villager_elder/villager_elder_sheet.png](../../../../assets/sprites/humans/villager_elder/villager_elder_sheet.png)
+
+![Староста — превью](../../../../assets/sprites/humans/villager_elder/villager_elder_preview.png)
+![Староста — лист 4×4](../../../../assets/sprites/humans/villager_elder/villager_elder_sheet.png)

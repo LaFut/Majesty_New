@@ -1,5 +1,7 @@
 # Крестьянин-пахарь — базовый `ROLE_PEASANT`
 
+> **Ассеты в git:** [Крестьянин-пахарь — превью](../../../../assets/sprites/humans/villager_farmer/villager_farmer_preview.png) · [Крестьянин-пахарь — лист 4×4](../../../../assets/sprites/humans/villager_farmer/villager_farmer_sheet.png)
+
 - **Код:** `scripts/villager.gd`, `ROLE_PEASANT` (базовый тип жителя, 20 HP, 4 урона).
 
 - **Роль в игре:** работает на грядках/у колодца, при тревоге прогоняет гоблинов криком, в ополчении становится бойцом.
@@ -27,4 +29,8 @@
 ```
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Крестьянин-пахарь — превью**: [assets/sprites/humans/villager_farmer/villager_farmer_preview.png](../../../../assets/sprites/humans/villager_farmer/villager_farmer_preview.png)
+- **Крестьянин-пахарь — лист 4×4**: [assets/sprites/humans/villager_farmer/villager_farmer_sheet.png](../../../../assets/sprites/humans/villager_farmer/villager_farmer_sheet.png)
+
+![Крестьянин-пахарь — превью](../../../../assets/sprites/humans/villager_farmer/villager_farmer_preview.png)
+![Крестьянин-пахарь — лист 4×4](../../../../assets/sprites/humans/villager_farmer/villager_farmer_sheet.png)

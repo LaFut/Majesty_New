@@ -1,5 +1,7 @@
 # Королевская стража / карательный отряд людей
 
+> **Ассеты в git:** [Все люди (контактный лист)](../../../../assets/sprites/humans/preview.png) · [Мечник стражи — превью](../../../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_preview.png) · [Капитан стражи — превью](../../../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_preview.png)
+
 **Кто это в игре:** `HumanSquad` + `HumanSoldier` (`scripts/human_squad.gd`, `scripts/human_soldier.gd`), сценарий `punitive_expedition`. При злости людей 100 король людей высылает карательный отряд: капитан, 3–5 копейщиков, 2 арбалетчика и знаменосец. Отряд входит с края карты, идёт по следам разграбленных деревень/стоянке к гоблинам, бьёт замеченных гоблинов и короля, затем уходит или погибает.
 
 **Визуальное решение заказчика:** «пока мечники — это кто приходит мстить гоблинам». Поэтому основной линейный боец отряда рисуется как **мечник королевской стражи** (стальной меч + щит/латы), хотя в коде роль пока называется `spearman` («Копейщик карателей»). При переименовании роли обновить `human_soldier.gd`/`human_squad.gd` и тесты; пока в промптах используем образ мечника.
@@ -22,4 +24,14 @@
 ```
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Все люди (контактный лист)**: [assets/sprites/humans/preview.png](../../../../assets/sprites/humans/preview.png)
+- **Мечник стражи — превью**: [assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_preview.png](../../../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_preview.png)
+- **Капитан стражи — превью**: [assets/sprites/humans/royal_guard_captain/royal_guard_captain_preview.png](../../../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_preview.png)
+- **Арбалетчик стражи — превью**: [assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_preview.png](../../../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_preview.png)
+- **Знаменосец стражи — превью**: [assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_preview.png](../../../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_preview.png)
+
+![Все люди (контактный лист)](../../../../assets/sprites/humans/preview.png)
+![Мечник стражи — превью](../../../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_preview.png)
+![Капитан стражи — превью](../../../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_preview.png)
+![Арбалетчик стражи — превью](../../../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_preview.png)
+![Знаменосец стражи — превью](../../../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_preview.png)

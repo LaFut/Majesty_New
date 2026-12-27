@@ -1,5 +1,7 @@
 # Ополченец — крестьянин в бою (`MUSTER` / `FIGHT`)
 
+> **Ассеты в git:** [Все люди (контактный лист)](../../../../assets/sprites/humans/preview.png) · [Крестьянин-пахарь (используется для ополчения)](../../../../assets/sprites/humans/villager_farmer/villager_farmer_preview.png) · [Крестьянка (используется для ополчения)](../../../../assets/sprites/humans/villager_woman/villager_woman_preview.png)
+
 - **Код:** `scripts/villager.gd`, `ROLE_PEASANT` во время `VillagerState.MUSTER` / `FIGHT` (становится `is_combatant()`).
 
 - **Роль:** вооружается вилами, серпом, дубиной или топориком; дерётся в толпе, убегает при потерях.
@@ -27,4 +29,12 @@
 ```
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Все люди (контактный лист)**: [assets/sprites/humans/preview.png](../../../../assets/sprites/humans/preview.png)
+- **Крестьянин-пахарь (используется для ополчения)**: [assets/sprites/humans/villager_farmer/villager_farmer_preview.png](../../../../assets/sprites/humans/villager_farmer/villager_farmer_preview.png)
+- **Крестьянка (используется для ополчения)**: [assets/sprites/humans/villager_woman/villager_woman_preview.png](../../../../assets/sprites/humans/villager_woman/villager_woman_preview.png)
+
+![Все люди (контактный лист)](../../../../assets/sprites/humans/preview.png)
+![Крестьянин-пахарь (используется для ополчения)](../../../../assets/sprites/humans/villager_farmer/villager_farmer_preview.png)
+![Крестьянка (используется для ополчения)](../../../../assets/sprites/humans/villager_woman/villager_woman_preview.png)
+
+> Отдельного листа «militia» в git пока нет: в коде ополчение рисуется теми же листами `farmer`/`woman`/`elder` (`scripts/villager.gd`).

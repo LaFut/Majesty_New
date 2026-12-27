@@ -1,5 +1,7 @@
 # Мясо с убитых — `FOOD` (`food_kind="meat"`, M1)
 
+> **Ассеты в git:** [Мясо с убитых](../../../assets/textures/items/meat.png) · [Контактный лист предметов](../../../assets/textures/items/preview.png) · [UI-иконка «Еда (H)» (окорок, не спрайт мяса)](../../../assets/ui/icons/action_food.png)
+
 - **Код:** `scripts/meat_drops.gd` (таблица источников и порций), `scripts/main.gd` (`_roll_meat_drop`, `_spawn_meat_stimulus`), `scripts/goblin.gd` (`consume_food_node`), `scripts/stimulus.gd` (`StimulusType.FOOD`, `food_kind`, `nutrition`, `portion`, `source_type`).
 
 - **Геймплей:** мясо выпадает с убитых существ по шансу из таблицы (`scripts/meat_drops.gd`): кабан 85%, громила 65%, каратели/жители 45–75%, крысы 30%; пауки, крысы стоянки и свои павшие гоблины мяса не дают. Привязанные к логову монстры — шанс ×0.6. Мясо лежит 90 с, затем портится (`meat_spoiled`).
@@ -33,6 +35,10 @@
 | `large` | кабан, громила, капитан (35–40) | «крупный сочный окорок на большой кости, более массивный силуэт, выразительный блик и прослойка жира» |
 
 ## Изображения в проекте
-Готового спрайта мяса в проекте пока нет — промпт подготовлен к генерации. После генерации сохранить сырьё в `art/generated/items/meat/`, а принятые спрайты — в `assets/textures/items/meat_*.png` и добавить ссылки сюда.
+- **Мясо с убитых**: [assets/textures/items/meat.png](../../../assets/textures/items/meat.png)
+- **Контактный лист предметов**: [assets/textures/items/preview.png](../../../assets/textures/items/preview.png)
+- **UI-иконка «Еда (H)» (окорок, не спрайт мяса)**: [assets/ui/icons/action_food.png](../../../assets/ui/icons/action_food.png)
 
-Для UI-иконки еды можно использовать уже вырезанную иконку из концепта HUD (окорок): [assets/ui/icons/action_food.png](../../../assets/ui/icons/action_food.png) — это иконка кнопки «Еда (H)», а не спрайт мяса с убитых.
+![Мясо с убитых](../../../assets/textures/items/meat.png)
+![Контактный лист предметов](../../../assets/textures/items/preview.png)
+![UI-иконка «Еда (H)» (окорок, не спрайт мяса)](../../../assets/ui/icons/action_food.png)

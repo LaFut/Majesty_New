@@ -1,5 +1,7 @@
 # Знаменосец королевской стражи — `standard`
 
+> **Ассеты в git:** [Знаменосец королевской стражи — превью](../../../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_preview.png) · [Знаменосец королевской стражи — лист 4×4](../../../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_sheet.png)
+
 - **Код:** `HumanSoldier.Role.STANDARD`, `role_key="standard"`; 32 HP/4 урона, +1 броня союзникам в 160 px.
 
 - **Формат:** AI-лист 4×4 или одиночный концепт 3/4 влево-вперёд.
@@ -25,4 +27,8 @@
 ```
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Знаменосец королевской стражи — превью**: [assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_preview.png](../../../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_preview.png)
+- **Знаменосец королевской стражи — лист 4×4**: [assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_sheet.png](../../../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_sheet.png)
+
+![Знаменосец королевской стражи — превью](../../../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_preview.png)
+![Знаменосец королевской стражи — лист 4×4](../../../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_sheet.png)

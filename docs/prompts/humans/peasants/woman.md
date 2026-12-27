@@ -1,5 +1,7 @@
 # Крестьянка — визуальный вариант `ROLE_PEASANT`
 
+> **Ассеты в git:** [Крестьянка — превью](../../../../assets/sprites/humans/villager_woman/villager_woman_preview.png) · [Крестьянка — лист 4×4](../../../../assets/sprites/humans/villager_woman/villager_woman_sheet.png)
+
 - **Код:** `scripts/villager.gd`, `ROLE_PEASANT` (визуальный вариант).
 
 - **Роль:** работает на грядках, носит воду от колодца, криком предупреждает деревню о гоблинах.
@@ -27,4 +29,8 @@
 ```
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Крестьянка — превью**: [assets/sprites/humans/villager_woman/villager_woman_preview.png](../../../../assets/sprites/humans/villager_woman/villager_woman_preview.png)
+- **Крестьянка — лист 4×4**: [assets/sprites/humans/villager_woman/villager_woman_sheet.png](../../../../assets/sprites/humans/villager_woman/villager_woman_sheet.png)
+
+![Крестьянка — превью](../../../../assets/sprites/humans/villager_woman/villager_woman_preview.png)
+![Крестьянка — лист 4×4](../../../../assets/sprites/humans/villager_woman/villager_woman_sheet.png)

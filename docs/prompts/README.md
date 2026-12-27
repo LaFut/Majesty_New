@@ -13,77 +13,77 @@
 ## Оглавление
 
 ### Интерфейс
-- [Главное меню](ui/main_menu.md) — 16:9, логотип «КОРОЛЬ ГОБЛИНОВ», русские пункты меню, 4 компоновки.
-- [Игровой HUD](ui/game_hud.md) — HUD в процессе игры, 4 компоновки.
-- [Иконки HUD и спрайты из концептов](ui/icons.md) — что вырезано из концептов, промпты новых иконок и таблица UI-анимаций.
+- [Главное меню](ui/main_menu.md) — 16:9, логотип «КОРОЛЬ ГОБЛИНОВ», русские пункты меню, 4 компоновки. **Ассеты:** [menu_variant_a](../../art/concepts/ui_menu/menu_variant_a.png) · [b](../../art/concepts/ui_menu/menu_variant_b.png) · [c](../../art/concepts/ui_menu/menu_variant_c.png) · [d](../../art/concepts/ui_menu/menu_variant_d.png)
+- [Игровой HUD](ui/game_hud.md) — HUD в процессе игры, 4 компоновки. **Ассеты:** [ingame_variant_a](../../art/concepts/ui_menu/ingame_variant_a.png) · [b](../../art/concepts/ui_menu/ingame_variant_b.png) · [c](../../art/concepts/ui_menu/ingame_variant_c.png) · [d](../../art/concepts/ui_menu/ingame_variant_d.png)
+- [Иконки HUD и спрайты из концептов](ui/icons.md) — что вырезано из концептов, промпты новых иконок и таблица UI-анимаций. **Ассеты:** [preview](../../assets/ui/preview.png) · [ui_manifest.json](../../assets/ui/ui_manifest.json)
 
 ### Гоблины (племя игрока)
-| Юнит | Файл | Игровой id / роль |
-|---|---|---|
-| Король на носилках | [goblins/king.md](goblins/king.md) | `king`, 4×4, 4 направления × idle/move/hurt/rest |
-| Пеон | [goblins/peon.md](goblins/peon.md) | `goblin_peon` / `goblin_peon_ai`, стартовый отряд |
-| Носильщик | [goblins/carrier.md](goblins/carrier.md) | `goblin_carrier` / `CARRIER` (визуально пеон) |
-| Собиратель | [goblins/gatherer.md](goblins/gatherer.md) | `goblin_gatherer` / `GATHERER` |
-| Воин | [goblins/warrior.md](goblins/warrior.md) | `goblin_warrior` / `WARRIOR` |
-| Лучник | [goblins/archer.md](goblins/archer.md) | `goblin_archer` / `ARCHER` |
-| Барабанщик | [goblins/drummer.md](goblins/drummer.md) | `goblin_drummer` / `DRUMMER` |
+| Юнит | Файл | Игровой id / роль | Ассеты в git |
+|---|---|---|---|
+| Король на носилках | [goblins/king.md](goblins/king.md) | `king`, 4×4, 4 направления × idle/move/hurt/rest | [превью](../../assets/sprites/king/king/king_preview.png) · [лист](../../assets/sprites/king/king/king_sheet.png) |
+| Пеон | [goblins/peon.md](goblins/peon.md) | `goblin_peon` / `goblin_peon_ai`, стартовый отряд | [лист 4×8](../../assets/sprites/goblins/goblin_peon/goblin_peon_preview.png) · [AI](../../assets/sprites/goblin_peon_ai/preview/contact.png) |
+| Носильщик | [goblins/carrier.md](goblins/carrier.md) | `goblin_carrier` / `CARRIER` (визуально пеон) | [лист](../../assets/sprites/goblins/goblin_carrier/goblin_carrier_preview.png) · [кадры пеона](../../assets/sprites/goblin_peon_ai/preview/contact.png) |
+| Собиратель | [goblins/gatherer.md](goblins/gatherer.md) | `goblin_gatherer` / `GATHERER` | [лист](../../assets/sprites/goblins/goblin_gatherer/goblin_gatherer_preview.png) · [AI](../../assets/sprites/goblin_gatherer_ai/preview/contact.png) |
+| Воин | [goblins/warrior.md](goblins/warrior.md) | `goblin_warrior` / `WARRIOR` | [лист](../../assets/sprites/goblins/goblin_warrior/goblin_warrior_preview.png) · [AI](../../assets/sprites/goblin_warrior_ai/preview/contact.png) |
+| Лучник | [goblins/archer.md](goblins/archer.md) | `goblin_archer` / `ARCHER` | [лист](../../assets/sprites/goblins/goblin_archer/goblin_archer_preview.png) · [AI](../../assets/sprites/goblin_archer_ai/preview/contact.png) |
+| Барабанщик | [goblins/drummer.md](goblins/drummer.md) | `goblin_drummer` / `DRUMMER` | [лист](../../assets/sprites/goblins/goblin_drummer/goblin_drummer_preview.png) · [AI](../../assets/sprites/goblin_drummer_ai/preview/contact.png) |
 
 ### Враги и монстры
-| Тип | Файл | Игровой id / роль |
-|---|---|---|
-| Гигантская крыса | [enemies/rat.md](enemies/rat.md) | `enemy_rat` / `RAT` |
-| Разбойник-лучник | [enemies/archer.md](enemies/archer.md) | `enemy_archer` / `ARCHER` |
-| Громила | [enemies/brute.md](enemies/brute.md) | `enemy_brute` / `BRUTE` (клетка 80×80) |
-| Дикий кабан | [enemies/wild_boar.md](enemies/wild_boar.md) | `enemy_wild_boar` / `WILD_BOAR` |
-| Лесной паук | [enemies/forest_spider.md](enemies/forest_spider.md) | `enemy_forest_spider` / `FOREST_SPIDER` |
-| Дорожный разбойник | [enemies/road_raider.md](enemies/road_raider.md) | `enemy_road_raider` / `ROAD_RAIDER` |
+| Тип | Файл | Игровой id / роль | Ассеты в git |
+|---|---|---|---|
+| Гигантская крыса | [enemies/rat.md](enemies/rat.md) | `enemy_rat` / `RAT` | [превью](../../assets/sprites/enemies/enemy_rat/enemy_rat_preview.png) · [лист](../../assets/sprites/enemies/enemy_rat/enemy_rat_sheet.png) |
+| Разбойник-лучник | [enemies/archer.md](enemies/archer.md) | `enemy_archer` / `ARCHER` | [превью](../../assets/sprites/enemies/enemy_archer/enemy_archer_preview.png) · [лист](../../assets/sprites/enemies/enemy_archer/enemy_archer_sheet.png) |
+| Громила | [enemies/brute.md](enemies/brute.md) | `enemy_brute` / `BRUTE` (клетка 80×80) | [превью](../../assets/sprites/enemies/enemy_brute/enemy_brute_preview.png) · [лист](../../assets/sprites/enemies/enemy_brute/enemy_brute_sheet.png) |
+| Дикий кабан | [enemies/wild_boar.md](enemies/wild_boar.md) | `enemy_wild_boar` / `WILD_BOAR` | [превью](../../assets/sprites/enemies/enemy_wild_boar/enemy_wild_boar_preview.png) · [лист](../../assets/sprites/enemies/enemy_wild_boar/enemy_wild_boar_sheet.png) |
+| Лесной паук | [enemies/forest_spider.md](enemies/forest_spider.md) | `enemy_forest_spider` / `FOREST_SPIDER` | [превью](../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_preview.png) · [лист](../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.png) |
+| Дорожный разбойник | [enemies/road_raider.md](enemies/road_raider.md) | `enemy_road_raider` / `ROAD_RAIDER` | [превью](../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_preview.png) · [лист](../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_sheet.png) |
 
 ### Люди: деревня, крестьяне и королевская стража
-| Тип | Файл | Игровая привязка |
-|---|---|---|
-| Деревня: обычная, богатая, лесная заимка + разрушенные состояния | [humans/village.md](humans/village.md) | `village.gd`, 4 деревни на карте; состояния `LOOTED`/`RECOVERING` |
-| Крестьянин-пахарь | [humans/peasants/farmer.md](humans/peasants/farmer.md) | `villager.gd`, `ROLE_PEASANT` |
-| Крестьянка | [humans/peasants/woman.md](humans/peasants/woman.md) | визуальный вариант `ROLE_PEASANT` |
-| Староста | [humans/peasants/elder.md](humans/peasants/elder.md) | `villager.gd`, `ROLE_ELDER` |
-| Ополченец | [humans/peasants/militia.md](humans/peasants/militia.md) | `ROLE_PEASANT` в `MUSTER`/`FIGHT` |
-| Королевская стража (общее) | [humans/royal_guard/README.md](humans/royal_guard/README.md) | `human_squad.gd`, `human_soldier.gd` |
-| Мечник стражи | [humans/royal_guard/swordsman.md](humans/royal_guard/swordsman.md) | роль `spearman` (визуально мечник) |
-| Капитан стражи | [humans/royal_guard/captain.md](humans/royal_guard/captain.md) | `captain` |
-| Арбалетчик стражи | [humans/royal_guard/crossbowman.md](humans/royal_guard/crossbowman.md) | `crossbowman` |
-| Знаменосец стражи | [humans/royal_guard/standard_bearer.md](humans/royal_guard/standard_bearer.md) | `standard` |
+| Тип | Файл | Игровая привязка | Ассеты в git |
+|---|---|---|---|
+| Деревня: обычная, богатая, лесная заимка + разрушенные состояния | [humans/village.md](humans/village.md) | `village.gd`, 4 деревни на карте; состояния `LOOTED`/`RECOVERING` | [обычная](../../assets/textures/villages/village_simple.png) · [богатая](../../assets/textures/villages/village_rich.png) · [лесная](../../assets/textures/villages/village_forest.png) · [лист](../../assets/textures/villages/preview.png) |
+| Крестьянин-пахарь | [humans/peasants/farmer.md](humans/peasants/farmer.md) | `villager.gd`, `ROLE_PEASANT` | [превью](../../assets/sprites/humans/villager_farmer/villager_farmer_preview.png) · [лист](../../assets/sprites/humans/villager_farmer/villager_farmer_sheet.png) |
+| Крестьянка | [humans/peasants/woman.md](humans/peasants/woman.md) | визуальный вариант `ROLE_PEASANT` | [превью](../../assets/sprites/humans/villager_woman/villager_woman_preview.png) · [лист](../../assets/sprites/humans/villager_woman/villager_woman_sheet.png) |
+| Староста | [humans/peasants/elder.md](humans/peasants/elder.md) | `villager.gd`, `ROLE_ELDER` | [превью](../../assets/sprites/humans/villager_elder/villager_elder_preview.png) · [лист](../../assets/sprites/humans/villager_elder/villager_elder_sheet.png) |
+| Ополченец | [humans/peasants/militia.md](humans/peasants/militia.md) | `ROLE_PEASANT` в `MUSTER`/`FIGHT` | [все люди](../../assets/sprites/humans/preview.png) (листы `farmer`/`woman`/`elder`) |
+| Королевская стража (общее) | [humans/royal_guard/README.md](humans/royal_guard/README.md) | `human_squad.gd`, `human_soldier.gd` | [лист](../../assets/sprites/humans/preview.png) |
+| Мечник стражи | [humans/royal_guard/swordsman.md](humans/royal_guard/swordsman.md) | роль `spearman` (визуально мечник) | [превью](../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_preview.png) · [лист](../../assets/sprites/humans/royal_guard_swordsman/royal_guard_swordsman_sheet.png) |
+| Капитан стражи | [humans/royal_guard/captain.md](humans/royal_guard/captain.md) | `captain` | [превью](../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_preview.png) · [лист](../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_sheet.png) |
+| Арбалетчик стражи | [humans/royal_guard/crossbowman.md](humans/royal_guard/crossbowman.md) | `crossbowman` | [превью](../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_preview.png) · [лист](../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_sheet.png) |
+| Знаменосец стражи | [humans/royal_guard/standard_bearer.md](humans/royal_guard/standard_bearer.md) | `standard` | [превью](../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_preview.png) · [лист](../../assets/sprites/humans/royal_guard_standard_bearer/royal_guard_standard_bearer_sheet.png) |
 
 > Примечание: в коде линейный боец королевской стражи исторически называется `spearman` («Копейщик карателей»), но по решению заказчика визуально это мечник, который приходит мстить гоблинам. Промпты используют образ мечника; переименование роли в коде — отдельная задача.
 
 ### Мир и окружение
-| Объект | Файл | Игровая привязка |
-|---|---|---|
-| Биомы (12 бесшовных текстур) | [world/biomes.md](world/biomes.md) | `map_generator.gd`, `assets/textures/biomes/` |
-| Логова (4 объекта) | [world/lairs.md](world/lairs.md) | `lair.gd`, `assets/textures/lairs/` |
-| Стоянка (палатка, мусор) | [world/camp.md](world/camp.md) | `camp.gd`, `assets/textures/props/` |
+| Объект | Файл | Игровая привязка | Ассеты в git |
+|---|---|---|---|
+| Биомы (12 бесшовных текстур) | [world/biomes.md](world/biomes.md) | `map_generator.gd`, `assets/textures/biomes/` | [текстуры](../../assets/textures/biomes/meadow_v1.png) (все 12 в `assets/textures/biomes/`) |
+| Логова (4 объекта) | [world/lairs.md](world/lairs.md) | `lair.gd`, `assets/textures/lairs/` | [крысы](../../assets/textures/lairs/lair_rat_nest.png) · [лагерь](../../assets/textures/lairs/lair_bandit_camp.png) · [громилы](../../assets/textures/lairs/lair_brute_den.png) · [разрушенное](../../assets/textures/lairs/lair_destroyed.png) |
+| Стоянка (палатка, мусор) | [world/camp.md](world/camp.md) | `camp.gd`, `assets/textures/props/` | [палатка](../../assets/textures/props/camp_tent.png) · [куча](../../assets/textures/props/camp_pile.png) |
 
 ### Предметы, стимулы и маркеры
-| Объект | Файл | Игровая привязка |
-|---|---|---|
-| Мясо с убитых (порции small/medium/large) | [items/meat.md](items/meat.md) | `FOOD` + `food_kind="meat"` (M1), `meat_drops.gd` |
-| Рацион `H`, лесные грибы, болотные травы | [items/food.md](items/food.md) | `FOOD` + `food_kind="ration"` / `"wild"` |
-| Барабан | [items/drum.md](items/drum.md) | `StimulusType.DRUM` (`B`); не путать с барабанщиком |
-| Кнут | [items/whip.md](items/whip.md) | `StimulusType.WHIP` (`V`) |
-| Золото: монета-приманка и горка | [items/gold.md](items/gold.md) | `StimulusType.GOLD` (`G`), клады, дроп |
-| Камни | [items/stone.md](items/stone.md) | `StimulusType.STONE`, метательный ресурс |
-| Награда за врага/логово | [items/bounty_marker.md](items/bounty_marker.md) | `StimulusType.BOUNTY` (`T`) |
-| Флаг разведки | [items/explore_flag.md](items/explore_flag.md) | `StimulusType.EXPLORE` (`E`) |
-| Метка грабежа деревни | [items/village_raid_marker.md](items/village_raid_marker.md) | `StimulusType.VILLAGE_RAID` (`T` по деревне) |
+| Объект | Файл | Игровая привязка | Ассеты в git |
+|---|---|---|---|
+| Мясо с убитых (порции small/medium/large) | [items/meat.md](items/meat.md) | `FOOD` + `food_kind="meat"` (M1), `meat_drops.gd` | [meat.png](../../assets/textures/items/meat.png) |
+| Рацион `H`, лесные грибы, болотные травы | [items/food.md](items/food.md) | `FOOD` + `food_kind="ration"` / `"wild"` | [рацион](../../assets/textures/items/ration.png) · [грибы](../../assets/textures/items/wild_mushroom.png) · [травы](../../assets/textures/items/wild_herb.png) |
+| Барабан | [items/drum.md](items/drum.md) | `StimulusType.DRUM` (`B`); не путать с барабанщиком | [drum.png](../../assets/textures/items/drum.png) |
+| Кнут | [items/whip.md](items/whip.md) | `StimulusType.WHIP` (`V`) | [иконка](../../assets/ui/icons/action_whip.png) · [флаг сбора](../../assets/ui/icons/action_collect_flag.png) |
+| Золото: монета-приманка и горка | [items/gold.md](items/gold.md) | `StimulusType.GOLD` (`G`), клады, дроп | [монета](../../assets/textures/items/gold_coin.png) · [горка](../../assets/textures/items/gold_pile.png) |
+| Камни | [items/stone.md](items/stone.md) | `StimulusType.STONE`, метательный ресурс | [stone.png](../../assets/textures/items/stone.png) |
+| Награда за врага/логово | [items/bounty_marker.md](items/bounty_marker.md) | `StimulusType.BOUNTY` (`T`) | [враг](../../assets/textures/items/bounty.png) · [логово](../../assets/textures/items/bounty_lair.png) |
+| Флаг разведки | [items/explore_flag.md](items/explore_flag.md) | `StimulusType.EXPLORE` (`E`) | [explore_flag.png](../../assets/textures/items/explore_flag.png) |
+| Метка грабежа деревни | [items/village_raid_marker.md](items/village_raid_marker.md) | `StimulusType.VILLAGE_RAID` (`T` по деревне) | [village_raid.png](../../assets/textures/items/village_raid.png) |
 
 ## Изображения в проекте
 
-У каждого промпта есть раздел «Изображения в проекте» со ссылками и встроенными превью. Что уже есть:
+У каждого промпта под промптом есть раздел «Изображения в проекте» со ссылками и встроенными превью, а в шапке файла — строка «Ассеты в git». Что уже готово:
 
-- **UI:** 4 концепта меню и 4 концепта игрового HUD — `art/concepts/ui_menu/menu_variant_a..d.png`, `ingame_variant_a..d.png` (в git). Из них вырезаны 8 спрайтов с прозрачностью, 8 анимационных полос и 2 фоновые пластины — `assets/ui/`; см. [wiki/UIAssets.md](../wiki/UIAssets.md) и [assets/ui/README.md](../../assets/ui/README.md).
-- **Гоблины:** готовые спрайты/превью в `assets/sprites/` и `assets/sprites/goblin_*_ai/`.
-- **Враги:** готовые листы 4×8 и превью в `assets/sprites/enemies/`.
+- **UI:** 4 концепта меню и 4 концепта HUD — `art/concepts/ui_menu/`; вырезанные спрайты, иконки и анимации — `assets/ui/` (см. [wiki/UIAssets.md](../wiki/UIAssets.md) и `assets/ui/README.md`).
+- **Гоблины:** базовые листы 4×8 (`assets/sprites/goblins/`), AI-листы (`assets/sprites/goblin_*_ai/`), король (`assets/sprites/king/king/`).
+- **Враги:** готовые листы 4×8 и превью (`assets/sprites/enemies/`).
+- **Люди:** крестьяне (`assets/sprites/humans/villager_*`), королевская стража (`assets/sprites/humans/royal_guard_*`), деревни (`assets/textures/villages/`). Отдельного листа `militia` пока нет — ополчение использует листы `farmer`/`woman`/`elder`.
 - **Мир:** 12 текстур биомов (`assets/textures/biomes/`), 4 логова (`assets/textures/lairs/`), 2 объекта стоянки (`assets/textures/props/`).
-- **Предметы и маркеры:** для еды, барабана, кнута, золота-приманки, награды и разведки уже есть UI-иконки и анимации в `assets/ui/icons/action_*.png` и `assets/ui/anim/action_*_idle_strip.png`. Мировых спрайтов мяса, рациона, грибов/трав, камня, флага разведки, метки грабежа и горки золота пока нет — это новые промпты в `docs/prompts/items/`, ждут генерации.
-- **Люди (деревня, крестьяне, королевская стража):** изображений в проекте пока нет; промпты ждут генерации. Для деревни готовы отдельные промпты обычного, богатого и лесного состояния, а также три разрушенных состояния (`LOOTED`/`RECOVERING`).
+- **Предметы и маркеры:** мировые спрайты в `assets/textures/items/` (золото, мясо, рацион, грибы/травы, камень, барабан, награда, флаг разведки, метка грабежа) и UI-иконки/анимации в `assets/ui/`. Мирового спрайта `WHIP` (кнут/флаг сбора) пока нет.
 
 ## Правила хранения
 

@@ -1,5 +1,7 @@
 # Камни — стимул `STONE` и метательный ресурс
 
+> **Ассеты в git:** [Камни (мировой спрайт)](../../../assets/textures/items/stone.png) · [Контактный лист предметов](../../../assets/textures/items/preview.png)
+
 - **Код:** `scripts/stimulus.gd` (`StimulusType.STONE`), `scripts/main.gd` (`_spawn_stones`, `_spawn_biome_resources`, `_place_stimulus_at`), `scripts/goblin.gd` (`_gather_target`, метание камней, старт с 4 камнями у пеона).
 
 - **Геймплей:** камни — личный ресурс гоблинов (до 5) для дальних бросков и исходное снаряжение пеонов; лежащие на карте камни подбираются как стимул, а награда `STONE` используется для приманки. Аппетит и мясо на камни не влияют.
@@ -22,4 +24,8 @@
 ```
 
 ## Изображения в проекте
-Готового спрайта стимула `STONE` в проекте пока нет — промпт подготовлен к генерации. После генерации сохранить сырьё в `art/generated/items/stone/`, принятый спрайт — в `assets/textures/items/stimulus_stone.png`.
+- **Камни (мировой спрайт)**: [assets/textures/items/stone.png](../../../assets/textures/items/stone.png)
+- **Контактный лист предметов**: [assets/textures/items/preview.png](../../../assets/textures/items/preview.png)
+
+![Камни (мировой спрайт)](../../../assets/textures/items/stone.png)
+![Контактный лист предметов](../../../assets/textures/items/preview.png)

@@ -1,5 +1,7 @@
 # Награда за врага или логово — `BOUNTY` (T)
 
+> **Ассеты в git:** [Награда на враге (звезда)](../../../assets/textures/items/bounty.png) · [Награда на логове (звезда в кольце)](../../../assets/textures/items/bounty_lair.png) · [Контактный лист предметов](../../../assets/textures/items/preview.png)
+
 - **Код:** `scripts/stimulus.gd` (`StimulusType.BOUNTY`), `scripts/main.gd` (`_place_bounty_marker`, `_claim_kill_bounty_for_enemy`, `_claim_lair_bounty`, усиление/отмена маркера), `scripts/goblin_combat_planner.gd` (оценка целей с наградой).
 
 - **Геймплей:** маркер награды `T` (8 зол., кд 2 с, до 4 активных) ставится на врага или логово и поднимает приоритет цели; при убийстве исполнитель получает `reward_gold` и `reward_exp`. Повторный клик усиливает награду, `Ctrl+ЛКМ` отменяет и возвращает `paid_gold`. Награда за деревню — отдельный маркер [village_raid_marker.md](village_raid_marker.md).
@@ -32,9 +34,14 @@
 ```
 
 ## Изображения в проекте
-- **UI-иконка «Награда (T)» из концепта HUD**: [assets/ui/icons/action_bounty.png](../../../assets/ui/icons/action_bounty.png)
-- **Анимация иконки (8 кадров, пульс)**: [assets/ui/anim/action_bounty_idle_strip.png](../../../assets/ui/anim/action_bounty_idle_strip.png)
+- **Награда на враге (звезда)**: [assets/textures/items/bounty.png](../../../assets/textures/items/bounty.png)
+- **Награда на логове (звезда в кольце)**: [assets/textures/items/bounty_lair.png](../../../assets/textures/items/bounty_lair.png)
+- **Контактный лист предметов**: [assets/textures/items/preview.png](../../../assets/textures/items/preview.png)
+- **UI-иконка «Награда (T)»**: [assets/ui/icons/action_bounty.png](../../../assets/ui/icons/action_bounty.png)
+- **Анимация иконки**: [assets/ui/anim/action_bounty_idle_strip.png](../../../assets/ui/anim/action_bounty_idle_strip.png)
 
-Мирового спрайта маркера `BOUNTY` в проекте пока нет — промпты подготовлены к генерации. После генерации сохранить сырьё в `art/generated/items/bounty/`, принятые спрайты — в `assets/textures/items/bounty_star.png` и `bounty_lair.png`.
-
-![UI-иконка награды](../../../assets/ui/icons/action_bounty.png)
+![Награда на враге (звезда)](../../../assets/textures/items/bounty.png)
+![Награда на логове (звезда в кольце)](../../../assets/textures/items/bounty_lair.png)
+![Контактный лист предметов](../../../assets/textures/items/preview.png)
+![UI-иконка «Награда (T)»](../../../assets/ui/icons/action_bounty.png)
+![Анимация иконки](../../../assets/ui/anim/action_bounty_idle_strip.png)

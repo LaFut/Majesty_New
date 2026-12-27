@@ -1,5 +1,7 @@
 # Флаг разведки — `EXPLORE` (E)
 
+> **Ассеты в git:** [Синий флаг разведки (мировой спрайт)](../../../assets/textures/items/explore_flag.png) · [Контактный лист предметов](../../../assets/textures/items/preview.png) · [UI-иконка «Разведка (E)»](../../../assets/ui/icons/action_explore.png)
+
 - **Код:** `scripts/stimulus.gd` (`StimulusType.EXPLORE`, процедурно рисует синий флажок в клетку), `scripts/main.gd` (`_place_explore_stimulus`: стоимость 5 зол., кд 2 с, до 4 активных; награда 7 зол./14 опыта; отмена возвращает `paid_gold`).
 
 - **Геймплей:** игрок ставит флаг разведки в точку карты; первый дошедший гоблин получает награду и опыт, после чего флаг исчезает. В HUD-концепте разведка обозначена иконкой-глазом, а на карте — синим флажком.
@@ -23,9 +25,12 @@
 ```
 
 ## Изображения в проекте
-- **UI-иконка «Разведка (E)» из концепта HUD (глаз)**: [assets/ui/icons/action_explore.png](../../../assets/ui/icons/action_explore.png)
-- **Анимация иконки (8 кадров, моргание)**: [assets/ui/anim/action_explore_idle_strip.png](../../../assets/ui/anim/action_explore_idle_strip.png)
+- **Синий флаг разведки (мировой спрайт)**: [assets/textures/items/explore_flag.png](../../../assets/textures/items/explore_flag.png)
+- **Контактный лист предметов**: [assets/textures/items/preview.png](../../../assets/textures/items/preview.png)
+- **UI-иконка «Разведка (E)»**: [assets/ui/icons/action_explore.png](../../../assets/ui/icons/action_explore.png)
+- **Анимация иконки**: [assets/ui/anim/action_explore_idle_strip.png](../../../assets/ui/anim/action_explore_idle_strip.png)
 
-Мирового спрайта синего флага в проекте пока нет — промпт подготовлен к генерации. После генерации сохранить сырьё в `art/generated/items/explore/`, принятый спрайт — в `assets/textures/items/explore_flag.png`.
-
-![UI-иконка разведки](../../../assets/ui/icons/action_explore.png)
+![Синий флаг разведки (мировой спрайт)](../../../assets/textures/items/explore_flag.png)
+![Контактный лист предметов](../../../assets/textures/items/preview.png)
+![UI-иконка «Разведка (E)»](../../../assets/ui/icons/action_explore.png)
+![Анимация иконки](../../../assets/ui/anim/action_explore_idle_strip.png)

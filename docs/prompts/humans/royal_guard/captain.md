@@ -1,5 +1,7 @@
 # Капитан королевской стражи — `captain`
 
+> **Ассеты в git:** [Капитан королевской стражи — превью](../../../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_preview.png) · [Капитан королевской стражи — лист 4×4](../../../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_sheet.png)
+
 - **Код:** `HumanSoldier.Role.CAPTAIN`, `role_key="captain"`; 55 HP/10 урона/3 брони, аура +15% урона в 160 px; гибель = разгром отряда.
 
 - **Формат:** AI-лист 4×4 или одиночный концепт 3/4 влево-вперёд.
@@ -25,4 +27,8 @@
 ```
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Капитан королевской стражи — превью**: [assets/sprites/humans/royal_guard_captain/royal_guard_captain_preview.png](../../../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_preview.png)
+- **Капитан королевской стражи — лист 4×4**: [assets/sprites/humans/royal_guard_captain/royal_guard_captain_sheet.png](../../../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_sheet.png)
+
+![Капитан королевской стражи — превью](../../../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_preview.png)
+![Капитан королевской стражи — лист 4×4](../../../../assets/sprites/humans/royal_guard_captain/royal_guard_captain_sheet.png)

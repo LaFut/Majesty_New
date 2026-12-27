@@ -1,5 +1,7 @@
 # Арбалетчик королевской стражи — `crossbowman`
 
+> **Ассеты в git:** [Арбалетчик королевской стражи — превью](../../../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_preview.png) · [Арбалетчик королевской стражи — лист 4×4](../../../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_sheet.png)
+
 - **Код:** `HumanSoldier.Role.CROSSBOWMAN`, `role_key="crossbowman"`; 24 HP/8 урона, дальность 170, 2 шт. в отряде.
 
 - **Формат:** AI-лист 4×4 или одиночный концепт 3/4 влево-вперёд.
@@ -25,4 +27,8 @@
 ```
 
 ## Изображения в проекте
-Готовых изображений в проекте пока нет — промпт подготовлен к генерации (после генерации добавить файлы и ссылки сюда).
+- **Арбалетчик королевской стражи — превью**: [assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_preview.png](../../../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_preview.png)
+- **Арбалетчик королевской стражи — лист 4×4**: [assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_sheet.png](../../../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_sheet.png)
+
+![Арбалетчик королевской стражи — превью](../../../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_preview.png)
+![Арбалетчик королевской стражи — лист 4×4](../../../../assets/sprites/humans/royal_guard_crossbowman/royal_guard_crossbowman_sheet.png)

@@ -1,5 +1,7 @@
 # Метка грабежа деревни — `VILLAGE_RAID` (T по деревне)
 
+> **Ассеты в git:** [Метка грабежа деревни](../../../assets/textures/items/village_raid.png) · [Контактный лист предметов](../../../assets/textures/items/preview.png) · [UI-иконка «Разграбить деревню»](../../../assets/ui/icons/action_village_raid.png)
+
 - **Код:** `scripts/stimulus.gd` (`StimulusType.VILLAGE_RAID`: красный мешок с монетой), `scripts/main.gd` (`_place_village_raid_marker`, `_count_active_stimuli`, `_spawn_villages`, награда за разграбление), `scripts/goblin.gd` (`_raid_village`, `_loot_target`).
 
 - **Геймплей:** метка `T` по деревне (4 зол., кд 2 с, до 2 активных) заставляет гоблинов идти грабить деревню: амбар (3 порции) и спелые грядки. Грабёж поднимает злость людей; после опустошения амбара деревня становится разграбленной и восстанавливается. Это отдельный маркер, не путать с наградой за врага/логово (`BOUNTY`).
@@ -22,4 +24,14 @@
 ```
 
 ## Изображения в проекте
-Готового спрайта маркера `VILLAGE_RAID` в проекте пока нет — промпт подготовлен к генерации. После генерации сохранить сырьё в `art/generated/items/village_raid/`, принятый спрайт — в `assets/textures/items/village_raid_marker.png`.
+- **Метка грабежа деревни**: [assets/textures/items/village_raid.png](../../../assets/textures/items/village_raid.png)
+- **Контактный лист предметов**: [assets/textures/items/preview.png](../../../assets/textures/items/preview.png)
+- **UI-иконка «Разграбить деревню»**: [assets/ui/icons/action_village_raid.png](../../../assets/ui/icons/action_village_raid.png)
+- **Анимация иконки**: [assets/ui/anim/action_village_raid_idle_strip.png](../../../assets/ui/anim/action_village_raid_idle_strip.png)
+
+![Метка грабежа деревни](../../../assets/textures/items/village_raid.png)
+![Контактный лист предметов](../../../assets/textures/items/preview.png)
+![UI-иконка «Разграбить деревню»](../../../assets/ui/icons/action_village_raid.png)
+![Анимация иконки](../../../assets/ui/anim/action_village_raid_idle_strip.png)
+
+> Спрайт `assets/textures/items/village_raid.png` и UI-иконка уже в git; мировой спрайт маркера `VILLAGE_RAID` рисуется из него.

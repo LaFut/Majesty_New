@@ -1,5 +1,7 @@
 # Золото — `GOLD` (монеты, приманка `G`, клады и дроп)
 
+> **Ассеты в git:** [Монета-приманка (G)](../../../assets/textures/items/gold_coin.png) · [Горка золота (клад/дроп/казна)](../../../assets/textures/items/gold_pile.png) · [Контактный лист предметов](../../../assets/textures/items/preview.png)
+
 - **Код:** `scripts/stimulus.gd` (`StimulusType.GOLD`), `scripts/main.gd` (`_place_stimulus_at` для `G`: бесплатная приманка `is_lure=true`, `amount=0`, кд 1 с; `_spawn_gold_drop`, `_spawn_gold_stash`), `scripts/goblin.gd` (подбор золота, `gold_lure_taken`).
 
 - **Геймплей:** золото — универсальный ресурс: казна, личные кошельки гоблинов, награды и приманка. Приманка `G` не даёт казне золота, опыта и склонности, но заставляет гоблинов идти к точке; настоящие клады и дроп пополняют экономику.
@@ -32,9 +34,14 @@
 ```
 
 ## Изображения в проекте
-- **UI-иконка «Золото-приманка (G)» из концепта HUD**: [assets/ui/icons/action_gold_lure.png](../../../assets/ui/icons/action_gold_lure.png)
-- **Анимация иконки (8 кадров, вращение монеты)**: [assets/ui/anim/action_gold_lure_idle_strip.png](../../../assets/ui/anim/action_gold_lure_idle_strip.png)
+- **Монета-приманка (G)**: [assets/textures/items/gold_coin.png](../../../assets/textures/items/gold_coin.png)
+- **Горка золота (клад/дроп/казна)**: [assets/textures/items/gold_pile.png](../../../assets/textures/items/gold_pile.png)
+- **Контактный лист предметов**: [assets/textures/items/preview.png](../../../assets/textures/items/preview.png)
+- **UI-иконка «Золото-приманка (G)»**: [assets/ui/icons/action_gold_lure.png](../../../assets/ui/icons/action_gold_lure.png)
+- **Анимация иконки**: [assets/ui/anim/action_gold_lure_idle_strip.png](../../../assets/ui/anim/action_gold_lure_idle_strip.png)
 
-Мировых спрайтов монеты и горки золота в проекте пока нет — промпты подготовлены к генерации. После генерации сохранить сырьё в `art/generated/items/gold/`, принятые спрайты — в `assets/textures/items/gold_lure.png` и `gold_pile.png`.
-
-![UI-иконка золота-приманки](../../../assets/ui/icons/action_gold_lure.png)
+![Монета-приманка (G)](../../../assets/textures/items/gold_coin.png)
+![Горка золота (клад/дроп/казна)](../../../assets/textures/items/gold_pile.png)
+![Контактный лист предметов](../../../assets/textures/items/preview.png)
+![UI-иконка «Золото-приманка (G)»](../../../assets/ui/icons/action_gold_lure.png)
+![Анимация иконки](../../../assets/ui/anim/action_gold_lure_idle_strip.png)

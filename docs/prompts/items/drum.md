@@ -1,5 +1,7 @@
 # Барабан — стимул `DRUM` (B) и барабанщик
 
+> **Ассеты в git:** [Барабан (мировой спрайт)](../../../assets/textures/items/drum.png) · [Контактный лист предметов](../../../assets/textures/items/preview.png) · [UI-иконка «Барабан (B)»](../../../assets/ui/icons/action_drum.png)
+
 - **Код:** `scripts/stimulus.gd` (`StimulusType.DRUM`), `scripts/main.gd` (`_place_stimulus_at`: стоимость 6, кд 4 с, до 2 активных, радиус 260, время жизни 12 с; `get_drum_radius_bonus`/`get_drum_power_bonus` от «Кожи барабана»), `scripts/goblin.gd` (`_update_carry_motivation`), `scripts/goblin_drummer_ai/` (анимации барабанщика).
 
 - **Геймплей:** барабан поднимает мотивацию носильщиков в радиусе и усиливает поддержку; это тактический буст, аппетит по уровню на него не влияет. Барабанщик — отдельный класс гоблинов (`goblin_drummer`), у него свой спрайт-лист и аура.
@@ -24,10 +26,12 @@
 > Для чистого предмета без эффекта (например, иконки инвентаря или будущей стоянки) убери из промпта фразу про дуги звука.
 
 ## Изображения в проекте
-- **UI-иконка «Барабан (B)» из концепта HUD**: [assets/ui/icons/action_drum.png](../../../assets/ui/icons/action_drum.png)
-- **Анимация иконки (8 кадров, «удары»)**: [assets/ui/anim/action_drum_idle_strip.png](../../../assets/ui/anim/action_drum_idle_strip.png)
-- **Барабанщик (персонаж, не путать со стимулом)**: [goblins/drummer.md](../goblins/drummer.md)
+- **Барабан (мировой спрайт)**: [assets/textures/items/drum.png](../../../assets/textures/items/drum.png)
+- **Контактный лист предметов**: [assets/textures/items/preview.png](../../../assets/textures/items/preview.png)
+- **UI-иконка «Барабан (B)»**: [assets/ui/icons/action_drum.png](../../../assets/ui/icons/action_drum.png)
+- **Анимация иконки**: [assets/ui/anim/action_drum_idle_strip.png](../../../assets/ui/anim/action_drum_idle_strip.png)
 
-Мирового спрайта стимула `DRUM` в проекте пока нет — промпт подготовлен к генерации. После генерации сохранить сырьё в `art/generated/items/drum/`, принятый спрайт — в `assets/textures/items/stimulus_drum.png`.
-
-![UI-иконка барабана](../../../assets/ui/icons/action_drum.png)
+![Барабан (мировой спрайт)](../../../assets/textures/items/drum.png)
+![Контактный лист предметов](../../../assets/textures/items/preview.png)
+![UI-иконка «Барабан (B)»](../../../assets/ui/icons/action_drum.png)
+![Анимация иконки](../../../assets/ui/anim/action_drum_idle_strip.png)
