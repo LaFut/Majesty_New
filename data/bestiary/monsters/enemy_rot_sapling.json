@@ -23,14 +23,14 @@
     "summoner_planned"
   ],
   "description_ru": "Гнилое дерево-энт тёмного леса: пускает корни, замедляет и не отступает; призыв грибков запланирован на v2.",
-  "design_notes_ru": "T6 контроллер-танк: 54 HP/10 dmg/броня 2; в v1 без призыва — просто вязкий замедлитель.",
+  "design_notes_ru": "T6 контроллер-танк: 54 HP/11 dmg/броня 2; в v1 без призыва — просто вязкий замедлитель.",
   "stats": {
     "base_hp": 45,
     "strength": 9,
     "agility": 1,
     "armor": 2,
     "armor_pen": 0,
-    "base_dmg": 6,
+    "base_dmg": 7,
     "base_speed": 35,
     "base_cooldown": 1.42,
     "attack_range": 26,

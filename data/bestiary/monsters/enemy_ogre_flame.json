@@ -21,14 +21,14 @@
     "rocky_ridge"
   ],
   "description_ru": "Огр-камнелом каменистого кряжа: тяжёлый брут с ударом дубиной, идёт к королю, но в охране держит позицию.",
-  "design_notes_ru": "T5 мини-брут: 40 HP/9 dmg/броня 2/pen 1; сильнее ROAD_RAIDER в ближнем бою, но позже BRUTE и без охоты за королём в волне. Ассет доработать.",
+  "design_notes_ru": "T5 мини-брут: 40 HP/10 dmg/броня 2/pen 1; сильнее ROAD_RAIDER в ближнем бою, но позже BRUTE и без охоты за королём в волне. Ассет доработать.",
   "stats": {
     "base_hp": 34,
     "strength": 6,
     "agility": 2,
     "armor": 2,
     "armor_pen": 1,
-    "base_dmg": 6,
+    "base_dmg": 7,
     "base_speed": 38,
     "base_cooldown": 1.29,
     "attack_range": 22,

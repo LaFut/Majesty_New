@@ -14,9 +14,9 @@
 | T3 | [Лесной паук](bestiary/enemy_forest_spider.md) | застрельщик | 19 | 6 | 98 | 0 | якорь |
 | T4 | [Дикий кабан](bestiary/enemy_wild_boar.md) | нейтральный таран | 33 | 8 | 76 | 1 | якорь |
 | T4 | [Разбойник-лучник *(любой биом)*](bestiary/enemy_archer.md) | дальний бой | 20 | 7 | 39 | 1 | якорь |
-| T4 | [Теневой лучник](bestiary/enemy_shadow_archer.md) | ranged_damage | 22 | 8 | 44 | 0 | готов |
+| T4 | [Теневой лучник](bestiary/enemy_shadow_archer.md) | ranged_damage | 25 | 8 | 44 | 0 | готов |
 | T5 | [Дорожный разбойник](bestiary/enemy_road_raider.md) | дальний застрельщик | 22 | 7 | 66 | 1 | якорь |
-| T6 | [Гнилой энтинг](bestiary/enemy_rot_sapling.md) | контроллер | 54 | 10 | 36 | 2 | готов |
+| T6 | [Гнилой энтинг](bestiary/enemy_rot_sapling.md) | контроллер | 54 | 11 | 36 | 2 | готов |
 | T7 | [Громила](bestiary/enemy_brute.md) | брут | 47 | 11 | 33 | 3 | якорь |
 | T7 | [Друид-отступник](bestiary/enemy_fallen_druid.md) | элитный босс | 190 | 25 | 46 | 1 | доработать |
 | T9 | [Король пауков](bestiary/enemy_crowned_spider.md) | босс | 420 | 42 | 78 | 4 | доработать |
