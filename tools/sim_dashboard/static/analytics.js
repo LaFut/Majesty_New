@@ -86,6 +86,35 @@ function periodText(fromTs, toTs) {
   if (fromTs === null && toTs === null) return 'всё время';
   return `${f(fromTs)} — ${f(toTs)}`;
 }
+function dateShort(ms) {
+  return new Date(ms).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+}
+function dateTimeShort(ms) {
+  const d = new Date(ms);
+  const pad = n => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function runsRange(runs) {
+  const ts = runs.map(r => runTsMs(r)).filter(t => t > 0);
+  if (!ts.length) return null;
+  return { min: Math.min(...ts), max: Math.max(...ts), n: runs.length };
+}
+function formatRange(r, short) {
+  if (!r) return 'нет даты';
+  const sameDay = dateShort(r.min) === dateShort(r.max);
+  if (short) return sameDay ? dateShort(r.min) : `${dateShort(r.min)}–${dateShort(r.max)}`;
+  if (sameDay) return `${dateTimeShort(r.min)}–${dateTimeShort(r.max).slice(6)}`;
+  return `${dateTimeShort(r.min)} — ${dateTimeShort(r.max)}`;
+}
+function groupDateRange(g) {
+  return formatRange(runsRange(state.data.runs.filter(r => r.group === g)), false);
+}
+function groupDateRangeShort(g) {
+  return formatRange(runsRange(state.data.runs.filter(r => r.group === g)), true);
+}
+function scenarioDateRange(sc) {
+  return formatRange(runsRange(state.data.runs.filter(r => r.scenario === sc)), false);
+}
 function inPeriod(r, fromTs, toTs) {
   const t = runTsMs(r);
   if (fromTs !== null && t < fromTs) return false;
@@ -183,7 +212,9 @@ function updateStatus() {
       const rs = batchFilter(p);
       const all = batchFilterNoPeriod(p);
       const wins = rs.filter(r => r.outcome === 'win').length;
-      c.textContent = `Прогонов: ${rs.length}${rs.length ? ` · побед: ${wins} (${Math.round(wins / rs.length * 100)}%)` : ''}`;
+      const grp = el(p + 'Group').value;
+      const grpDates = grp ? ` · даты группы: ${groupDateRange(grp)}` : (all.length ? ` · даты: ${formatRange(runsRange(all), false)}` : '');
+      c.textContent = `Прогонов: ${rs.length}${rs.length ? ` · побед: ${wins} (${Math.round(wins / rs.length * 100)}%)` : ''}${grpDates}`;
       const noteEl = el(p + 'Note');
       if (noteEl) {
         const hasPeriod = el(p + 'From').value || el(p + 'To').value;
@@ -202,7 +233,7 @@ function buildScenarioFilter() {
   const counts = {};
   state.data.runs.forEach(r => { counts[r.scenario] = (counts[r.scenario] || 0) + 1; });
   const keys = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-  sel.innerHTML = '<option value="">Все сценарии</option>' + keys.map(k => `<option value="${esc(k)}">${esc(SCENARIO_RU[k] || k)} (${counts[k]})</option>`).join('');
+  sel.innerHTML = '<option value="">Все сценарии</option>' + keys.map(k => `<option value="${esc(k)}">${esc(SCENARIO_RU[k] || k)} (${counts[k]}) · ${esc(scenarioDateRange(k))}</option>`).join('');
   sel.value = state.scenario;
 }
 
@@ -212,8 +243,8 @@ function refreshGroupChips() {
   const wrap = el('groupChips');
   wrap.innerHTML = groups.map(g => {
     const on = state.active.has(g.key);
-    return `<button class="chip ${on ? 'active' : 'off'}" data-group="${esc(g.key)}" title="Клик — показать/скрыть группу">
-      <i class="dot" style="background:${groupColor(g.key)}"></i><span>${esc(groupTitle(g.key))}</span><span class="cnt">${g.n}</span>
+    return `<button class="chip ${on ? 'active' : 'off'}" data-group="${esc(g.key)}" title="Клик — показать/скрыть группу · даты: ${esc(groupDateRange(g.key))}">
+      <i class="dot" style="background:${groupColor(g.key)}"></i><span>${esc(groupTitle(g.key))}</span><span class="cnt">${g.n} · ${esc(groupDateRangeShort(g.key))}</span>
     </button>`;
   }).join('') || '<span class="muted small">Нет прогонов</span>';
   wrap.querySelectorAll('.chip').forEach(btn => {
@@ -885,7 +916,7 @@ function initBatchControls() {
   const tagCounts = {};
   state.data.runs.forEach(r => (r.tags || []).forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; }));
   const tags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a]);
-  const groupOpts = '<option value="">Любая группа</option>' + pgroups.map(g => `<option value="${esc(g.key)}">${esc(groupTitle(g.key))} (${g.n})</option>`).join('');
+  const groupOpts = '<option value="">Любая группа</option>' + pgroups.map(g => `<option value="${esc(g.key)}">${esc(groupTitle(g.key))} (${g.n}) · ${esc(groupDateRange(g.key))}</option>`).join('');
   const tagOpts = '<option value="">Любой тег</option>' + tags.map(t => `<option value="${esc(t)}">${esc(t)} (${tagCounts[t]})</option>`).join('');
   ['batchAGroup', 'batchBGroup'].forEach(id => {
     const e = el(id); const prev = e.value;
