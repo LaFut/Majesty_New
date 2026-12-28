@@ -269,7 +269,7 @@ var _tree_think_timer: float = 0.0
 const EVOLUTION_LEVEL_MIN := 2
 const EVOLUTION_POTENTIAL_MIN := 0.70
 const EVOLUTION_PROFILE_MIN := 3.0
-const EVOLUTION_PROFILE_MIN_BY_CLASS := {"drummer": 2.0}
+const EVOLUTION_PROFILE_MIN_BY_CLASS := {"drummer": 2.0, "archer": 2.5}
 const SPECIALIZATION_LEVEL := 4
 const EVOLUTION_TARGETS := ["warrior", "archer", "carrier", "gatherer", "drummer"]
 # P0-баланс: переноска больше не даёт двойной бонус (склонность + опыт) так быстро.
@@ -281,22 +281,22 @@ const PEON_START_STONES := 4
 # Бросок подобранного камня — вспомогательное оружие пеона (мягкий прирост ranged: 0.35 + 0.35 за добивание),
 # иначе лавина бросков делает почти всех пеонов лучниками и вытесняет воинов/носильщиков/барабанщиков.
 const MELEE_HIT_APTITUDE := 1.0
-const THROW_APTITUDE := 0.35
-const THROW_KILL_APTITUDE := 0.35
+const THROW_APTITUDE := 0.50
+const THROW_KILL_APTITUDE := 0.60
 const KILL_BONUS_APTITUDE := 1.0
 # P1: поддержка барабанщика усиливает его ауру (до +30% на 300 очках поддержки).
 const DRUMMER_SUPPORT_AURA_PER_POINT := 0.001
 const DRUMMER_SUPPORT_AURA_MAX := 0.30
 # П2: сопровождение короля в походе даёт пеонам склонность к поддержке и опыт — из них вырастают барабанщики.
 # Темп подобран так, чтобы пеон, который в основном сопровождает, а не таскает/воюет, успевал стать барабанщиком.
-const ESCORT_SUPPORT_PER_SEC := 0.65
+const ESCORT_SUPPORT_PER_SEC := 0.72
 const ESCORT_EXP_PER_SEC := 0.20
-const DRUM_STIM_SUPPORT_PER_SEC := 0.20
-const DRUM_AURA_LEARN_PER_SEC := 0.12
+const DRUM_STIM_SUPPORT_PER_SEC := 0.22
+const DRUM_AURA_LEARN_PER_SEC := 0.14
 # П1: сбор камня/золота/флага даёт больше склонности, чтобы из пеонов вырастали собиратели.
 const GATHER_STONE_APTITUDE := 2.5
-const GATHER_GOLD_APTITUDE := 4.5
-const GATHER_FLAG_APTITUDE := 2.0
+const GATHER_GOLD_APTITUDE := 3.0
+const GATHER_FLAG_APTITUDE := 1.5
 const FLAG_REWARD_RADIUS := 220.0
 # P1: вторая склонность (не профильная) должна быть заметной, чтобы выбрать ветку.
 const SECONDARY_APTITUDE_MIN_POINTS := 3.0
@@ -1200,9 +1200,9 @@ func _aptitude_dominance_score(kind: String) -> float:
 func class_potential() -> Dictionary:
 	return GoblinProgressionScript.class_potential(aptitude, APTITUDE_KINDS, str_growth, agi_growth)
 
-const DRUMMER_EVOLUTION_PARTY_CAP := 0.20
+const DRUMMER_EVOLUTION_PARTY_CAP := 0.25
 
-## Мягкий потолок доли барабанщиков в живом отряде (~20%, максимум 3): защищает от «пяти барабанщиков из одного сопровождения».
+## Мягкий потолок доли барабанщиков в живом отряде (~25%, максимум 4): защищает от «пяти барабанщиков из одного сопровождения».
 func _drummer_cap_available() -> bool:
 	if world == null or not world.has_method("get_goblins"):
 		return true
@@ -1216,7 +1216,7 @@ func _drummer_cap_available() -> bool:
 		total += 1
 		if int(o.goblin_type) == int(GoblinType.DRUMMER):
 			drums += 1
-	var cap: int = mini(3, maxi(1, int(round(float(maxi(total, 1)) * DRUMMER_EVOLUTION_PARTY_CAP))))
+	var cap: int = mini(4, maxi(1, int(round(float(maxi(total, 1)) * DRUMMER_EVOLUTION_PARTY_CAP))))
 	return drums < cap
 
 func evolution_candidate() -> String:

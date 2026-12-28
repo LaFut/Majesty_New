@@ -1073,8 +1073,12 @@ func _nearest_enemy(main_node: Node, pos: Vector2, max_dist: float) -> Node:
 func _revive_if_needed(main_node: Node, gold: int) -> void:
 	if main_node.fallen_goblins.is_empty():
 		return
+	var qn: int = int(main_node.revive_queue_size()) if main_node.has_method("revive_queue_size") else 0
+	# Очередь оживления последовательная: бот не ставит нового, пока идёт текущий.
+	if qn > 0:
+		return
 	var target_cap: int = 20 if mode != "stealth" else 14
-	if _alive_goblins(main_node).size() >= target_cap:
+	if _alive_goblins(main_node).size() + qn >= target_cap:
 		return
 	# выбираем самого сильного/дешёвого из доступных с запасом на еду
 	var idx: int = -1

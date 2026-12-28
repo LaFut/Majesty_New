@@ -2869,9 +2869,9 @@ func _test_revive_and_leaders() -> void:
 	var c1: int = m.revive_cost_for({"level": 1, "talents": []})
 	var c3: int = m.revive_cost_for({"level": 3, "talents": []})
 	var c3t: int = m.revive_cost_for({"level": 3, "talents": ["scout_light_step"]})
-	_assert(c1 == 8, "P1 revive: lvl1 base cost is 8")
-	_assert(c3 == 22 and c3 > c1, "P1 revive: lvl3 cost is 22")
-	_assert(c3t == 31 and c3t > c3, "P1 revive: talent adds 9")
+	_assert(c1 == 8, "P2 revive: lvl1 base cost is 8")
+	_assert(c3 == 40 and c3 > c1, "P2 revive: lvl3 cost is 40 (quadratic level term)")
+	_assert(c3t == 49 and c3t > c3, "P2 revive: talent adds 9")
 	m.world_pressure_level = 5
 	m.sim_stats["goblin_revived"] = 10
 	_assert(m.revive_cost_for({"level": 1, "talents": []}) == 8, "P1 revive: no inflation below P6")
@@ -2944,12 +2944,35 @@ func _test_revive_and_leaders() -> void:
 	m2.gold = 100
 	var cost_before: int = m2.revive_cost_for(m2.fallen_goblins[0])
 	var revived_ok: bool = m2.revive_goblin(0)
-	_assert(revived_ok == true and m2.fallen_goblins.is_empty(), "revive: revive_goblin restores goblin and clears fallen entry")
-	_assert(m2.gold == 100 - cost_before, "revive: revive deducts gold cost from treasury")
-	_assert(m2.get_goblins().size() == 1, "revive: revived goblin returns to roster")
+	_assert(revived_ok == true and m2.fallen_goblins.is_empty(), "revive: revive_goblin clears fallen entry")
+	_assert(m2.gold == 100 - cost_before, "revive: revive deducts gold cost from treasury upfront")
+	_assert(m2.revive_queue.size() == 1 and m2.get_goblins().is_empty(), "revive: goblin waits in queue instead of instant spawn")
+	m2._tick_revive_queue(30.0)
+	_assert(m2.revive_queue.is_empty() and m2.get_goblins().size() == 1, "revive: queued goblin spawns after delay")
 	var rg: Variant = m2.get_goblins()[0] if m2.get_goblins().size() > 0 else null
 	_assert(rg != null and str(rg.goblin_name) == "Павший" and int(rg.level) == 3 and int(rg.personal_gold) == 5 and rg.talents.has("warrior_hard_hit"), "revive: revived goblin keeps name, level, gold and talents")
-	_assert(int(m2.sim_stats.get("goblin_revived", 0)) == 1, "revive: goblin_revived counter increments")
+	_assert(int(m2.sim_stats.get("goblin_revived", 0)) == 1 and int(m2.sim_stats.get("revive_queued", 0)) == 1, "revive: queued/reborn counters increment")
+	# 4c) Очередь последовательная: второй ждёт первого, задержка растёт с уровнем.
+	var m2q = MainScript.new()
+	var q1 = G.new(); q1.goblin_type = G.GoblinType.WARRIOR; q1._apply_type_base_stats(); q1._recalc_stats(); q1.goblin_name = "Оч1"; q1.level = 2; q1.alive = true
+	var q2 = G.new(); q2.goblin_type = G.GoblinType.WARRIOR; q2._apply_type_base_stats(); q2._recalc_stats(); q2.goblin_name = "Оч2"; q2.level = 4; q2.alive = true
+	var qs1: Dictionary = q1.make_snapshot(); var qs2: Dictionary = q2.make_snapshot()
+	q1.free(); q2.free()
+	var qfallen: Array[Dictionary] = [qs1, qs2]
+	m2q.fallen_goblins = qfallen
+	m2q.gold = 1000
+	_assert(absf(m2q.revive_duration_for(qs1) - 6.0) < 0.01 and absf(m2q.revive_duration_for(qs2) - 10.0) < 0.01, "revive: delay grows with level (6s lvl2, 10s lvl4)")
+	_assert(m2q.revive_goblin(0) == true and m2q.revive_goblin(0) == true, "revive: two goblins can be queued")
+	_assert(m2q.revive_queue.size() == 2 and m2q.fallen_goblins.is_empty(), "revive: FIFO queue holds two")
+	m2q._tick_revive_queue(5.0)
+	_assert(m2q.get_goblins().is_empty() and m2q.revive_queue.size() == 2, "revive: first not ready at 5s of 6s")
+	m2q._tick_revive_queue(1.5)
+	_assert(m2q.get_goblins().size() == 1 and str(m2q.get_goblins()[0].goblin_name) == "Оч1" and m2q.revive_queue.size() == 1, "revive: first finishes, second starts only after first")
+	m2q._tick_revive_queue(9.0)
+	_assert(m2q.get_goblins().size() == 1, "revive: second waits 10s sequentially")
+	m2q._tick_revive_queue(1.5)
+	_assert(m2q.get_goblins().size() == 2 and int(m2q.sim_stats.get("goblin_revived", 0)) == 2, "revive: second finishes after its own delay")
+	m2q.free()
 	# 5) Лидеры: не больше двух, переносятся через _capture_campaign_leaders
 	var m3 = MainScript.new()
 	var l1 = G.new(); l1.alive = true; l1.goblin_type = G.GoblinType.WARRIOR; l1._apply_type_base_stats(); l1.goblin_name = "Л1"
@@ -3124,10 +3147,10 @@ func _test_goblin_development() -> void:
 	_assert(float(dm.class_potential()["drummer"]) < 0.62 and dm.evolution_candidate() != "drummer", "dev: moderate support admixture does not displace warrior")
 	dm.free()
 
-	# Мягкий потолок барабанщиков (~20% живого отряда): 2 барабанщика из 9 уже закрывают слот третьему.
+	# Мягкий потолок барабанщиков (~25% живого отряда): 2 барабанщика из 9 уже закрывают слот третьему.
 	var cstub = StubWorld.new()
 	var cparty: Array = []
-	for i in range(9):
+	for i in range(8):
 		var cgp = G.new()
 		cgp.alive = true
 		cgp.goblin_type = G.GoblinType.DRUMMER if i < 2 else G.GoblinType.PEON
@@ -3142,7 +3165,7 @@ func _test_goblin_development() -> void:
 	cdr.aptitude["support"] = 10.0
 	cdr.world = cstub
 	cstub.goblins_list.append(cdr)
-	_assert(not cdr._drummer_cap_available() and cdr.evolution_candidate() != "drummer", "dev: drummer party cap prevents >20% drummer clump")
+	_assert(not cdr._drummer_cap_available() and cdr.evolution_candidate() != "drummer", "dev: drummer party cap prevents >25% drummer clump")
 	(cparty[1] as Node2D).goblin_type = G.GoblinType.PEON
 	_assert(cdr._drummer_cap_available() and cdr.evolution_candidate() == "drummer", "dev: drummer slot reopens when party share drops below cap")
 	cdr.free()
@@ -3225,7 +3248,7 @@ func _test_balance_p0_p1_round() -> void:
 	# P2: стартовые пеоны выходят с 4 камнями; сопровождение короля даёт поддержку и опыт.
 	_assert(G.PEON_START_STONES == 4, "P2: starting peons have 4 stones")
 	_assert(G.CARRY_ATTACH_APTITUDE < 1.0, "P0: carry attach bonus reduced")
-	_assert(G.GATHER_GOLD_APTITUDE > 3.0 and G.GATHER_STONE_APTITUDE > 1.5, "P1: gather aptitude channels boosted")
+	_assert(G.GATHER_GOLD_APTITUDE >= 3.0 and G.GATHER_STONE_APTITUDE > 1.5, "P1: gather aptitude channels boosted")
 	var eg = G.new()
 	eg.alive = true
 	eg.goblin_type = G.GoblinType.PEON
@@ -3241,7 +3264,7 @@ func _test_balance_p0_p1_round() -> void:
 	eg._update_escort(2.0)
 	var greedy_2s: float = float(eg.aptitude["support"])
 	eg._update_escort(4.0)
-	_assert(absf(float(eg.aptitude["support"]) - 6.0 * G.ESCORT_SUPPORT_PER_SEC) < 0.01 and absf(G.ESCORT_SUPPORT_PER_SEC - 0.65) < 0.001, "P2: escorting the king trains support aptitude (0.65/s base)")
+	_assert(absf(float(eg.aptitude["support"]) - 6.0 * G.ESCORT_SUPPORT_PER_SEC) < 0.01 and absf(G.ESCORT_SUPPORT_PER_SEC - 0.72) < 0.001, "P2: escorting the king trains support aptitude (0.72/s base)")
 	var eg2 = G.new()
 	eg2.alive = true
 	eg2.goblin_type = G.GoblinType.PEON
@@ -3298,7 +3321,7 @@ func _test_balance_p0_p1_round() -> void:
 	thr._attack_target = tdummy
 	thr._attack_cd = 0.0
 	thr._do_attack(0.1)
-	_assert(absf(float(thr.aptitude["ranged"]) - 0.7) < 0.001 and absf(G.THROW_APTITUDE - 0.35) < 0.001, "P0: thrown stone kill gives soft ranged aptitude 0.35 + 0.35 (not full bow 1.0 + 1.0)")
+	_assert(absf(float(thr.aptitude["ranged"]) - (G.THROW_APTITUDE + G.THROW_KILL_APTITUDE)) < 0.001 and absf(G.THROW_APTITUDE - 0.50) < 0.001 and absf(G.THROW_KILL_APTITUDE - 0.60) < 0.001, "P2: thrown stone kill gives ranged aptitude 0.50 + 0.60 (not full bow 1.0 + 1.0)")
 	thr.free()
 	tdummy.free()
 	# P1: ветки специализации выбираются по второй склонности/характеру, а не по основному стату.
@@ -3801,7 +3824,8 @@ func _test_nav_lifecycle_review_fixes() -> void:
 	var fallen9: Array[Dictionary] = [fsnap]
 	m9.fallen_goblins = fallen9
 	m9.gold = 500
-	_assert(m9.revive_goblin(0) == true, "leaders #9: fallen leader can be revived even when leader cap is full")
+	_assert(m9.revive_goblin(0) == true, "leaders #9: fallen leader can be queued even when leader cap is full")
+	m9._tick_revive_queue(30.0)
 	var revived9: Variant = null
 	for gg: Variant in m9.get_goblins():
 		if str(gg.goblin_name) == "Павший лидер":
@@ -3823,7 +3847,8 @@ func _test_nav_lifecycle_review_fixes() -> void:
 	var fallen9b: Array[Dictionary] = [fsnap.duplicate(true)]
 	m9b.fallen_goblins = fallen9b
 	m9b.gold = 500
-	_assert(m9b.revive_goblin(0) == true, "leaders #9: fallen leader revived with free slot")
+	_assert(m9b.revive_goblin(0) == true, "leaders #9: fallen leader queued with free slot")
+	m9b._tick_revive_queue(30.0)
 	var revived9b: Variant = null
 	for gg: Variant in m9b.get_goblins():
 		if str(gg.goblin_name) == "Павший лидер":

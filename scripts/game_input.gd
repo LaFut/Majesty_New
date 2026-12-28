@@ -144,7 +144,8 @@ func handle_unhandled_input(event: InputEvent) -> void:
 						if mb.ctrl_pressed:
 							main._cancel_reward_marker(marker)
 						else:
-							main._boost_reward_marker(marker)
+							# Награда уже установлена: обычный клик не меняет её стоимость/цену.
+							main._show_note("Награда установлена; Ctrl+ЛКМ — отменить")
 
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey

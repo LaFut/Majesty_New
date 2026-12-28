@@ -388,7 +388,8 @@ func _rescue_cage(i: int) -> void:
 		rby_name = str(rby.goblin_name) if ("goblin_name" in rby) else str(rby.name)
 		rby_id = str(rby.get_instance_id())
 	var rescued_type: int = _random_prisoner_type()
-	var has_slot: bool = world.has_method("get_goblins") and world.has_method("_spawn_goblin") and world.get_goblins().size() < int(world.MAX_GOBLINS)
+	var reserved: int = int(world.revive_queue.size()) if "revive_queue" in world else 0
+	var has_slot: bool = world.has_method("get_goblins") and world.has_method("_spawn_goblin") and world.get_goblins().size() + reserved < int(world.MAX_GOBLINS)
 	cages[i]["rescued_type"] = rescued_type
 	if world.has_method("record_world_event"):
 		var type_keys: Array = GoblinScript.GoblinType.keys()

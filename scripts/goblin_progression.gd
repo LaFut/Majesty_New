@@ -61,7 +61,7 @@ static func class_potential(aptitude: Dictionary, kinds: Array, str_growth: int,
 	var support_ratio: float = aptitude_ratio(aptitude, kinds, "support")
 	return {
 		"warrior": clampf(0.35 + 0.50 * dominance_score(aptitude, kinds, "melee") + 0.25 * str_align, 0.0, 1.0),
-		"archer": clampf(0.35 + 0.50 * dominance_score(aptitude, kinds, "ranged") + 0.25 * agi_align, 0.0, 1.0),
+		"archer": clampf(0.40 + 0.50 * dominance_score(aptitude, kinds, "ranged") + 0.25 * agi_align, 0.0, 1.0),
 		"carrier": clampf(0.35 + 0.50 * dominance_score(aptitude, kinds, "carry") + 0.25 * body_str, 0.0, 1.0),
 		"gatherer": clampf(0.35 + 0.50 * dominance_score(aptitude, kinds, "gather") + 0.25 * body_agi, 0.0, 1.0),
 		"drummer": clampf(0.26 + 2.05 * support_ratio, 0.0, 1.0),

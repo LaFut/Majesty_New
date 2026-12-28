@@ -1718,7 +1718,12 @@ func refresh_revive_ui(alive_n := -1, live_leaders := -1) -> void:
 		var squad: Array = main.get_goblins()
 		alive_n = squad.size()
 		live_leaders = CampaignScript.live_leaders_count(squad)
-	revive_info.text = "Отряд: %d/%d | Казна: %dg | Лидеры: %d/%d" % [alive_n, main.MAX_GOBLINS, main.gold, live_leaders, main.MAX_LEADERS]
+	var queue_n: int = int(main.revive_queue_size()) if main.has_method("revive_queue_size") else 0
+	var queue_txt: String = ""
+	if queue_n > 0 and "revive_queue" in main and (main.revive_queue as Array).size() > 0:
+		var q0: Dictionary = main.revive_queue[0]
+		queue_txt = " | Очередь: %d (%s через %.1f с)" % [queue_n, str((q0.get("snap", {}) as Dictionary).get("name", "?")), float(q0.get("remaining", 0.0))]
+	revive_info.text = "Отряд: %d/%d | Казна: %dg | Лидеры: %d/%d%s" % [alive_n, main.MAX_GOBLINS, main.gold, live_leaders, main.MAX_LEADERS, queue_txt]
 	var count: int = main.fallen_goblins.size()
 	revive_empty.visible = count == 0
 	# Первые два элемента — сведения об отряде и сообщение о пустом списке.
@@ -1743,11 +1748,12 @@ func refresh_revive_ui(alive_n := -1, live_leaders := -1) -> void:
 			leader_tag = " ★лидер (оживёт без статуса: лимит лидеров %d/%d)" % [live_leaders, main.MAX_LEADERS]
 		elif leader_status == CampaignScript.LEADER_ACTIVE:
 			leader_tag = " ★лидер"
-		label.text = "%s — %s, ур.%d, талантов: %d, кошелёк: %dg%s | Оживить: %dg" % [
+		var delay_s: float = float(main.revive_duration_for(snap)) if main.has_method("revive_duration_for") else 0.0
+		label.text = "%s — %s, ур.%d, талантов: %d, кошелёк: %dg%s | Оживить: %dg (%.1f с)" % [
 			str(snap.get("name", "?")), _goblin_type_ru(int(snap.get("type", 0))), lvl, tal_n,
-			int(snap.get("personal_gold", 0)), leader_tag, cost
+			int(snap.get("personal_gold", 0)), leader_tag, cost, delay_s
 		]
-		btn.disabled = main.gold < cost or alive_n >= main.MAX_GOBLINS or not main.is_command_allowed()
+		btn.disabled = main.gold < cost or (alive_n + queue_n) >= main.MAX_GOBLINS or not main.is_command_allowed()
 
 func _add_revive_row(index: int) -> void:
 	var row := HBoxContainer.new()

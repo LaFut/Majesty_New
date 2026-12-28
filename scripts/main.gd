@@ -132,13 +132,19 @@ const INITIAL_PARTY_TYPES: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 const MAX_GOBLINS: int = 20
 const MAX_LEADERS: int = CampaignScript.MAX_LEADERS
 const REVIVE_BASE_COST: int = 8
-const REVIVE_LEVEL_COST: int = 7
+const REVIVE_LEVEL_COST: int = 12
+const REVIVE_LEVEL_QUAD_COST: int = 2
 const REVIVE_TALENT_COST: int = 9
+const REVIVE_DELAY_BASE: float = 4.0
+const REVIVE_DELAY_PER_LEVEL: float = 2.0
+const REVIVE_DELAY_PER_TALENT: float = 0.25
 const REVIVE_INFLATION_FREE: int = 3
 const REVIVE_INFLATION_STEP: float = 1.25
 const REVIVE_INFLATION_MAX: float = 4.0
 const REVIVE_INFLATION_MIN_P: int = 6
 var fallen_goblins: Array[Dictionary] = []
+# Очередь оживления (FIFO): один слот, поочерёдно; золото списывается при постановке.
+var revive_queue: Array[Dictionary] = []
 var campaign_leaders: Array[Dictionary] = []
 var revive_panel: PanelContainer:
 	get: return hud.revive_panel if hud != null else null
@@ -311,6 +317,7 @@ var sim_stats := {
 	"talent_tier_2_picked": 0,
 	"goblin_revived": 0,
 	"revive_gold_spent": 0,
+	"revive_queued": 0,
 	"goblin_rescued": 0,
 	"king_damage_taken": 0,
 	"king_hit_count": 0,
@@ -847,19 +854,34 @@ func _capture_campaign_leaders() -> void:
 
 func revive_cost_for(snap: Dictionary) -> int:
 	var base: int = CampaignScript.revive_cost(snap, REVIVE_BASE_COST, REVIVE_LEVEL_COST, REVIVE_TALENT_COST)
+	var lvl_extra: int = maxi(0, int(snap.get("level", 1)) - 1)
+	base += REVIVE_LEVEL_QUAD_COST * lvl_extra * lvl_extra
 	# P1: первые 3 оживления по базовой цене; 4-е (revived_before==3) уже ×1.25, только с P>=6.
+	# Уже поставленные в очередь оживления учитываются как «уже оживлённые» для инфляции.
 	if world_pressure_level < REVIVE_INFLATION_MIN_P:
 		return base
-	var revived_before: int = int(sim_stats.get("goblin_revived", 0))
+	var revived_before: int = int(sim_stats.get("goblin_revived", 0)) + revive_queue.size()
 	if revived_before < REVIVE_INFLATION_FREE:
 		return base
 	var mult: float = minf(REVIVE_INFLATION_MAX, pow(REVIVE_INFLATION_STEP, float(revived_before - (REVIVE_INFLATION_FREE - 1))))
 	return maxi(1, int(round(float(base) * mult)))
 
+func revive_duration_for(snap: Dictionary) -> float:
+	var lvl: int = maxi(1, int(snap.get("level", 1)))
+	var tal_src: Variant = snap.get("talents", [])
+	var tal_n: int = (tal_src as Array).size() if tal_src is Array else 0
+	return maxf(1.0, REVIVE_DELAY_BASE + REVIVE_DELAY_PER_LEVEL * float(lvl - 1) + REVIVE_DELAY_PER_TALENT * float(tal_n))
+
+func revive_queue_size() -> int:
+	return revive_queue.size()
+
+func goblin_roster_free_slots() -> int:
+	return MAX_GOBLINS - get_goblins().size() - revive_queue.size()
+
 
 func _try_spawn_goblin_paid(type: Goblin.GoblinType, at_pos: Vector2 = Vector2.INF) -> bool:
-	if get_goblins().size() >= MAX_GOBLINS:
-		_show_note("Отряд заполнен: максимум %d гоблинов" % MAX_GOBLINS)
+	if get_goblins().size() + revive_queue.size() >= MAX_GOBLINS:
+		_show_note("Отряд заполнен: максимум %d гоблинов (с учётом очереди оживления)" % MAX_GOBLINS)
 		return false
 	var cost: int = int(goblin_spawn_costs.get(type, 0))
 	if not economy.can_afford(cost):
@@ -1976,6 +1998,7 @@ func _regenerate() -> void:
 		_finalize_live_run("restart")
 	_capture_campaign_leaders()
 	fallen_goblins.clear()
+	revive_queue.clear()
 	revive_open = false
 	paused = false
 	if hud != null and hud.has_method("set_pause_active"):
@@ -2079,6 +2102,7 @@ func _process(delta: float) -> void:
 		_update_punitive(delta)
 		_update_world_automation(delta)
 		_update_stone_respawn(delta)
+		_tick_revive_queue(delta)
 		if mission != null:
 			mission.update_living_world(self, delta)
 		_update_hostile_cache(delta)
@@ -3064,8 +3088,8 @@ func revive_goblin(index: int) -> bool:
 		return false
 	if index < 0 or index >= fallen_goblins.size():
 		return false
-	if get_goblins().size() >= MAX_GOBLINS:
-		_show_note("Отряд заполнен (%d/%d) — сначала освободи место" % [get_goblins().size(), MAX_GOBLINS])
+	if get_goblins().size() + revive_queue.size() >= MAX_GOBLINS:
+		_show_note("Отряд заполнен (%d/%d) — сначала освободи место" % [get_goblins().size() + revive_queue.size(), MAX_GOBLINS])
 		return false
 	var snap: Dictionary = fallen_goblins[index]
 	var cost: int = revive_cost_for(snap)
@@ -3075,6 +3099,39 @@ func revive_goblin(index: int) -> bool:
 	if not economy.spend(cost):
 		return false
 	fallen_goblins.remove_at(index)
+	var delay: float = revive_duration_for(snap)
+	revive_queue.append({"snap": snap, "cost": cost, "delay": delay, "remaining": delay})
+	inc_stat("revive_gold_spent", cost)
+	inc_stat("revive_queued")
+	record_world_event("revive_queued", {
+		"name": str(snap.get("name", "")), "type": int(snap.get("type", 0)),
+		"level": int(snap.get("level", 1)), "talents": (snap.get("talents", []) as Array).size(),
+		"cost": cost, "delay": delay, "queue": revive_queue.size(), "gold_left": gold,
+	})
+	_show_note("%s в очереди оживления (%dg, %.1f с)" % [str(snap.get("name", "?")), cost, delay])
+	_refresh_revive_ui()
+	_refresh_hud()
+	return true
+
+func _tick_revive_queue(delta: float) -> void:
+	if revive_queue.is_empty() or phase != GamePhase.PLAYING:
+		return
+	var head: Dictionary = revive_queue[0]
+	head["remaining"] = maxf(0.0, float(head.get("remaining", 0.0)) - delta)
+	if float(head.get("remaining", 0.0)) > 0.0:
+		return
+	revive_queue.pop_front()
+	_complete_revive(head)
+
+func _complete_revive(entry: Dictionary) -> void:
+	var snap: Dictionary = entry.get("snap", {})
+	var cost: int = int(entry.get("cost", 0))
+	if get_goblins().size() >= MAX_GOBLINS:
+		economy.refund(cost)
+		inc_stat("revive_gold_spent", -cost)
+		fallen_goblins.append(snap)
+		_show_note("Отряд заполнен — оживление отменено, золото возвращено")
+		return
 	var pos: Vector2 = _snap_world_pos(king.global_position + Vector2(randf_range(-34, 34), randf_range(-34, 34))) if king != null and is_instance_valid(king) else Vector2.ZERO
 	# Правило лимита: павший лидер не резервирует место. Если живых лидеров уже MAX_LEADERS,
 	# персонаж возрождается обычным гоблином (игрок видит это в тексте кнопки/строки лазарета).
@@ -3083,20 +3140,19 @@ func revive_goblin(index: int) -> bool:
 	var g: Goblin = _spawn_goblin_from_snapshot(snap, pos)
 	if g == null:
 		economy.refund(cost)
-		fallen_goblins.insert(index, snap)
-		return false
+		inc_stat("revive_gold_spent", -cost)
+		fallen_goblins.append(snap)
+		return
 	if demoted:
 		g.is_leader = false
 	inc_stat("goblin_revived")
-	inc_stat("revive_gold_spent", cost)
-	record_world_event("goblin_revived", {"name": g.goblin_name, "type": str(g.goblin_type), "level": g.level, "talents": g.talents.size(), "personal_gold": g.personal_gold, "stones": g.stones, "cost": cost, "gold_left": gold, "is_leader": g.is_leader, "leader_demoted": demoted})
+	record_world_event("goblin_revived", {"name": g.goblin_name, "type": str(g.goblin_type), "level": g.level, "talents": g.talents.size(), "personal_gold": g.personal_gold, "stones": g.stones, "cost": cost, "gold_left": gold, "is_leader": g.is_leader, "leader_demoted": demoted, "delay": float(entry.get("delay", 0.0))})
 	if demoted:
 		_show_note("%s оживлён за %dg как обычный гоблин: лимит лидеров %d/%d занят" % [g.goblin_name, cost, MAX_LEADERS, MAX_LEADERS])
 	else:
 		_show_note("%s оживлён за %dg (ур.%d, талантов: %d)" % [g.goblin_name, cost, g.level, g.talents.size()])
 	_refresh_revive_ui()
 	_refresh_hud()
-	return true
 
 
 func _toggle_selected_leader() -> void:
