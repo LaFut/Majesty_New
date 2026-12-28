@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import json
+import math
 import os
 import sqlite3
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,6 +12,17 @@ ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / 'static'
 DB_PATH = ROOT / 'data' / 'stats.db'
 LIVE_DIR = ROOT / 'data' / 'live_runs'
+ANALYTICS_CACHE_PATH = ROOT / 'data' / 'analytics_cache.json'
+
+# Базовые цены улучшений короля (scripts/main.gd); фактические цены зависят от давления.
+KING_UPGRADE_BASE = {
+    'padded_litter': 45, 'royal_coin_purse': 40, 'reinforced_straps': 80, 'war_drum_skin': 75,
+    'hearty_stew_pot': 60, 'royal_banner': 200, 'iron_frame': 80, 'repair_kit': 95,
+    'watchtower': 180, 'guardian_plate': 150, 'guardian_arrows': 210,
+}
+UPGRADE_ORDER = ['padded_litter', 'royal_coin_purse', 'hearty_stew_pot', 'reinforced_straps',
+                 'war_drum_skin', 'iron_frame', 'repair_kit', 'royal_banner', 'watchtower',
+                 'guardian_plate', 'guardian_arrows']
 
 
 def db():
@@ -554,6 +567,261 @@ def query_run(run_id):
     return item
 
 
+def _analytics_group(scenario, source, raw, seconds):
+    """Группа для графиков: сценарий + длительность серии (для live — просто live_play)."""
+    if source == 'live_gameplay' or scenario == 'live_play':
+        return 'live_play', 'Живой прогон'
+    cfg = raw.get('config') or {}
+    req = cfg.get('sim_seconds') or cfg.get('seconds_requested')
+    if not req:
+        req = seconds
+    try:
+        req_i = int(round(float(req)))
+    except Exception:
+        req_i = 0
+    if scenario.startswith('bot_') and req_i > 0:
+        return f'{scenario}@{req_i}', f'{scenario} · {req_i}с'
+    return str(scenario or 'other'), str(scenario or 'other')
+
+
+def _compact_timeline(raw, seconds, max_pts=48):
+    tl = raw.get('timeline') or []
+    if not isinstance(tl, list) or not tl:
+        return {'duration': float(seconds or 0), 'samples': 0, 'pts': []}
+    n = len(tl)
+    if n <= max_pts:
+        idxs = list(range(n))
+    else:
+        idxs = sorted(set(int(round(i * (n - 1) / (max_pts - 1))) for i in range(max_pts)))
+    pts = []
+    for i in idxs:
+        st = tl[i] or {}
+        if not isinstance(st, dict):
+            continue
+        frac = (float(i) / float(n - 1)) if n > 1 else 0.0
+        pts.append([round(frac, 4), st.get('khp'), st.get('e_alive'), st.get('g_alive'), st.get('p')])
+    return {'duration': float(seconds or 0), 'samples': n, 'pts': pts}
+
+
+def _goblins_summary(raw):
+    gs = raw.get('goblins') or []
+    if not isinstance(gs, list):
+        gs = []
+    types = {}
+    specs = {}
+    levels = []
+    trees = []
+    maxed = 0
+    pg = 0
+    for g in gs:
+        if not isinstance(g, dict):
+            continue
+        t = str(g.get('type') or '?')
+        types[t] = types.get(t, 0) + 1
+        sp = str(g.get('specialization') or '')
+        if sp:
+            specs[sp] = specs.get(sp, 0) + 1
+        levels.append(float(g.get('level', 1) or 1))
+        tl = g.get('tree_learned')
+        if tl is not None:
+            trees.append(float(tl))
+        if g.get('tree_maxed'):
+            maxed += 1
+        pg += float(g.get('personal_gold', 0) or 0)
+    return {
+        'count': len(gs),
+        'avg_level': round(sum(levels) / len(levels), 2) if levels else 0.0,
+        'max_level': int(max(levels)) if levels else 0,
+        'types': types,
+        'specs': specs,
+        'tree_learned_avg': round(sum(trees) / len(trees), 2) if trees else 0.0,
+        'tree_learned_max': int(max(trees)) if trees else 0,
+        'maxed': maxed,
+        'personal_gold_avg': round(pg / len(gs), 1) if gs else 0.0,
+    }
+
+
+def _derive_run_analytics(row, counters):
+    raw = {}
+    try:
+        raw = json.loads(row['raw_json'] or '{}')
+    except Exception:
+        raw = {}
+    scenario = str(row['scenario'] or raw.get('scenario') or '')
+    source = str(row['source'] or raw.get('source') or 'sim')
+    seconds = float(row['seconds'] or raw.get('seconds') or 0.0)
+    cfg = raw.get('config') or {}
+    req = cfg.get('sim_seconds') or cfg.get('seconds_requested') or seconds
+    try:
+        req_i = int(round(float(req)))
+    except Exception:
+        req_i = int(round(seconds))
+    group_key, group_label = _analytics_group(scenario, source, raw, seconds)
+    try:
+        tags = json.loads(row['tags'] or '[]')
+    except Exception:
+        tags = []
+    ended = str(row['ended_reason'] or raw.get('ended_reason') or raw.get('final_reason') or '')
+    phase_s = str(raw.get('phase') if raw.get('phase') is not None else (row['phase'] or ''))
+    low = ended.lower()
+    if low in ('won', 'win') or phase_s in ('1', 'WON'):
+        outcome = 'win'
+    elif low in ('lost', 'loss') or phase_s in ('2', 'LOST'):
+        outcome = 'loss'
+    elif low == 'time_limit':
+        outcome = 'time_limit'
+    else:
+        outcome = 'other'
+    if not ended:
+        ended = 'won' if outcome == 'win' else ('lost' if outcome == 'loss' else '')
+    events = raw.get('world_events') or []
+    if not isinstance(events, list):
+        events = []
+    upgrades = []
+    for k, v in counters.items():
+        if k.startswith('bot_upgrade_') and float(v or 0) > 0:
+            upgrades.append(k[len('bot_upgrade_'):])
+    event_upgrade_cost = {}
+    for e in events:
+        if not isinstance(e, dict):
+            continue
+        if e.get('event') == 'buy_upgrade':
+            meta = e.get('meta') or {}
+            uid = str(meta.get('id') or '')
+            if uid and uid not in upgrades:
+                upgrades.append(uid)
+            if uid:
+                try:
+                    event_upgrade_cost[uid] = int(float(meta.get('cost') or 0))
+                except Exception:
+                    event_upgrade_cost[uid] = 0
+    upgrade_spent = None
+    if event_upgrade_cost:
+        total_cost = sum(event_upgrade_cost.get(u, 0) or 0 for u in upgrades)
+        if total_cost > 0:
+            upgrade_spent = total_cost
+    upgrades = [u for u in UPGRADE_ORDER if u in upgrades] + [u for u in upgrades if u not in UPGRADE_ORDER]
+    revive_spent = int(float(counters.get('revive_gold_spent', 0) or 0))
+    if revive_spent <= 0:
+        for e in events:
+            if isinstance(e, dict) and e.get('event') == 'goblin_revived':
+                meta = e.get('meta') or {}
+                try:
+                    revive_spent += int(float(meta.get('cost') or 0))
+                except Exception:
+                    pass
+    tl_pts = _compact_timeline(raw, seconds)
+    khp_min = raw.get('king_hp_min')
+    if khp_min is None:
+        vals = [p[1] for p in tl_pts.get('pts', []) if p[1] is not None]
+        if vals:
+            khp_min = min(vals)
+    if khp_min is None:
+        vals = []
+        for e in events:
+            if isinstance(e, dict) and e.get('event') in ('king_under_pressure', 'king_hit'):
+                meta = e.get('meta') or {}
+                if 'hp' in meta:
+                    try:
+                        vals.append(int(meta['hp']))
+                    except Exception:
+                        pass
+        if vals:
+            khp_min = min(vals)
+    pressure_end = raw.get('pressure_level_end')
+    if pressure_end is None:
+        pressure_end = raw.get('world_pressure_level')
+    if pressure_end is None:
+        pressure_end = 0
+    max_pressure = raw.get('max_pressure_level')
+    if max_pressure is None:
+        max_pressure = pressure_end
+    osc = raw.get('osc_metrics') or {}
+    mode = 'live' if source == 'live_gameplay' or scenario == 'live_play' else (scenario[4:] if scenario.startswith('bot_') else scenario)
+    return {
+        'id': int(row['id']),
+        'scenario': scenario,
+        'source': source,
+        'mode': mode,
+        'group': group_key,
+        'group_label': group_label,
+        'seed': row['seed'],
+        'tags': tags,
+        'seconds': round(seconds, 2),
+        'requested': req_i,
+        'ended_reason': ended,
+        'outcome': outcome,
+        'gold': int(row['gold'] or raw.get('gold') or 0),
+        'goblins_alive': int(row['goblins_alive'] or raw.get('goblins_alive') or 0),
+        'enemies_alive': int(row['enemies_alive'] or raw.get('enemies_alive') or 0),
+        'king_hp_min': int(khp_min) if khp_min is not None else None,
+        'pressure_end': int(pressure_end or 0),
+        'max_pressure': int(max_pressure or 0),
+        'git_sha': str(cfg.get('git_sha') or ''),
+        'policy_tree': bool(cfg.get('policy_tree') or cfg.get('policy_tree_enabled') or False),
+        'osc': {
+            'index': float(osc.get('osc_index', 0) or 0),
+            'decisions': int(osc.get('policy_decisions', 0) or 0),
+            'mismatch': int(osc.get('policy_mismatch', 0) or 0),
+            'switches': int(osc.get('action_switches', 0) or 0),
+            'aba_10s': int(osc.get('aba_10s', 0) or 0),
+            'choices': int(osc.get('choice_decisions', 0) or 0),
+        },
+        'counters': counters,
+        'upgrades': upgrades,
+        'upgrade_spent': int(upgrade_spent) if upgrade_spent is not None else None,
+        'revive_spent': int(revive_spent),
+        'goblins_summary': _goblins_summary(raw),
+        'timeline': tl_pts,
+    }
+
+
+def _build_analytics():
+    init_db()
+    conn = db()
+    runs = conn.execute("SELECT id, created_at, scenario, seed, seconds, goblins_alive, enemies_alive, gold, phase, ended_reason, source, session_id, tags, raw_json FROM runs ORDER BY id DESC LIMIT 2000").fetchall()
+    counter_rows = conn.execute('SELECT run_id, name, value FROM run_counters').fetchall()
+    conn.close()
+    by_run = {}
+    for cr in counter_rows:
+        by_run.setdefault(cr['run_id'], {})[cr['name']] = cr['value']
+    items = []
+    for r in runs:
+        try:
+            items.append(_derive_run_analytics(r, by_run.get(r['id'], {})))
+        except Exception as e:
+            print('[dashboard] analytics skip run', r['id'], e)
+    return items
+
+
+def query_analytics():
+    conn = db()
+    info = conn.execute('SELECT COUNT(*) AS n, COALESCE(MAX(id),0) AS mx FROM runs').fetchone()
+    conn.close()
+    key = f"{info['n']}:{info['mx']}"
+    if ANALYTICS_CACHE_PATH.exists():
+        try:
+            cached = json.loads(ANALYTICS_CACHE_PATH.read_text(encoding='utf-8'))
+            if str(cached.get('cache_key')) == key and isinstance(cached.get('runs'), list):
+                return cached
+        except Exception:
+            pass
+    runs = _build_analytics()
+    data = {
+        'cache_key': key,
+        'generated_at': time.strftime('%Y-%m-%d %H:%M:%S'),
+        'upgrade_order': UPGRADE_ORDER,
+        'upgrade_base_cost': KING_UPGRADE_BASE,
+        'runs': runs,
+    }
+    try:
+        ANALYTICS_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        ANALYTICS_CACHE_PATH.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+    except Exception as e:
+        print('[dashboard] analytics cache write error:', e)
+    return data
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         print('[dashboard] ' + fmt % args)
@@ -589,13 +857,15 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         args = urllib.parse.parse_qs(parsed.query)
-        if path in ('/api/summary', '/api/runs'):
+        if path in ('/api/summary', '/api/runs', '/api/analytics'):
             try:
                 ingest_live_runs()
             except Exception as e:
                 print('[dashboard] live scan error:', e)
         if path == '/api/summary':
             return json_response(self, query_summary(args))
+        if path == '/api/analytics':
+            return json_response(self, query_analytics())
         if path == '/api/runs':
             return json_response(self, {'runs': query_runs(args)})
         if path.startswith('/api/runs/'):

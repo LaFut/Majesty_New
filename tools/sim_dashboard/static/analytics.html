@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Goblin King — Аналитическая сводка</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/analytics.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Goblin King — Аналитическая сводка</h1>
+      <p class="muted">Всё, по чему проводят разбор геймдизайнер и мастер ИИ: исходы, выживаемость короля, давление, экономика, стражи и ключи, таланты, Policy Tree, динамика партии.</p>
+    </div>
+    <div class="row">
+      <a class="btn-link" href="/">Детальный разбор ИИ →</a>
+      <button id="refreshBtn">Обновить</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Выборка</h2>
+      <div class="filters">
+        <label>Источник
+          <select id="fSource">
+            <option value="">Все источники</option>
+            <option value="sim">Симуляции и бот (sim)</option>
+            <option value="live_gameplay">Живая игра (live_gameplay)</option>
+          </select>
+        </label>
+        <label>Сценарий (базовый)
+          <select id="fScenario">
+            <option value="">Все сценарии</option>
+          </select>
+        </label>
+        <div style="grid-column: 1 / -1;">
+          <div class="metric-title" style="margin-bottom:6px;">
+            <span>Группы для графиков</span>
+            <span>
+              <button class="secondary" id="selectAllBtn" style="padding:4px 9px;font-size:12px;">Все</button>
+              <button class="secondary" id="selectBotBtn" style="padding:4px 9px;font-size:12px;">Только бот</button>
+              <button class="secondary" id="selectLiveBtn" style="padding:4px 9px;font-size:12px;">Только live</button>
+            </span>
+          </div>
+          <div id="groupChips" class="chips"></div>
+          <p id="filterStatus" class="muted small filter-note"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="cards" id="kpiCards"></section>
+
+    <section class="grid2">
+      <div class="panel">
+        <h2>Исходы по группам</h2>
+        <div id="outcomes"></div>
+        <div class="legend">
+          <span><i style="background:#5aa35a"></i>Победа</span>
+          <span><i style="background:#c0504d"></i>Поражение</span>
+          <span><i style="background:#c9a44a"></i>time_limit</span>
+          <span><i style="background:#6b7280"></i>прочее</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Длительность и размер партии</h2>
+        <div id="durationMetrics" class="metric-grid"></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel">
+        <h2>Безопасность короля</h2>
+        <div id="kingMetrics" class="metric-grid"></div>
+        <div id="kingScatter" class="chart"></div>
+        <p class="chart-note">Точки — минимальное HP короля за партию (каждый прогон). Нижняя граница — риск поражения.</p>
+      </div>
+      <div class="panel">
+        <h2>Давление, волны и логова</h2>
+        <div id="pressureMetrics" class="metric-grid"></div>
+        <div id="lairMetrics" class="metric-grid" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel">
+        <h2>Экономика</h2>
+        <div id="economyMetrics" class="metric-grid"></div>
+      </div>
+      <div class="panel">
+        <h2>Смерть, возрождение, еда</h2>
+        <div id="reviveMetrics" class="metric-grid"></div>
+        <div id="foodMetrics" class="metric-grid" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Улучшения короля — доля партий с покупкой</h2>
+      <div id="upgradeHeatmap" class="metrics-wrap"></div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel">
+        <h2>Экспедиция: ключи, пленники, стражи</h2>
+        <div id="expeditionMetrics" class="metric-grid"></div>
+      </div>
+      <div class="panel">
+        <h2>Прогресс отряда</h2>
+        <div id="progressionMetrics" class="metric-grid"></div>
+        <div id="classComposition" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>ИИ и Policy Tree</h2>
+      <p class="muted small">Метрики дерева решений актуальны для прогонов с <code>--policy-tree=1</code>; у остальных групп они будут нулевыми.</p>
+      <div id="policyMetrics" class="metric-grid"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Динамика партии (среднее по группам)</h2>
+      <p class="muted small">Ось X — прогресс партии от 0 до 100%, чтобы сравнивать серии разной длительности.</p>
+      <div id="timelineLegend" class="legend"></div>
+      <div id="timelineCharts" class="small-multiples"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Авто-диагностика (паттерны)</h2>
+      <p class="muted small">Автоматические наблюдения по средним и минимумам выборки — то, что обычно первым делом проверяют аналитики.</p>
+      <div id="diagnostics"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Последняя живая сессия</h2>
+      <div id="liveCard" class="muted">Нет данных живой игры.</div>
+    </section>
+
+    <section class="panel">
+      <h2>Сводная таблица метрик</h2>
+      <div id="metricsTable" class="metrics-wrap"></div>
+      <details>
+        <summary>Все счётчики (средние по группам)</summary>
+        <div id="allCountersTable" class="metrics-wrap"></div>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>Прогоны выборки</h2>
+      <p class="muted small">Клик по строке — профиль динамики прогона.</p>
+      <div id="runProfile" class="small-multiples"></div>
+      <div id="runsTable" class="metrics-wrap"></div>
+    </section>
+  </main>
+
+  <script src="/analytics.js"></script>
+</body>
+</html>
