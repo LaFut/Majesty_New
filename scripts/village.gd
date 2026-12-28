@@ -225,7 +225,11 @@ func _alive_villagers() -> Array:
 	return out
 
 func _alive_count() -> int:
-	return _alive_villagers().size()
+	var count := 0
+	for v: Variant in villagers:
+		if is_instance_valid(v) and v.alive:
+			count += 1
+	return count
 
 # ---------------------------------------------------------------------------
 # Состояния, тревога, ополчение
@@ -292,7 +296,7 @@ func _return_to_work() -> void:
 func has_goblin_within(radius: float) -> bool:
 	if world == null or not world.has_method("get_goblins"):
 		return false
-	for g: Variant in world.get_goblins():
+	for g: Variant in (world.goblins if "goblins" in world else world.get_goblins()):
 		if not is_instance_valid(g):
 			continue
 		if "alive" in g and not bool(g.alive):
@@ -304,7 +308,7 @@ func has_goblin_within(radius: float) -> bool:
 func has_goblin_looting_near() -> bool:
 	if world == null or not world.has_method("get_goblins"):
 		return false
-	for g: Variant in world.get_goblins():
+	for g: Variant in (world.goblins if "goblins" in world else world.get_goblins()):
 		if not is_instance_valid(g):
 			continue
 		if "alive" in g and not bool(g.alive):
@@ -319,13 +323,13 @@ func get_nearest_threat(from_pos: Vector2, radius: float) -> Node:
 		return null
 	var best: Node = null
 	var best_d: float = radius
-	for g: Variant in world.get_goblins():
+	for g: Variant in (world.goblins if "goblins" in world else world.get_goblins()):
 		if not is_instance_valid(g):
 			continue
 		if "alive" in g and not bool(g.alive):
 			continue
 		# Не гоняемся за теми, кто уже убегает или лечится.
-		if "state" in g and int(g.state) in [7, 8]:
+		if "state" in g and (int(g.state) == 7 or int(g.state) == 8):
 			continue
 		var gp: Vector2 = (g as Node2D).global_position
 		if gp.distance_to(global_position) > FIGHT_RADIUS + 20.0:
@@ -382,7 +386,7 @@ func _update_state(delta: float) -> void:
 func _update_shout() -> void:
 	if world == null or not world.has_method("get_goblins"):
 		return
-	if not (state in [VillageState.ALERT, VillageState.MUSTER, VillageState.FIGHTING]):
+	if state != VillageState.ALERT and state != VillageState.MUSTER and state != VillageState.FIGHTING:
 		return
 	var alive_v: Array = _alive_villagers()
 	if alive_v.is_empty():
@@ -634,10 +638,14 @@ func tick(delta: float) -> void:
 		if changed:
 			queue_redraw()
 	_update_shout()
+	var cleanup := false
 	for v: Variant in villagers:
-		if is_instance_valid(v) and bool(v.alive):
+		if is_instance_valid(v) and v.alive:
 			v.tick(delta)
-	villagers = villagers.filter(func(x): return is_instance_valid(x) and bool(x.alive))
+		if not is_instance_valid(v) or not v.alive:
+			cleanup = true
+	if cleanup:
+		villagers = _alive_villagers()
 
 # ---------------------------------------------------------------------------
 # Отрисовка (кодовая заглушка до арта)

@@ -149,6 +149,11 @@ static func best_lair_attack_plan(g: Variant) -> Dictionary:
 		return best_rejected
 	return best
 
+static func _enemy_power(g: Node, enemy: Node, cache: Dictionary) -> float:
+	if not cache.has(enemy):
+		cache[enemy] = power(g, enemy, g)
+	return cache[enemy]
+
 static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score: float = -999.0
@@ -165,32 +170,26 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 		var la: Variant = g.king.last_attacker
 		if la != null and is_instance_valid(la):
 			king_attacker = la
-	# Кэшируем силу каждого противника против g один раз: раньше power() пересчитывался
-	# в квадратичном цикле «кандидат × все враги в PACK_RADIUS».
+	# Даже недоступная цель может усиливать группу рядом с доступной.
 	var alive_targets: Array = []
-	var power_cache: Dictionary = {}
-	for t: Variant in all_targets:
-		if not is_instance_valid(t): continue
-		if "alive" in t and not t.alive: continue
-		alive_targets.append(t)
-		power_cache[t.get_instance_id()] = power(g, t, g)
-	if alive_targets.is_empty():
-		return best
 	var candidates: Array = []
-	for e: Variant in alive_targets:
-		var d_me: float = g_pos.distance_to((e as Node2D).global_position)
-		var d_king: float = king_pos.distance_to((e as Node2D).global_position)
-		if g.map != null and g.map.has_method("same_component") and not g.map.same_component(g_pos, (e as Node2D).global_position):
+	var check_path: bool = g.map != null and g.map.has_method("same_component")
+	for e: Variant in all_targets:
+		if not is_instance_valid(e) or ("alive" in e and not e.alive):
 			continue
+		alive_targets.append(e)
+		var pos := (e as Node2D).global_position
 		if defend_king:
 			# P1: защищаем короля только от реальной близкой угрозы (или от того, кто только что его ударил).
-			if d_king > 260.0 and e != king_attacker:
+			if king_pos.distance_to(pos) > 260.0 and e != king_attacker:
 				continue
 		else:
-			if d_me > g.AGGRO_SEE_RADIUS:
+			if g_pos.distance_to(pos) > g.AGGRO_SEE_RADIUS:
 				continue
 			if g._is_enemy_returning(e):
 				continue
+		if check_path and not g.map.same_component(g_pos, pos):
+			continue
 		candidates.append(e)
 	if candidates.is_empty():
 		return best
@@ -204,6 +203,8 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 	var ally_count := allies.size()
 	var bounty_stims: Array = g.world.get_stimuli("bounty") if g.world.has_method("get_stimuli") else []
 	var pack_r2: float = g.PACK_RADIUS * g.PACK_RADIUS
+	# Сила зависит от конкретного гоблина и текущих HP. Кэш живёт одно решение.
+	var power_cache := {}
 	for e: Variant in candidates:
 		if not is_instance_valid(e): continue
 		if g._unreachable_stimuli.has(int(e.get_instance_id())): continue
@@ -214,11 +215,11 @@ static func best_attack_plan(g: Variant, defend_king: bool) -> Dictionary:
 		var required: float = calc_required_attack_ratio(bounty, defend_king)
 		# enemy pack (count all enemies near target)
 		var epos: Vector2 = (e as Node2D).global_position
-		var enemy_power: float = float(power_cache.get(e.get_instance_id(), power(g, e, g)))
+		var enemy_power := _enemy_power(g, e, power_cache)
 		for other: Variant in alive_targets:
 			if other == e: continue
 			if epos.distance_squared_to((other as Node2D).global_position) <= pack_r2:
-				enemy_power += float(power_cache.get(other.get_instance_id(), 0.0))
+				enemy_power += _enemy_power(g, other, power_cache)
 		# allies
 		var ally_power: float = power(g, g, e)
 		for ally: Variant in allies:

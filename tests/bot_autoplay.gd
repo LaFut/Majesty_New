@@ -135,9 +135,8 @@ func _run_bot() -> void:
 		return
 	main = packed.instantiate()
 	main.start_seed = seed_val
-	main.run_source = "sim"
+	main.configure_simulation(data_only)
 	main.objective_mode = objective_mode
-	main.headless_data_only = data_only
 	main.verbose_logs = verbose
 	root.add_child(main)
 	await process_frame

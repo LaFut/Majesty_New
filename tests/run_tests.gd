@@ -336,6 +336,11 @@ func _init() -> void:
 	_test_surface_tile_blending()
 	_test_map_and_blind_tools()
 	_test_map_generation_route_v2()
+	_test_distance_field()
+	_test_start_cache()
+	_test_lair_snap_rejection()
+	_test_region_majority()
+	_test_sim_hotpaths()
 	_test_p0_balance_and_talents()
 	_test_policy_tree()
 	_test_policy_p1_sync()
@@ -346,6 +351,10 @@ func _init() -> void:
 	_test_collection_flag_replaces_whip()
 	_test_world_scavenging_p0()
 	_test_hostile_cache_p0()
+	_test_spawn_order()
+	_test_king_threat_selection()
+	_test_raid_filtering()
+	_test_stimulus_index()
 	_test_run_metrics_helper()
 	_test_economy_p0_fixes()
 	_test_telemetry_review_fixes()
@@ -996,6 +1005,17 @@ func _test_map_and_blind_tools() -> void:
 	_assert(blind.GOBLIN_STATES.has("LOOTING"), "blind lists: LOOTING state covered")
 	var app_js: String = FileAccess.get_file_as_string("res://tools/sim_dashboard/static/app.js")
 	_assert(app_js.find("collect_flag") >= 0 and app_js.find("rescue_cage") >= 0, "dashboard: knows collect_flag/rescue_cage actions")
+
+
+func _test_distance_field() -> void:
+	var map = load("res://scripts/map_generator.gd").new()
+	map.map_width = 5
+	map.map_height = 3
+	var sources: Array[Vector2i] = [Vector2i(0, 2), Vector2i(4, 0), Vector2i(-1, 0)]
+	_assert(map._distance_field(sources) == [[2, 2, 2, 1, 0], [1, 1, 2, 1, 1], [0, 1, 2, 2, 2]], "8-way distance to closest source")
+	sources.clear()
+	_assert(map._distance_field(sources)[1][2] == 9999, "empty distance field")
+	map.free()
 
 
 func _test_map_generation_route_v2() -> void:
@@ -1863,21 +1883,95 @@ func _test_hostile_cache_p0() -> void:
 	e2.global_position = Vector2(20, 0)
 	e2.alive = false
 	m.enemies = [e1, e2]
+	m._update_hostile_cache(0.0)
 	var host: Array = m.get_hostile_targets_cached()
 	_assert(host.size() == 1 and host[0] == e1, "hostile cache: only alive enemies included")
 	e2.alive = true
-	m._hostile_cache_dirty = true
+	m._mark_hostile_cache_dirty()
+	_assert(m.get_hostile_targets_cached() == [e1], "hostile cache: reader does not rebuild dirty list")
+	m._update_hostile_cache(0.04)
 	host = m.get_hostile_targets_cached()
 	_assert(host.size() == 2 and host.has(e1) and host.has(e2), "hostile cache: dirty flag rebuilds list")
 	e1.alive = false
-	m._hostile_cache_dirty = true
+	m._remove_hostile(e1)
+	_assert(m.get_hostile_targets_cached() == [e2], "hostile cache: immediate death removal")
+	m._update_hostile_cache(0.01)
 	host = m.get_hostile_targets_cached()
 	_assert(host.size() == 1 and host[0] == e2, "hostile cache: dead enemy removed on rebuild")
 	m.enemies.clear()
-	m._hostile_cache_dirty = true
+	m._update_hostile_cache(0.04)
+	_assert(m.get_hostile_targets_cached() == [e2], "hostile cache: stable before deadline")
+	m._update_hostile_cache(0.01)
 	host = m.get_hostile_targets_cached()
 	_assert(host.is_empty(), "hostile cache: empty world gives empty list")
 	m.free(); e1.free(); e2.free()
+
+func _test_spawn_order() -> void:
+	var G = load("res://scripts/goblin.gd")
+	var later = G.new()
+	var earlier = G.new()
+	var world := StubWorld.new()
+	var gold := Node2D.new()
+	world.goblins_list = [earlier, later]
+	earlier.stable_id = 0
+	later.stable_id = 9
+	for g in world.goblins_list:
+		g.world = world
+		g._gather_target = gold
+		g._current_choice = "gold"
+	_assert(later._escort_offset() == G.ESCORT_OFFSETS[1], "escort: ninth index wraps to slot one")
+	_assert(earlier._flag_hold_spot(Vector2.ZERO) == Vector2(G.FLAG_SPOT_RING_R, 0), "flag: slot zero faces right")
+	earlier.position.x = 8
+	_assert(later.brain._gold_claimed_by_other(later, gold), "gold: earlier spawn wins tie at eight pixels")
+	earlier.position.x = 9
+	_assert(not later.brain._gold_claimed_by_other(later, gold), "gold: distance wins beyond eight pixels")
+	later.free(); earlier.free(); gold.free(); world.free()
+
+func _test_king_threat_selection() -> void:
+	var g = load("res://scripts/goblin.gd").new()
+	var king = load("res://scripts/king_stretcher.gd").new()
+	var world := StubWorld.new()
+	g.world = world
+	g.king = king
+	var first := DummyEnemy.new()
+	var second := DummyEnemy.new()
+	var retreat = load("res://scripts/enemy.gd").new()
+	retreat.state = retreat.EnemyState.RETREAT
+	world.enemies_list = [retreat]
+	_assert(not g._king_in_danger(), "retreating enemy is not a threat")
+	world.enemies_list = [retreat, first, second]
+	first.position = Vector2(g.KING_DANGER_RADIUS, 0)
+	second.position = -first.position
+	_assert(g._find_enemy_near_king() == first, "defense: inclusive radius and stable tie order")
+	second.position = Vector2(10, 0)
+	_assert(g._king_in_danger() and g._find_enemy_near_king() == second, "any threat vs closest defense target")
+	first.position = Vector2(320, 0)
+	_assert(g._find_enemy_near_king() == second, "defense: outside radius ignored")
+	king.last_attacker = first
+	_assert(g._find_enemy_near_king() == first, "defense: last attacker at 320 takes priority")
+	first.position.x += 1
+	_assert(g._find_enemy_near_king() == second, "defense: last attacker beyond 320 ignored")
+	first.free(); second.free(); retreat.free(); g.free(); king.free(); world.free()
+
+func _test_stimulus_index() -> void:
+	var m = load("res://scripts/main.gd").new()
+	var S = load("res://scripts/stimulus.gd")
+	var food = S.new()
+	food.stimulus_type = S.StimulusType.FOOD
+	var drum = S.new()
+	drum.stimulus_type = S.StimulusType.DRUM
+	m.stimuli.append(food)
+	_assert(m.get_stimuli("drum").is_empty(), "stimuli: filter by kind")
+	m.stimuli.append(drum)
+	m.get_stimuli("drum").clear()
+	_assert(m.get_stimuli("drum") == [drum], "stimuli: immediate append and independent result")
+	food.taken = true
+	_assert(m.get_stimuli("food").is_empty(), "stimuli: taken immediately excluded")
+	food.free()
+	_assert(m.get_stimuli("food").is_empty(), "stimuli: freed node ignored")
+	m._cleanup_arrays()
+	_assert(m.get_stimuli("drum") == [drum], "stimuli: rebuild after compaction")
+	drum.free(); m.free()
 
 func _test_policy_tree() -> void:
 	var PT = load("res://scripts/policy_tree.gd")
@@ -4029,6 +4123,14 @@ func _test_architecture_modules() -> void:
 	_assert(absf(CP.power(cp_g, cp_g, cp_enemy) - cp_g._power(cp_g, cp_enemy)) < 0.001, "combat planner: power matches goblin wrapper")
 	var cp_plan: Dictionary = cp_g._best_attack_plan(false)
 	_assert(cp_plan.get("target", null) == cp_enemy and not cp_plan.get("rejected", false), "combat planner: selects nearby weak enemy")
+	var support := DummyEnemy.new()
+	cp_enemy.position = Vector2(cp_g.AGGRO_SEE_RADIUS, 0)
+	support.position = cp_enemy.position + Vector2(1, 0)
+	cp_stub.enemies_list.append(support)
+	cp_plan = cp_g._best_attack_plan(false)
+	var combined: float = CP.power(cp_g, cp_enemy, cp_g) + CP.power(cp_g, support, cp_g)
+	_assert(cp_plan.get("enemy_power") == combined, "combat planner: support beyond sight still counts in pack")
+	support.free()
 	_assert(cp_g.calc_power_from_stats(5, 0.81, 28, 1, 20.0, 3, 20.0) == CP.calc_power_from_stats(5, 0.81, 28, 1, 20.0, 3, 20.0), "combat planner: static power wrapper matches module")
 	cp_enemy.free()
 	cp_g.free()
@@ -5555,3 +5657,163 @@ func _test_survival_and_waves_p0() -> void:
 	var best_with_gold: String = ga.best_tree_node_available()
 	_assert(best_aff != "" and best_with_gold != "" and ga.can_learn_tree_talent(best_with_gold), "P0 tree: auto-pick prefers an affordable node")
 	ga.free()
+
+func _test_start_cache() -> void:
+	const Cache = preload("res://tests/initial_world_cache.gd")
+	const Journey = preload("res://scripts/journey.gd")
+	var run := Journey.new(5, Journey.BELL)
+	var key := Cache.key_for(run)
+	var path := "user://test-initial-%d.bin" % OS.get_process_id()
+	run.ensure_world()
+	var original := run.living.snapshot()
+	var parallel := Cache.generate_world(run)
+	_assert(var_to_bytes(parallel.snapshot()) == var_to_bytes(original), "parallel campaign preserves all regions and their order")
+	Cache.write_world(path, key, original)
+	var restored := Cache.read_world(path, key, run.nodes)
+	_assert(not key.is_empty() and restored != null, "cache reads initial campaign")
+	if restored != null:
+		_assert(var_to_bytes(restored.snapshot()) == var_to_bytes(original), "cache preserves positions, keys and order")
+		restored.turn = 1
+		_assert(Cache.read_world(path, key, run.nodes).turn == 0, "cache returns independent state")
+		Cache.write_world(path, key, restored.snapshot())
+		_assert(Cache.read_world(path, key, run.nodes) == null, "cache rejects progressed campaign")
+	var writer := Thread.new()
+	var started := writer.start(Cache.write_world.bind(path, key, original.duplicate(true)))
+	Cache.write_world(path, key, original)
+	if started == OK:
+		writer.wait_to_finish()
+	_assert(started == OK and Cache.read_world(path, key, run.nodes) != null, "concurrent cache writers publish complete data")
+	run.nodes[1].map_seed += 1
+	_assert(Cache.read_world(path, Cache.key_for(run), run.nodes) == null, "cache rejects changed map")
+	var file := FileAccess.open(path, FileAccess.READ_WRITE)
+	if file != null:
+		file.seek_end(-1)
+		var byte := file.get_8()
+		file.seek_end(-1)
+		file.store_8(byte ^ 1)
+		file.close()
+		_assert(Cache.read_world(path, key, run.nodes) == null, "cache rejects corrupted payload")
+	DirAccess.remove_absolute(path)
+
+func _test_sim_hotpaths() -> void:
+	var e = load("res://scripts/enemy.gd").new()
+	e.king = Node2D.new()
+	for point in [650, 651, 800, 801]:
+		e.position = Vector2(point, 0)
+		e._update_lod()
+		_assert(e._lod_level == int(point > 650) + int(point > 800), "enemy LOD boundary %d" % point)
+	var world := StubWorld.new()
+	e.world = world
+	world.sim_active = false
+	e._target_memory_timer = 1.0
+	e._process(0.01)
+	_assert(e.age_sec == 0.0 and e._target_memory_timer == 1.0, "paused far enemy")
+	world.sim_active = true
+	e.role = "defender"
+	e._process(0.01)
+	_assert(e.role == "stray" and is_equal_approx(e._lod2_accum, 0.01), "orphan defender released before far tick")
+	_assert(is_equal_approx(e._target_memory_timer, 0.99), "target memory runs on skipped ticks")
+	e.world = null
+	e._process(0.01)
+	_assert(is_equal_approx(e.age_sec, 0.02), "detached enemy has no stale pause gate")
+	world.free()
+	for active in [e.EnemyState.ALERT, e.EnemyState.CHASE]:
+		e.state = active
+		e._update_lod()
+		_assert(e._lod_level == 0, "engaged enemy always updates")
+	e.king.free()
+	e.free()
+	var g = load("res://scripts/goblin.gd").new()
+	var radius: float = g._personal_leash()
+	g.talents.append("scout_light_step")
+	_assert(g._personal_leash() == radius + 80.0, "legacy leash")
+	g.talents[0] = "scout_keen_eye"
+	g.level += 1
+	g.personality = "brave"
+	g.spec_leash_bonus = 10.0
+	_assert(g._personal_leash() == radius + 160.0, "leash follows level, talent, personality and specialization")
+	g.free()
+	var village = load("res://scripts/village.gd").new()
+	var resident = load("res://scripts/villager.gd").new()
+	resident.alive = false
+	village.villagers.append(resident)
+	village.tick(0.1)
+	_assert(village.villagers.is_empty(), "village removes dead residents")
+	resident.free()
+	village.free()
+
+func _test_region_majority() -> void:
+	var map = load("res://scripts/map_generator.gd").new()
+	map.map_width = 9
+	map.map_height = 9
+	map.border_thickness = 1
+	map.regions.assign([{}, {}, {}])
+	for y in range(9):
+		var row := []
+		for x in range(9):
+			row.append((x * x + y * x + y) % 3)
+		map.region_grid.append(row)
+	for pass_id in range(2):
+		var expected: Array = map.region_grid.duplicate(true)
+		for y in range(2, 7):
+			for x in range(2, 7):
+				var votes := [0, 0, 0]
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						votes[map.region_grid[y + dy][x + dx]] += 1
+				if votes.max() >= 5:
+					expected[y][x] = votes.find(votes.max())
+		map._smooth_region_grid()
+		_assert(map.region_grid == expected, "majority, edges and ties on pass %d" % pass_id)
+	map.free()
+
+func _test_lair_snap_rejection() -> void:
+	var map := preload("res://scripts/map_generator.gd").new()
+	map.map_width = 11
+	map.map_height = 11
+	map._init_grid()
+	var plan := preload("res://scripts/world/world_generator.gd").new(map)
+	for y in range(4, 7):
+		for x in range(4, 7):
+			map.grid[y][x] = 1
+	# Старый поиск привязывал попытку к ближайшей клетке. У неё
+	# в пределах площадки остаётся стена или край карты.
+	for cell in [Vector2i(4, 4), Vector2i(5, 5), Vector2i(-1, 5), Vector2i(11, 11), Vector2i(-25, 0)]:
+		var snapped := plan._snap_world_pos(map.grid_to_world(cell))
+		_assert(not plan.footprint_clear(snapped), "blocked lair attempt %s" % cell)
+	_assert(plan.footprint_clear(map.grid_to_world(Vector2i(2, 2))), "open lair footprint")
+	map.free()
+
+func _test_raid_filtering() -> void:
+	var world := StubWorld.new()
+	var king := StubKing.new()
+	var g := preload("res://scripts/goblin.gd").new()
+	g.world = world
+	g.king = king
+	g.hp = g.max_hp
+	g.personality = "greedy"
+	g.attack_damage = 50
+	var village := preload("res://scripts/village.gd").new()
+	village.village_id = 1
+	village.position = Vector2(280, 0)
+	world.villages_list = [village]
+	_assert(g._find_raid_candidate().get("village") == village, "greedy raid includes radius boundary")
+	village.position.x += 1
+	_assert(g._find_raid_candidate().is_empty(), "unmarked village beyond radius")
+	village.position.x = 100
+	var mark := preload("res://scripts/stimulus.gd").new()
+	mark.target_village = 2
+	world.stimuli_list = [mark]
+	_assert(g._find_raid_candidate().is_empty(), "unavailable marker blocks unrelated greedy raid")
+	g.personality = "normal"
+	g.drives["greed"] = 0.0
+	mark.target_village = 1
+	village.position.x = g.RAID_MARKED_RADIUS
+	_assert(g._find_raid_candidate().get("marked", false), "marked raid ignores greed at radius boundary")
+	village.position.x += 1
+	_assert(g._find_raid_candidate().is_empty(), "marker respects maximum radius")
+	mark.free()
+	village.free()
+	g.free()
+	king.free()
+	world.free()

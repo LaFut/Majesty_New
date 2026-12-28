@@ -24,8 +24,10 @@ func _run_bot() -> void:
 	living = _get_arg("living","on")
 	sim_seconds = float(_get_arg("sim-seconds","180"))
 	var run := Journey.new(seed_val, Journey.BELL)
-	# Слоты охраны зависят от instance_id % 8. Порядок создания объектов нужен и в контроле.
-	run.ensure_world()
+	if OS.get_cmdline_user_args().has("--no-visuals"):
+		preload("res://tests/initial_world_cache.gd").prepare(run, OS.get_cmdline_user_args().has("--refresh-world"))
+	else:
+		run.ensure_world()
 	var delay := int(_get_arg("delay","0"))
 	if delay > 0:
 		# Одинаковый мирный исход первого сектора. Бот играет только на второй карте.
@@ -39,11 +41,9 @@ func _run_bot() -> void:
 	while not run.choices().is_empty():
 		run.select(run.choices().front())
 		main = Main.instantiate()
+		main.configure_simulation()
 		main.mission = PlayerMission.new(run)
-		# Отключаем хозяйство после создания копии, чтобы контроль получил те же слоты охраны.
-		var control := []
 		if living == "off":
-			control = [main.mission.result.living, main.mission.local.villages.values(), main.mission.local.lairs.values()]
 			main.mission.local.villages.clear()
 			main.mission.local.lairs.clear()
 			main.mission.result.living = null
@@ -51,7 +51,6 @@ func _run_bot() -> void:
 		root.add_child(main)
 		if not main.is_node_ready():
 			await main.ready
-		control.clear()
 		var defense := {"militia":0,"training":0,"delay":delay,"lair_hp":0,"guard_hp":0,"guard_damage":0,"guards":0}
 		for village in main.villages:
 			defense.militia += village.defense_training
@@ -65,6 +64,8 @@ func _run_bot() -> void:
 				defense.guard_damage += enemy.attack_damage
 		var row := await _play_map()
 		row.merge(defense)
+		if main.headless_data_only:
+			row["visuals_disabled"] = true
 		print("[PLAYER] ",JSON.stringify(row))
 		var won: bool = main.mission.result.won
 		if won:
@@ -128,7 +129,7 @@ func _play_map() -> Dictionary:
 	await process_frame
 	var party := []
 	for g in main.goblins:
-		party.append([g.goblin_name,g.global_position,g.get_instance_id() % 8])
+		party.append([g.goblin_name,g.global_position,g.formation_slot()])
 	var start_signature := JSON.stringify(party).hash()
 	_reset_player()
 	var m = main.mission

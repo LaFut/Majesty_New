@@ -73,8 +73,7 @@ func _run_seed(seed_val: int) -> Dictionary:
 	var packed = load("res://scenes/Main.tscn")
 	var main = packed.instantiate()
 	main.start_seed = seed_val
-	main.run_source = "sim"
-	main.headless_data_only = _get_arg("data-only", "1") in ["1", "true", "yes"]
+	main.configure_simulation(_get_arg("data-only", "1") in ["1", "true", "yes"])
 	main.verbose_logs = verbose
 	root.add_child(main)
 	await process_frame

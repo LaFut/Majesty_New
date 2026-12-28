@@ -20,18 +20,23 @@ func _init(terrain: Terrain, region_title := "") -> void:
 
 static func campaign(run) -> State:
 	var state := State.new()
-	for id in range(1,run.nodes.size()):
-		var terrain := Terrain.new()
-		terrain.map_seed = run.nodes[id].map_seed
-		terrain.profile = Profile.new()
-		terrain.profile.biome = run.nodes[id].biome
-		terrain.profile.require_crossing = run.goal(id) == Goal.CROSSING
-		terrain.generate()
-		var plan = new(terrain, run.nodes[id].title)
-		plan.generate()
-		state.regions[id] = plan.initial_state()
-		terrain.free()
+	for id in range(1, run.nodes.size()):
+		var node: Dictionary = run.nodes[id]
+		state.regions[id] = generate_region(node.map_seed, node.biome, run.goal(id) == Goal.CROSSING, node.title)
 	return state
+
+static func generate_region(map_seed: int, biome: String, crossing: bool, region_title: String) -> State.Region:
+	var terrain := Terrain.new()
+	terrain.map_seed = map_seed
+	terrain.profile = Profile.new()
+	terrain.profile.biome = biome
+	terrain.profile.require_crossing = crossing
+	terrain.generate_data()
+	var plan = new(terrain, region_title)
+	plan.generate()
+	var region: State.Region = plan.initial_state()
+	terrain.free()
+	return region
 
 func initial_state() -> State.Region:
 	var region := State.Region.new()
@@ -88,10 +93,11 @@ func _find_poi_spot(t: float, index: int = 0, preferred_biomes: Array = []) -> V
 	var route_pts: PackedVector2Array = map.get_route_world() if map != null and map.has_method("get_route_world") else PackedVector2Array()
 	if route_pts.is_empty():
 		route_pts = PackedVector2Array([start_w, finish_w])
+	var lengths := _route_lengths(route_pts)
 	var side: float = 1.0 if (index % 2 == 0) else -1.0
 	for attempt in range(260):
 		var tt: float = clampf(t + rng.randf_range(-0.06, 0.06), 0.08, 0.92)
-		var sample: Array = _route_sample(tt, route_pts)
+		var sample: Array = _route_sample(tt, route_pts, lengths)
 		var base: Vector2 = sample[0]
 		var route_dir: Vector2 = sample[1]
 		var perp: Vector2 = Vector2(-route_dir.y, route_dir.x)
@@ -103,18 +109,18 @@ func _find_poi_spot(t: float, index: int = 0, preferred_biomes: Array = []) -> V
 			off = perp * side * rng.randf_range(280.0 * sc, 520.0 * sc) + route_dir * rng.randf_range(-140.0 * sc, 140.0 * sc)
 		else:
 			off = Vector2(rng.randf_range(-360.0 * sc, 360.0 * sc), rng.randf_range(-360.0 * sc, 360.0 * sc))
-		var pos: Vector2 = _snap_world_pos(base + off)
+		# Ближайшая к стене свободная клетка граничит с непроходимой
+		# на предыдущем кольце и всё равно не пройдёт footprint_clear.
+		var cell := map.world_to_grid(base + off)
+		if not map.is_walkable(cell):
+			continue
+		if not preferred_biomes.is_empty() and not preferred_biomes.has(map.get_biome_at_cell(cell)):
+			continue
+		if map.get_route_distance_cell(cell) < 8 or map.is_site_reserved(cell, 2):
+			continue
+		var pos := map.grid_to_world(cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
 		if not footprint_clear(pos):
 			continue
-		var cell: Vector2i = map.world_to_grid(pos)
-		if map.has_method("get_route_distance_cell") and map.get_route_distance_cell(cell) < 8:
-			continue
-		if map.has_method("is_site_reserved") and map.is_site_reserved(cell, 2):
-			continue
-		if not preferred_biomes.is_empty():
-			var b_here: String = map.get_biome_at_cell(cell)
-			if not preferred_biomes.has(b_here):
-				continue
 		if pos.distance_to(start_w) < 170 * sc or pos.distance_to(finish_w) < 170 * sc:
 			continue
 		# Не ставим логова слишком близко друг к другу и к деревням.
@@ -209,23 +215,21 @@ func _spawn_villages() -> void:
 		if not placed:
 			skipped.append({"index":i,"type":d.type})
 
-func _route_sample(t: float, pts: PackedVector2Array) -> Array:
-	if pts.is_empty():
-		return [Vector2.ZERO, Vector2(1, 0)]
-	var total: float = 0.0
+# Длина маршрута не меняется между попытками разместить один объект.
+func _route_lengths(pts: PackedVector2Array) -> PackedFloat64Array:
+	var lengths := PackedFloat64Array([0.0])
 	for i in range(1, pts.size()):
-		total += pts[i - 1].distance_to(pts[i])
-	if total <= 0.001:
-		return [pts[0], Vector2(1, 0)]
-	var want: float = total * clampf(t, 0.0, 1.0)
-	var acc: float = 0.0
-	for i in range(1, pts.size()):
-		var seg: float = pts[i - 1].distance_to(pts[i])
-		if acc + seg >= want:
-			var frac: float = (want - acc) / maxf(seg, 0.001)
-			return [pts[i - 1].lerp(pts[i], frac), (pts[i] - pts[i - 1]).normalized()]
-		acc += seg
-	return [pts[pts.size() - 1], (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized()]
+		lengths.append(lengths[i-1] + pts[i-1].distance_to(pts[i]))
+	return lengths
+
+func _route_sample(t: float, pts: PackedVector2Array, lengths: PackedFloat64Array) -> Array:
+	if lengths[-1] <= 0.001:
+		return [pts[0], Vector2.RIGHT]
+	var want := lengths[-1] * clampf(t, 0.0, 1.0)
+	var i := maxi(1, lengths.bsearch(want))
+	var seg := pts[i-1].distance_to(pts[i])
+	var frac := (want - lengths[i-1]) / maxf(seg, 0.001)
+	return [pts[i-1].lerp(pts[i], frac), (pts[i] - pts[i-1]).normalized()]
 
 func _try_place_village(index: int, vtype: String, rich: bool, peasants: int, t_base: float) -> bool:
 	if map == null:
@@ -238,6 +242,7 @@ func _try_place_village(index: int, vtype: String, rich: bool, peasants: int, t_
 	var route_pts: PackedVector2Array = map.get_route_world() if map.has_method("get_route_world") else PackedVector2Array()
 	if route_pts.is_empty():
 		route_pts = PackedVector2Array([start_w, finish_w])
+	var lengths := _route_lengths(route_pts)
 	var side_base: float = 1.0 if index % 2 == 0 else -1.0
 	for attempt in range(420):
 		var t_window: float = 0.07 if attempt < 170 else (0.16 if attempt < 300 else 0.28)
@@ -245,7 +250,7 @@ func _try_place_village(index: int, vtype: String, rich: bool, peasants: int, t_
 		var lat: float = rng.randf_range(9.0, 14.0 if attempt < 300 else 20.0) * float(tile_size)
 		var side: float = side_base if attempt < 210 else (-side_base)
 		var along: float = rng.randf_range(-2.5, 2.5) * float(tile_size)
-		var sample: Array = _route_sample(t, route_pts)
+		var sample: Array = _route_sample(t, route_pts, lengths)
 		var base: Vector2 = sample[0]
 		var dir: Vector2 = sample[1]
 		var perp: Vector2 = Vector2(-dir.y, dir.x)
