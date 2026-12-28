@@ -455,6 +455,8 @@ func take_damage(amount: int, attacker: Node = null) -> void:
 
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	super._draw()
 	if not alive:
 		return

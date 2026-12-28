@@ -3,6 +3,10 @@ extends RefCounted
 
 const TELEMETRY_SCHEMA_VERSION := 2
 
+## True в headless data-only прогонах (симуляторы/бот): презентационный слой
+## (HUD, текстуры, float-тексты, логи) пропускается без изменения RNG и правил.
+static var data_only: bool = false
+
 static func read_git_short_sha() -> String:
 	var env_sha: String = OS.get_environment("GOBLIN_GIT_SHA")
 	if env_sha != "":
@@ -56,6 +60,9 @@ static func compute_osc_metrics(decisions_in: Array) -> Dictionary:
 		var pt: String = str(extra.get("policy_action", ""))
 		if pt != "":
 			pt_total += 1
+			# Policy-листья flee/defend_king/escort — намерения: побег исполняет только _should_flee()
+			# (P1-A: принудительный policy-побег убран), защита/эскорт — своими ветками в _decide,
+			# поэтому они не считаются расхождением. Policy-trace пишется в extra.policy_* и в штатный побег.
 			if pt != act and pt not in ["flee", "defend_king", "escort"]:
 				pt_mismatch += 1
 		if event_actions.has(act):

@@ -5,7 +5,7 @@ extends SceneTree
 # и не читает внутренности карты (стены, биомы, позиции дальних логов).
 # Запуск:
 #   godot --headless --path . -s res://tests/blind_batch.gd -- \
-#       --count=10 --start-seed=101 --sim-seconds=240 --policy-tree=1
+#       --count=10 --start-seed=101 --sim-seconds=240 --policy-tree=0
 # Вывод: строки [BLIND_BATCH] по сидам и итоговая [BLIND_BATCH_JSON].
 
 const Goblin = preload("res://scripts/goblin.gd")
@@ -14,7 +14,7 @@ const Stimulus = preload("res://scripts/stimulus.gd")
 var count: int = 10
 var start_seed: int = 101
 var sim_seconds: float = 240.0
-var policy_tree: bool = true
+var policy_tree: bool = false
 var fog_radius: float = 420.0
 var verbose: bool = false
 
@@ -31,7 +31,7 @@ func _init() -> void:
 	count = int(_get_arg("count", "10"))
 	start_seed = int(_get_arg("start-seed", "101"))
 	sim_seconds = float(_get_arg("sim-seconds", "240"))
-	policy_tree = _get_arg("policy-tree", "1") in ["1", "true", "yes"]
+	policy_tree = _get_arg("policy-tree", "0") in ["1", "true", "yes"]
 	fog_radius = float(_get_arg("fog-radius", "420"))
 	verbose = _get_arg("verbose", "0") in ["1", "true", "yes"]
 	print("[BLIND_BATCH] start count=%d start_seed=%d sim_seconds=%.0f policy_tree=%s" % [count, start_seed, sim_seconds, str(policy_tree)])
@@ -74,6 +74,8 @@ func _run_seed(seed_val: int) -> Dictionary:
 	var main = packed.instantiate()
 	main.start_seed = seed_val
 	main.run_source = "sim"
+	main.headless_data_only = _get_arg("data-only", "1") in ["1", "true", "yes"]
+	main.verbose_logs = verbose
 	root.add_child(main)
 	await process_frame
 	await process_frame

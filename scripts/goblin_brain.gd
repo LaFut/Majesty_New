@@ -71,6 +71,27 @@ func pick_action_with_hysteresis(candidates: Array, raw_best_action: String, raw
 	return res
 
 ## Оценка потребностей/ресурсов: переноска, камни, еда, золото, барабан, разведка, грабёж.
+## Сырой вес переноски без policy-бонуса: общий для evaluate_needs и контекста PolicyTree.
+static func carry_score_raw(g: Variant) -> float:
+	if g.king == null or not is_instance_valid(g.king) or not bool(g.king.has_target):
+		return 0.0
+	var motiv: float = clampf(float(g.carry_motivation) / 100.0, 0.0, 1.0)
+	var drum_inf: float = g._stimulus_influence("drum")
+	var carry_drive: float = motiv * 1.0 + drum_inf * 0.6
+	var carry_score: float = carry_drive * g._carry_need_factor()
+	if g.king.has_free_slot() and float(g.carry_motivation) > 5.0:
+		carry_score = maxf(carry_score, 0.38 + motiv * 0.40)
+	if g.goblin_type == g.GoblinType.WARRIOR:
+		carry_score *= 0.75
+	elif g.goblin_type == g.GoblinType.CARRIER:
+		carry_score *= 1.3
+	if g.goblin_type == g.GoblinType.ARCHER or g.goblin_type == g.GoblinType.DRUMMER:
+		carry_score *= 0.85
+	carry_score += float(g.drives.get("loyalty", 0.0)) * 0.10 + float(g.drives.get("pack", 0.0)) * 0.05
+	if g._escort_commit_cd > 0.0:
+		carry_score *= 0.5
+	return carry_score
+
 ## Возвращает кандидатов в порядке приоритета; выбор best_action делает вызывающий код.
 func evaluate_needs(g: Variant, policy_pref: String) -> Dictionary:
 	var out: Array = []
@@ -88,20 +109,8 @@ func evaluate_needs(g: Variant, policy_pref: String) -> Dictionary:
 
 	# --- CARRY (only when destination/target is designated) ---
 	var carry_score: float = 0.0
-	if g.king.has_target:
-		var carry_drive: float = motiv * 1.0 + drum_inf * 0.6
-		carry_score = carry_drive * g._carry_need_factor()
-		if g.king.has_free_slot() and float(g.carry_motivation) > 5.0:
-			carry_score = maxf(carry_score, 0.38 + motiv * 0.40)
-		if g.goblin_type == g.GoblinType.WARRIOR:
-			carry_score *= 0.75
-		elif g.goblin_type == g.GoblinType.CARRIER:
-			carry_score *= 1.3
-		if g.goblin_type == g.GoblinType.ARCHER or g.goblin_type == g.GoblinType.DRUMMER:
-			carry_score *= 0.85
-		carry_score += float(g.drives.get("loyalty", 0.0)) * 0.10 + float(g.drives.get("pack", 0.0)) * 0.05
-		if g._escort_commit_cd > 0.0:
-			carry_score *= 0.5
+	if g.king != null and is_instance_valid(g.king) and g.king.has_target:
+		carry_score = carry_score_raw(g)
 		carry_score += g._policy_bonus_for("carry", 0.25, g.POLICY_BONUS_MAX)
 		out.append({"action":"carry","score":carry_score,"reason":"carry_target"})
 
@@ -176,7 +185,7 @@ func evaluate_needs(g: Variant, policy_pref: String) -> Dictionary:
 	if drum_inf > 0.1 and g.goblin_type == g.GoblinType.WARRIOR and not path_locked:
 		var drum_node: Node2D = g._find_nearest_stimulus("drum")
 		if drum_node != null:
-			var score_rally: float = drum_inf * 0.6
+			var score_rally: float = drum_inf * 0.6 + g._policy_bonus_for("rally", 0.15, 0.30)
 			out.append({"action":"rally","score":score_rally,"reason":"drum_rally","target":drum_node})
 
 	# --- Explore reward flag (open to all, first who reaches gets it) ---
@@ -304,7 +313,7 @@ func _gold_claimed_by_other(g: Variant, s: Variant) -> bool:
 		return false
 	var pos_s: Vector2 = (s as Node2D).global_position
 	var my_d: float = g.global_position.distance_to(pos_s)
-	var my_id: int = int(g.get_instance_id())
+	var my_id: int = _stable_uid(g)
 	for other: Variant in g.world.get_goblins():
 		if other == g or not is_instance_valid(other):
 			continue
@@ -315,9 +324,15 @@ func _gold_claimed_by_other(g: Variant, s: Variant) -> bool:
 		if "alive" in other and not bool(other.alive):
 			continue
 		var od: float = (other as Node2D).global_position.distance_to(pos_s)
-		if od < my_d - 8.0 or (absf(od - my_d) <= 8.0 and int(other.get_instance_id()) < my_id):
+		if od < my_d - 8.0 or (absf(od - my_d) <= 8.0 and _stable_uid(other) < my_id):
 			return true
 	return false
+
+## Стабильный id гоблина (не зависит от instance_id/порядка узлов); fallback — instance_id.
+static func _stable_uid(n: Variant) -> int:
+	if "stable_id" in n and int(n.stable_id) > 0:
+		return int(n.stable_id)
+	return int(n.get_instance_id())
 
 ## Оценка всех видимых куч золота/приманок. Возвращает лучшего кандидата action="gold"
 ## или пустой словарь, если золота в пределах досягаемости нет.
@@ -454,6 +469,7 @@ func evaluate_expedition(g: Variant, path_locked: bool = false) -> Dictionary:
 		if _exp_enemy_near(g, kp, 160.0):
 			continue
 		var sc_k: float = 0.42 + 0.26 * (1.0 - clampf(d_k / maxf(leash, 1.0), 0.0, 1.0))
+		sc_k += g._policy_bonus_for("collect_key", 0.25, g.POLICY_BONUS_MAX)
 		if sc_k > best_score:
 			best_score = sc_k
 			best = {"action": "collect_key", "score": sc_k, "reason": "expedition_key", "pos": kp, "index": i}
@@ -468,6 +484,7 @@ func evaluate_expedition(g: Variant, path_locked: bool = false) -> Dictionary:
 		if _exp_enemy_near(g, cp, 170.0):
 			continue
 		var sc_c: float = 0.36 + 0.24 * (1.0 - clampf(d_c / maxf(leash, 1.0), 0.0, 1.0))
+		sc_c += g._policy_bonus_for("rescue_cage", 0.25, g.POLICY_BONUS_MAX)
 		if sc_c > best_score:
 			best_score = sc_c
 			best = {"action": "rescue_cage", "score": sc_c, "reason": "expedition_cage", "pos": cp, "index": i}

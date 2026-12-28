@@ -3,6 +3,7 @@ extends Node2D
 ## подчиняется HumanSquad, умеет драться с гоблинами и получать урон от них.
 
 class_name HumanSoldier
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 enum Role { SPEARMAN, CROSSBOWMAN, CAPTAIN, STANDARD }
 
@@ -149,6 +150,8 @@ func _die(attacker: Node = null) -> void:
 	queue_free()
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	if not alive:
 		return
 	if _draw_art():

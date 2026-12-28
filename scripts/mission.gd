@@ -1,4 +1,5 @@
 extends Node2D
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 ## Цель одной вылазки. Состояние похода меняется только после победы.
 const Profile = preload("res://scripts/map_profile.gd")
 var profile := Profile.new()
@@ -172,6 +173,8 @@ func tick(world, delta: float) -> bool:
 	return holding >= journey.story.hold_seconds
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	var gold := Color("ffd174")
 	draw_arc(destination, 37, 0, TAU, 48, gold, 3.0, true)
 	draw_rect(Rect2(destination + Vector2(-63,-69), Vector2(126,28)), Color("192d2b"))

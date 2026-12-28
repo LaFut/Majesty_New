@@ -3,6 +3,7 @@ extends Node2D
 ## карты и стрелка внутрь, чтобы игрок видел, откуда придут каратели.
 
 class_name PunitiveMarker
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 var edge: String = ""
 var total_time: float = 75.0
@@ -30,6 +31,8 @@ func _inward_dir() -> Vector2:
 	return Vector2(1, 0)
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	var pulse: float = 0.5 + 0.5 * sin(_t * 5.0)
 	var col := Color(0.95, 0.22, 0.16, 0.55 + 0.35 * pulse)
 	var inner := Color(1.0, 0.82, 0.35, 0.85)

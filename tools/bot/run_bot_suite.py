@@ -113,6 +113,8 @@ def run_one(task: dict) -> dict:
         "--",
         f"--seed={seed}", f"--mode={mode}",
         f"--sim-seconds={seconds}", "--fixed-fps=60",
+        f"--objective={task.get('objective', 'legacy')}",
+        f"--policy-tree={1 if task.get('policy_tree', 0) else 0}",
         f"--out={payload_win}",
     ]
     t0 = time.time()
@@ -216,6 +218,9 @@ def main() -> int:
     ap.add_argument("--seeds", default="101-110")
     ap.add_argument("--modes", default="balanced,stealth,aggressive")
     ap.add_argument("--sim-seconds", type=float, default=240.0)
+    ap.add_argument("--objective", default="legacy", choices=["legacy", "expedition", "portal", "ritual", "long"])
+    ap.add_argument("--policy-tree", type=int, default=0, choices=[0, 1],
+                    help="P0: enable experimental policy-tree hybrid (default 0; works in expedition/long too; expedition defaults to ritual)")
     ap.add_argument("--workers", type=int, default=5)
     ap.add_argument("--godot", default=os.environ.get("GODOT_EXE", DEFAULT_GODOT))
     ap.add_argument("--project", default=os.environ.get("GODOT_PROJECT", DEFAULT_PROJECT))
@@ -254,11 +259,12 @@ def main() -> int:
     except Exception:
         code_hash = ""
     tasks = [{
-        "seed": s, "mode": m, "sim_seconds": args.sim_seconds,
+        "seed": s, "mode": m, "sim_seconds": args.sim_seconds, "objective": args.objective,
+        "policy_tree": args.policy_tree,
         "godot": args.godot, "project": project_arg, "project_wsl": str(project_local),
         "out_dir": str(out_dir), "out_dir_win": out_dir_win, "code_hash": code_hash,
     } for s in seeds for m in modes]
-    print(f"[suite] runs={len(tasks)} modes={modes} seeds={seeds} seconds={args.sim_seconds} workers={args.workers}")
+    print(f"[suite] runs={len(tasks)} modes={modes} seeds={seeds} seconds={args.sim_seconds} policy_tree={args.policy_tree} workers={args.workers}")
     print(f"[suite] godot={args.godot} project={args.project} out={out_dir}")
 
     results: list[dict] = []
@@ -329,6 +335,8 @@ def main() -> int:
     summary = {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "sim_seconds": args.sim_seconds,
+        "objective": args.objective,
+        "policy_tree": args.policy_tree,
         "seeds": seeds,
         "modes": modes,
         "by_mode": by_mode,

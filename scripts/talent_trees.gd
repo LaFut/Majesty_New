@@ -21,7 +21,7 @@ const TREES := {
 			]},
 			{"id": "work", "name_ru": "Трудолюбие", "nodes": [
 				{"id": "peon_work_ethic", "name": "Трудолюбие", "level": 4, "cost": 1, "req": [], "desc": "−20% расход мотивации при переноске", "fx": {"carry_drain_mult": -0.20}},
-				{"id": "peon_team_player", "name": "Командный игрок", "level": 6, "cost": 2, "req": ["peon_work_ethic"], "desc": "+15% к ауре, +10% к опыту сопровождения", "fx": {"aura_power_mult": 0.15, "exp_mult": 0.10}},
+				{"id": "peon_team_player", "name": "Командный игрок", "level": 6, "cost": 2, "req": ["peon_work_ethic"], "desc": "+10% опыта, −10% расхода мотивации при переноске", "fx": {"carry_drain_mult": -0.10, "exp_mult": 0.10}},
 			]},
 		],
 	},
@@ -33,12 +33,12 @@ const TREES := {
 				{"id": "carrier_thick_hide", "name": "Толстая шкура", "level": 5, "cost": 2, "req": ["carrier_sturdy"], "desc": "+20 HP, +2 броня", "fx": {"hp_flat": 20.0, "armor": 2}},
 				{"id": "carrier_unyielding", "name": "Неуступчивый", "level": 6, "cost": 2, "req": ["carrier_iron_will", "carrier_thick_hide"], "desc": "−25% урона при HP < 40%, не убегает с носилок", "fx": {"low_hp_dr": 0.25}},
 				{"id": "carrier_team_anchor", "name": "Опора отряда", "level": 7, "cost": 2, "req": ["carrier_unyielding"], "desc": "+15% восстановления мотивации в ауре", "fx": {"aura_motiv_mult": 0.15}},
-				{"id": "carrier_burden_master", "name": "Мастер ноши", "level": 8, "cost": 3, "req": ["carrier_unyielding"], "desc": "+20% опыта за переноску, −15% расход мотивации", "fx": {"exp_mult": 0.20, "carry_drain_mult": -0.15}},
-				{"id": "carrier_last_stand", "name": "Последний рубеж", "level": 9, "cost": 3, "req": ["carrier_burden_master"], "desc": "HP < 40%: +20% урона, +30% брони", "fx": {"low_hp_dmg_mult": 0.20, "armor": 2}},
+				{"id": "carrier_burden_master", "name": "Мастер ноши", "level": 8, "cost": 3, "req": ["carrier_unyielding"], "desc": "+20% опыта, −15% расхода мотивации при переноске", "fx": {"exp_mult": 0.20, "carry_drain_mult": -0.15}},
+				{"id": "carrier_last_stand", "name": "Последний рубеж", "level": 9, "cost": 3, "req": ["carrier_burden_master"], "desc": "HP < 50%: +20% урона; +2 брони", "fx": {"low_hp_dmg_mult": 0.20, "armor": 2}},
 			]},
 			{"id": "logistics", "name_ru": "Логистика", "nodes": [
 				{"id": "carrier_steady_pace", "name": "Ровный шаг", "level": 3, "cost": 1, "req": [], "desc": "−10% расхода мотивации при переноске", "fx": {"carry_drain_mult": -0.10}},
-				{"id": "carrier_mule", "name": "Вьючный", "level": 4, "cost": 1, "req": ["carrier_steady_pace"], "desc": "+25% восстановления мотивации от еды/барабана", "fx": {"carry_recover_mult": 0.25}},
+				{"id": "carrier_mule", "name": "Вьючный", "level": 4, "cost": 1, "req": ["carrier_steady_pace"], "desc": "+25% восстановления мотивации от барабана", "fx": {"carry_recover_mult": 0.25}},
 				{"id": "carrier_iron_will", "name": "Железная воля", "level": 5, "cost": 2, "req": ["carrier_mule"], "desc": "Мотивация не падает ниже 15 при переноске", "fx": {"carry_motivation_floor": 15.0}},
 			]},
 			{"id": "mastery", "name_ru": "Мастерство", "nodes": [
@@ -55,18 +55,18 @@ const TREES := {
 			{"id": "strength", "name_ru": "Сила", "nodes": [
 				{"id": "warrior_fierce", "name": "Свирепый", "level": 2, "cost": 1, "req": [], "desc": "+15% урона в ближнем бою", "fx": {"dmg_mult": 0.15}},
 				{"id": "warrior_reckless", "name": "Безрассудный", "level": 4, "cost": 2, "req": ["warrior_fierce"], "desc": "+25% урона, +10% получаемого урона", "fx": {"dmg_mult": 0.25, "dmg_taken_mult": 0.10}},
-				{"id": "warrior_cleave", "name": "Рассечение", "level": 6, "cost": 2, "req": ["warrior_reckless"], "desc": "Атаки задевают врагов в 30 px (50% урона)", "fx": {"cleave": 0.50, "cleave_radius": 30.0}},
+				{"id": "warrior_cleave", "name": "Рассечение", "level": 6, "cost": 2, "req": ["warrior_reckless"], "desc": "Атаки по монстрам задевают врагов в 30 px (50% урона)", "fx": {"cleave": 0.50, "cleave_radius": 30.0}},
 				{"id": "warrior_bloodthirst", "name": "Кровожадность", "level": 8, "cost": 3, "req": ["warrior_cleave"], "desc": "+5% урона за убийство (до +30%, сброс 10 с)", "fx": {"bloodthirst": 1.0}},
 			]},
 			{"id": "defense", "name_ru": "Защита", "nodes": [
 				{"id": "warrior_tough", "name": "Крепкий", "level": 2, "cost": 1, "req": [], "desc": "+15 HP, +1 броня", "fx": {"hp_flat": 15.0, "armor": 1}},
 				{"id": "warrior_steadfast", "name": "Стойкий", "level": 4, "cost": 2, "req": ["warrior_tough"], "desc": "−15% урона при HP > 60%", "fx": {"high_hp_dr": 0.15}},
 				{"id": "warrior_retaliate", "name": "Возмездие", "level": 6, "cost": 2, "req": ["warrior_steadfast"], "desc": "+20% урона при HP < 50%", "fx": {"low_hp_dmg_mult": 0.20}},
-				{"id": "warrior_unbreakable", "name": "Несокрушимый", "level": 8, "cost": 3, "req": ["warrior_retaliate"], "desc": "HP < 30%: +40% брони, +20% урона, не убегает", "fx": {"low_hp_dmg_mult": 0.20, "low_hp_dr": 0.20, "no_flee_low": 1.0}},
+				{"id": "warrior_unbreakable", "name": "Несокрушимый", "level": 8, "cost": 3, "req": ["warrior_retaliate"], "desc": "HP < 50%: +20% урона; HP < 40%: −20% получаемого урона; HP < 30%: не убегает", "fx": {"low_hp_dmg_mult": 0.20, "low_hp_dr": 0.20, "no_flee_low": 1.0}},
 			]},
 			{"id": "tactics", "name_ru": "Тактика", "nodes": [
-				{"id": "warrior_intimidate", "name": "Устрашение", "level": 5, "cost": 2, "req": ["warrior_fierce", "warrior_tough"], "desc": "−10% урона по вам от врагов рядом (радиус 80 px)", "fx": {"dmg_taken_mult": -0.10}},
-				{"id": "warrior_intercept", "name": "Перехват", "level": 7, "cost": 2, "req": ["warrior_intimidate"], "desc": "+20% урона по врагам у короля", "fx": {"defend_dmg_mult": 0.20}},
+				{"id": "warrior_intimidate", "name": "Устрашение", "level": 5, "cost": 2, "req": ["warrior_fierce", "warrior_tough"], "desc": "−10% получаемого урона", "fx": {"dmg_taken_mult": -0.10}},
+				{"id": "warrior_intercept", "name": "Перехват", "level": 7, "cost": 2, "req": ["warrior_intimidate"], "desc": "+20% урона по врагам, которые нацелились на короля", "fx": {"defend_dmg_mult": 0.20}},
 			]},
 			{"id": "mastery", "name_ru": "Мастерство", "nodes": [
 				{"id": "warrior_warlord", "name": "Закалённый рубака", "level": 10, "cost": 3, "req": ["warrior_cleave", "warrior_retaliate"], "desc": "+12% урона, +10% HP, +1 броня", "fx": {"dmg_mult": 0.12, "hp_mult": 0.10, "armor": 1}},
@@ -86,11 +86,11 @@ const TREES := {
 			]},
 			{"id": "mobility", "name_ru": "Мобильность", "nodes": [
 				{"id": "gatherer_nimble", "name": "Ловкий", "level": 2, "cost": 1, "req": [], "desc": "+15% скорости", "fx": {"speed_mult": 0.15}},
-				{"id": "gatherer_scout", "name": "Разведчик", "level": 4, "cost": 2, "req": ["gatherer_nimble"], "desc": "+20% скорости, +25% опыта за разведку", "fx": {"speed_mult": 0.20, "exp_mult": 0.10}},
+				{"id": "gatherer_scout", "name": "Разведчик", "level": 4, "cost": 2, "req": ["gatherer_nimble"], "desc": "+20% скорости, +10% опыта", "fx": {"speed_mult": 0.20, "exp_mult": 0.10}},
 				{"id": "gatherer_pathfinder", "name": "Следопыт", "level": 6, "cost": 2, "req": ["gatherer_scout"], "desc": "+30% скорости, −20% урона при побеге", "fx": {"speed_mult": 0.30, "flee_dr": 0.20}},
 			]},
 			{"id": "defense", "name_ru": "Защита", "nodes": [
-				{"id": "gatherer_self_reliant", "name": "Самостоятельный", "level": 5, "cost": 2, "req": ["gatherer_keen_eye", "gatherer_nimble"], "desc": "+20 HP, +1 броня, +15% регенерации", "fx": {"hp_flat": 20.0, "armor": 1, "regen_mult": 0.15}},
+				{"id": "gatherer_self_reliant", "name": "Самостоятельный", "level": 5, "cost": 2, "req": ["gatherer_keen_eye", "gatherer_nimble"], "desc": "+20 HP, +1 броня, +15% внебоевой регенерации", "fx": {"hp_flat": 20.0, "armor": 1, "regen_mult": 0.15}},
 				{"id": "gatherer_evasive", "name": "Увертливый", "level": 7, "cost": 2, "req": ["gatherer_self_reliant"], "desc": "+25% шанс уклонения от атаки", "fx": {"dodge_chance": 0.25}},
 				{"id": "gatherer_resourceful", "name": "Находчивый", "level": 9, "cost": 3, "req": ["gatherer_treasure_sense", "gatherer_pathfinder", "gatherer_evasive"], "desc": "+40% золота, +30% скорости, +2 брони", "fx": {"gather_gold_mult": 0.40, "speed_mult": 0.30, "armor": 2}},
 			]},
@@ -114,11 +114,11 @@ const TREES := {
 			{"id": "mobility", "name_ru": "Мобильность", "nodes": [
 				{"id": "archer_mobile", "name": "Мобильный", "level": 2, "cost": 1, "req": [], "desc": "+15% скорости", "fx": {"speed_mult": 0.15}},
 				{"id": "archer_kiting", "name": "Кайтинг", "level": 4, "cost": 2, "req": ["archer_mobile"], "desc": "+20% скорости при HP > 50%", "fx": {"speed_mult": 0.20}},
-				{"id": "archer_disengage", "name": "Отход", "level": 6, "cost": 2, "req": ["archer_kiting"], "desc": "+15% скорости, +20% урона при отступлении", "fx": {"speed_mult": 0.15, "low_hp_dmg_mult": 0.20}},
+				{"id": "archer_disengage", "name": "Отход", "level": 6, "cost": 2, "req": ["archer_kiting"], "desc": "+15% скорости, +20% урона при HP < 50%", "fx": {"speed_mult": 0.15, "low_hp_dmg_mult": 0.20}},
 			]},
 			{"id": "support", "name_ru": "Поддержка", "nodes": [
 				{"id": "archer_covering_fire", "name": "Прикрывающий огонь", "level": 5, "cost": 2, "req": ["archer_precise", "archer_mobile"], "desc": "+15% урона", "fx": {"dmg_mult": 0.15}},
-				{"id": "archer_suppressive", "name": "Подавляющий огонь", "level": 7, "cost": 2, "req": ["archer_covering_fire"], "desc": "−15% скорости атаки врагам рядом (радим 100 px)", "fx": {"dmg_mult": 0.10}},
+				{"id": "archer_suppressive", "name": "Подавляющий огонь", "level": 7, "cost": 2, "req": ["archer_covering_fire"], "desc": "+10% урона", "fx": {"dmg_mult": 0.10}},
 			]},
 			{"id": "mastery", "name_ru": "Мастерство", "nodes": [
 				{"id": "archer_deadly", "name": "Смертоносный", "level": 10, "cost": 3, "req": ["archer_marksmanship"], "desc": "+15% урона, +10% шанс крита, +10 HP, +1 броня", "fx": {"dmg_mult": 0.15, "crit_chance": 0.10, "hp_flat": 10.0, "armor": 1}},
@@ -140,11 +140,11 @@ const TREES := {
 			{"id": "survival", "name_ru": "Выживаемость", "nodes": [
 				{"id": "drummer_hardy", "name": "Крепкий", "level": 2, "cost": 1, "req": [], "desc": "+15 HP, +1 броня", "fx": {"hp_flat": 15.0, "armor": 1}},
 				{"id": "drummer_resilient", "name": "Живучий", "level": 4, "cost": 2, "req": ["drummer_hardy"], "desc": "+20% регенерации, −10% урона", "fx": {"regen_mult": 0.20, "dmg_taken_mult": -0.10}},
-				{"id": "drummer_last_stand", "name": "Последний бой", "level": 6, "cost": 2, "req": ["drummer_resilient"], "desc": "HP < 30%: +50% радиуса, +30% силы ауры, не убегает", "fx": {"aura_radius_mult": 0.50, "aura_power_mult": 0.30, "no_flee_low": 1.0}},
+				{"id": "drummer_last_stand", "name": "Последний бой", "level": 6, "cost": 2, "req": ["drummer_resilient"], "desc": "+50% радиуса и +30% силы ауры; при HP < 30% не убегает", "fx": {"aura_radius_mult": 0.50, "aura_power_mult": 0.30, "no_flee_low": 1.0}},
 			]},
 			{"id": "team", "name_ru": "Команда", "nodes": [
-				{"id": "drummer_harmony", "name": "Гармония", "level": 5, "cost": 2, "req": ["drummer_inspiring", "drummer_hardy"], "desc": "+20% эффективности ауры", "fx": {"aura_power_mult": 0.20}},
-				{"id": "drummer_conductor", "name": "Дирижёр", "level": 7, "cost": 2, "req": ["drummer_harmony"], "desc": "+20% мотивации в ауре, +20% опыта союзникам", "fx": {"aura_motiv_mult": 0.20, "exp_mult": 0.10}},
+				{"id": "drummer_harmony", "name": "Гармония", "level": 5, "cost": 2, "req": ["drummer_inspiring", "drummer_hardy"], "desc": "+20% к восстановлению мотивации и обучению поддержке в ауре", "fx": {"aura_power_mult": 0.20}},
+				{"id": "drummer_conductor", "name": "Дирижёр", "level": 7, "cost": 2, "req": ["drummer_harmony"], "desc": "+20% восстановления мотивации в ауре, +10% опыта (себе)", "fx": {"aura_motiv_mult": 0.20, "exp_mult": 0.10}},
 			]},
 			{"id": "mastery", "name_ru": "Мастерство", "nodes": [
 				{"id": "drummer_thunder_rhythm", "name": "Громовой ритм", "level": 10, "cost": 3, "req": ["drummer_unstoppable_march"], "desc": "+20% силы ауры", "fx": {"aura_power_mult": 0.20}},

@@ -1,6 +1,7 @@
 extends Node2D
 
 class_name Camp
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 ## Стоянка короля: палатки лечения, кучи мусора и крысы лагеря (анти-AFK).
 ## Возникает при долгой неподвижности, разбирается при возобновлении пути.
@@ -22,16 +23,7 @@ const CONFIG := {
 	"max_rats_per_pile": 2,
 	"max_rats_total": 6,
 	"rat_level_cap": 2,
-	# P0: сторожевая башня (улучшение короля watchtower)
-	"watchtower_delay": 10.0,
-	"watchtower_dist": 130.0,
-	"watchtower_hp": 80,
-	"watchtower_damage": 4,
-	"watchtower_range": 280.0,
-	"watchtower_cooldown": 1.2,
 }
-
-const WatchtowerScript = preload("res://scripts/watchtower.gd")
 
 var camp_id: int = 1
 var world: Node = null
@@ -45,8 +37,6 @@ var tents: Array[Vector2] = []
 var piles: Array[Dictionary] = [] # {pos: Vector2, level: int, rats: int (computed)}
 var _heal_log_cd: float = 0.0
 var _rat_timer: float = 24.0
-var watchtower: Node2D = null
-var _watchtower_spawned: bool = false
 
 
 static func get_config_all() -> Dictionary:
@@ -143,7 +133,7 @@ func tick(delta: float) -> void:
 	_update_pile_levels()
 	_heal_goblins(delta)
 	_update_rats(delta)
-	_update_watchtower()
+	# Страж короны теперь всегда следует за королём (main.gd), стоянка его не создаёт.
 
 
 func _update_pile_levels() -> void:
@@ -255,94 +245,6 @@ func _update_rats(delta: float) -> void:
 	world.spawn_camp_rat(self, pile["pos"])
 
 
-func _update_watchtower() -> void:
-	if _watchtower_spawned:
-		return
-	if idle_time < float(CONFIG["watchtower_delay"]):
-		return
-	if world == null or not world.has_method("has_king_upgrade"):
-		return
-	if not bool(world.has_king_upgrade("watchtower")):
-		return
-	_spawn_watchtower()
-
-
-func _threat_direction() -> Vector2:
-	# Направление от якоря стоянки к ближайшей угрозе (приоритет hunts_king/raider).
-	var best_pos: Vector2 = Vector2.ZERO
-	var best_prio: bool = false
-	var best_d: float = INF
-	if world != null and world.has_method("get_enemies"):
-		for e: Variant in world.get_enemies():
-			if not is_instance_valid(e):
-				continue
-			if "alive" in e and not bool(e.alive):
-				continue
-			if "is_camp_vermin" in e and bool(e.is_camp_vermin):
-				continue
-			if "is_villager" in e and bool(e.is_villager):
-				continue
-			if "is_human_soldier" in e and bool(e.is_human_soldier):
-				continue
-			if "is_punitive" in e and bool(e.is_punitive):
-				continue
-			var d: float = anchor.distance_to((e as Node2D).global_position)
-			if d > 600.0:
-				continue
-			var prio: bool = false
-			if "hunts_king" in e and bool(e.hunts_king):
-				prio = true
-			if "role" in e and str(e.role) == "raider":
-				prio = true
-			if best_d == INF or (prio and not best_prio) or (prio == best_prio and d < best_d):
-				best_d = d
-				best_prio = prio
-				best_pos = (e as Node2D).global_position
-	if best_d < INF:
-		var dv: Vector2 = best_pos - anchor
-		if dv.length() > 1.0:
-			return dv.normalized()
-	# Запасной вариант: последний обидчик короля.
-	if world != null and ("king" in world) and world.king != null and is_instance_valid(world.king):
-		var k: Variant = world.king
-		if "last_attacker" in k and k.last_attacker != null and is_instance_valid(k.last_attacker):
-			var av: Vector2 = (k.last_attacker as Node2D).global_position - anchor
-			if av.length() > 1.0:
-				return av.normalized()
-	# Иначе — в сторону финиша карты (детерминированно).
-	if map != null and ("finish_cell" in map) and map.has_method("grid_to_world"):
-		var fv: Vector2 = map.grid_to_world(map.finish_cell) - anchor
-		if fv.length() > 1.0:
-			return fv.normalized()
-	return Vector2.RIGHT
-
-
-func _spawn_watchtower() -> void:
-	_watchtower_spawned = true
-	var dir: Vector2 = _threat_direction()
-	var pos: Vector2 = anchor + dir * float(CONFIG["watchtower_dist"])
-	if map != null and map.has_method("world_to_grid") and map.has_method("is_walkable"):
-		var cell: Vector2i = map.world_to_grid(pos)
-		if not map.is_walkable(cell):
-			cell = map.find_nearest_walkable(cell)
-		if cell.x != -1:
-			pos = map.grid_to_world(cell) + Vector2(float(map.tile_size) / 2.0, float(map.tile_size) / 2.0)
-	watchtower = WatchtowerScript.new()
-	watchtower.name = "Сторожевая башня"
-	watchtower.max_hp = int(CONFIG["watchtower_hp"])
-	watchtower.hp = watchtower.max_hp
-	watchtower.attack_damage = int(CONFIG["watchtower_damage"])
-	watchtower.attack_range = float(CONFIG["watchtower_range"])
-	watchtower.attack_cooldown = float(CONFIG["watchtower_cooldown"])
-	watchtower.setup(world, map, self, pos)
-	add_child(watchtower)
-	watchtower.position = pos - anchor
-	if world != null and world.has_method("inc_stat"):
-		world.inc_stat("watchtower_spawned")
-	_log_event("watchtower_spawned", {"camp_id": camp_id, "x": pos.x, "y": pos.y, "dir_x": dir.x, "dir_y": dir.y})
-	queue_redraw()
-
-
 func break_camp(reason: String) -> void:
 	if not active:
 		return
@@ -350,14 +252,6 @@ func break_camp(reason: String) -> void:
 	_log_event("camp_broken", {"camp_id": camp_id, "reason": reason, "idle_time": idle_time})
 	if world != null and world.has_method("inc_stat"):
 		world.inc_stat("camp_broken")
-	if watchtower != null and is_instance_valid(watchtower):
-		watchtower.on_camp_removed()
-		if watchtower.is_inside_tree():
-			watchtower.queue_free()
-		else:
-			watchtower.free()
-		_log_event("watchtower_removed", {"camp_id": camp_id, "reason": reason})
-	watchtower = null
 	# Крысы остаются бродячими одиночками, но сохраняют флаг анти-AFK (0 зол. / 1 опыт).
 	if world != null and world.has_method("get_enemies"):
 		for e: Variant in world.get_enemies():
@@ -382,6 +276,8 @@ const TENT_TEX := preload("res://assets/textures/props/camp_tent.png")
 const PILE_TEX := preload("res://assets/textures/props/camp_pile.png")
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	var dbg: bool = bool(world.debug_draw) if world != null and ("debug_draw" in world) else false
 	if dbg:
 		draw_arc(Vector2.ZERO, float(CONFIG["break_dist"]), 0, TAU, 48, Color(0.4, 0.9, 0.9, 0.14), 1.0)

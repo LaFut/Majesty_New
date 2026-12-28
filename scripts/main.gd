@@ -22,6 +22,7 @@ const GameEconomyScript = preload("res://scripts/game_economy.gd")
 const TelemetryLogScript = preload("res://scripts/telemetry_log.gd")
 const CampaignScript = preload("res://scripts/campaign.gd")
 const GameHudScript = preload("res://scripts/game_hud.gd")
+const NullHudScript = preload("res://scripts/null_hud.gd")
 const GameInputScript = preload("res://scripts/game_input.gd")
 const MeatDropsScript = preload("res://scripts/meat_drops.gd")
 const Mission = preload("res://scripts/mission.gd")
@@ -32,6 +33,7 @@ const EnemySpawner = preload("res://scripts/tactical/enemy_spawner.gd")
 const RegionLoader = preload("res://scripts/tactical/region_loader.gd")
 const TalentTreesScript = preload("res://scripts/talent_trees.gd")
 const EnemyCatalog = preload("res://scripts/enemy_catalog.gd")
+const MissionGoal = preload("res://scripts/campaign_definition.gd").Goal
 var mission: Mission
 var expedition = null
 var paused: bool = false
@@ -230,10 +232,13 @@ var king_upgrades := {
 	"royal_banner": {"name":"Королевское знамя", "cost":100, "desc":"Аура короля (260 px): +10% скорость и урон рядом", "prereq":["reinforced_straps","war_drum_skin"]},
 	"iron_frame": {"name":"Железный каркас", "cost":50, "desc":"-25% входящего урона королю", "prereq":["padded_litter"]},
 	"repair_kit": {"name":"Походный ремкомплект", "cost":55, "desc":"Король регенерирует под атакой (50% скорости)", "prereq":["iron_frame"]},
-	"watchtower": {"name":"Сторожевая башня", "cost":80, "desc":"Через 10 с на стоянке появляется башня-лучник (80 HP, 4 урона, 280 px)", "prereq":["iron_frame"]},
+	"watchtower": {"name":"Страж короны", "cost":80, "desc":"Страж-лучник всегда следует за королём (80 HP, 5 урона, 220 px, кд 1.1 с; возрождение 22 с)", "prereq":["iron_frame"]},
+	"guardian_plate": {"name":"Латы стража", "cost":60, "desc":"Страж: +20 HP, +1 броня, возрождение 22 → 15 с", "prereq":["watchtower"]},
+	"guardian_arrows": {"name":"Королевские стрелы", "cost":80, "desc":"Страж: +2 урона, +30 px дальности, кд ×0.85", "prereq":["watchtower"]},
 }
-var king_upgrades_order := ["padded_litter","royal_coin_purse","reinforced_straps","war_drum_skin","hearty_stew_pot","royal_banner","iron_frame","repair_kit","watchtower"]
+var king_upgrades_order := ["padded_litter","royal_coin_purse","reinforced_straps","war_drum_skin","hearty_stew_pot","royal_banner","iron_frame","repair_kit","watchtower","guardian_plate","guardian_arrows"]
 var owned_king_upgrades: Dictionary = {}
+var guardian: Node2D = null
 
 # Simple runtime stats for simulations/debug
 var sim_stats := {
@@ -337,6 +342,14 @@ var sim_stats := {
 	"watchtower_damage_dealt": 0,
 	"watchtower_destroyed": 0,
 	"watchtower_kills": 0,
+	"guardian_spawned": 0,
+	"guardian_respawned": 0,
+	"guardian_shots": 0,
+	"guardian_damage_dealt": 0,
+	"guardian_kills": 0,
+	"guardian_destroyed": 0,
+	"guardian_damage_taken": 0,
+	"guardian_teleported": 0,
 	# M1+A: мясо с убитых и аппетит по уровню
 	"meat_dropped": 0,
 	"meat_eaten": 0,
@@ -400,6 +413,13 @@ const LIVE_CHECKPOINT_INTERVAL := 15.0
 const LIVE_SAMPLE_INTERVAL := 1.0
 const LIVE_MIN_SECONDS := 2.0
 var run_source: String = "manual" # "manual" — живая игра, "sim" — headless-симуляции/тесты
+# Headless data-only режим (симуляторы, бот): пропускает HUD, текстуры, float-тексты и [GK]-логи.
+# Включается явно из tests/{sim_stats,bot_autoplay,blind_batch}.gd до add_child(main).
+var headless_data_only: bool = false
+var verbose_logs: bool = false
+# Стабильный возрастающий id гоблина для геймплейных смещений/тай-брейков
+# (не зависит от instance_id и порядка создания презентационных узлов).
+var next_goblin_serial: int = 0
 var live_runs_dir: String = LIVE_RUNS_DIR
 var _live_session_id: String = ""
 var _live_started_at: String = ""
@@ -645,6 +665,7 @@ func get_ai_config() -> Dictionary:
 	}
 
 func _ready() -> void:
+	RunMetrics.data_only = headless_data_only
 	if DisplayServer.get_name() == "headless" and is_inside_tree():
 		# Безоконный режим Godot создаёт квадратный вьюпорт 64×64; для тестов,
 		# ботов и симуляций фиксируем базовую видимую область 1280×720.
@@ -666,9 +687,9 @@ func _ready() -> void:
 		mission.start(self)
 	var exp_mode: String = ""
 	if mission != null:
-		if int(mission.goal) == 4: # Goal.PORTAL
+		if int(mission.goal) == int(MissionGoal.PORTAL):
 			exp_mode = "portal"
-		elif int(mission.goal) == 5: # Goal.RITUAL
+		elif int(mission.goal) == int(MissionGoal.RITUAL):
 			exp_mode = "ritual"
 	else:
 		if objective_mode == "expedition":
@@ -682,7 +703,7 @@ func _ready() -> void:
 		expedition.setup(self, exp_mode)
 		if mission != null:
 			mission.expedition = expedition
-			if int(mission.goal) == 5:
+			if int(mission.goal) == int(MissionGoal.RITUAL):
 				mission.destination = expedition.ritual_pos
 				mission.marker = "Обряд"
 			else:
@@ -728,7 +749,10 @@ func _setup_king() -> void:
 	king.set_map(map)
 
 func _setup_hud() -> void:
-	hud = GameHudScript.new()
+	if headless_data_only:
+		hud = NullHudScript.new()
+	else:
+		hud = GameHudScript.new()
 	add_child(hud)
 	hud.setup(self)
 	_init_stim_cooldowns()
@@ -753,6 +777,8 @@ func _spawn_goblin(type: Goblin.GoblinType, pos: Vector2) -> void:
 	add_child(g)
 	g.global_position = pos
 	g.setup(map, king, self)
+	g.stable_id = next_goblin_serial
+	next_goblin_serial += 1
 	g.goblin_name = _take_goblin_name()
 	# At start goblins are maximally motivated to carry
 	g.carry_motivation = 100.0
@@ -767,6 +793,8 @@ func _spawn_goblin_from_snapshot(snap: Dictionary, pos: Vector2) -> Goblin:
 	add_child(g)
 	g.global_position = pos
 	g.setup(map, king, self)
+	g.stable_id = next_goblin_serial
+	next_goblin_serial += 1
 	g.apply_snapshot(snap)
 	if not used_goblin_names.has(g.goblin_name):
 		used_goblin_names.append(g.goblin_name)
@@ -1460,8 +1488,10 @@ func _clear_goblins() -> void:
 				g.alive = false
 			g.queue_free()
 	goblins.clear()
+	next_goblin_serial = 0
 
 func _clear_enemies() -> void:
+	_despawn_guardian()
 	for e: Variant in enemies:
 		if is_instance_valid(e):
 			if "alive" in e:
@@ -2723,6 +2753,7 @@ func on_enemy_died(e: Node, killer: Node = null) -> void:
 	sim_stats["enemy_died"] = int(sim_stats.get("enemy_died",0)) + 1
 	if killer != null and is_instance_valid(killer) and ("is_watchtower" in killer) and bool(killer.is_watchtower):
 		inc_stat("watchtower_kills")
+		inc_stat("guardian_kills")
 	var death_type: int = -1
 	var death_pos: Vector2 = Vector2.ZERO
 	if e != null and is_instance_valid(e):
@@ -3079,7 +3110,49 @@ func _apply_king_upgrade(id: String) -> void:
 		"repair_kit":
 			pass # handled in king_stretcher._process
 		"watchtower":
-			pass # handled in camp.gd
+			_spawn_guardian()
+		"guardian_plate":
+			if guardian != null and is_instance_valid(guardian):
+				guardian.max_hp += 20
+				guardian.hp += 20
+				guardian.armor += 1
+				guardian.respawn_time = 15.0
+		"guardian_arrows":
+			if guardian != null and is_instance_valid(guardian):
+				guardian.attack_damage += 2
+				guardian.attack_range += 30.0
+				guardian.attack_cooldown *= 0.85
+
+func get_guardian() -> Node2D:
+	if guardian != null and is_instance_valid(guardian) and bool(guardian.alive):
+		return guardian
+	return null
+
+func _spawn_guardian() -> void:
+	if guardian != null and is_instance_valid(guardian):
+		return
+	var WatchtowerScript = load("res://scripts/watchtower.gd")
+	var g: Node2D = WatchtowerScript.new()
+	g.name = "Страж"
+	var pos: Vector2 = king.global_position + Vector2(-64, 24) if king != null and is_instance_valid(king) else Vector2.ZERO
+	if map != null and map.has_method("world_to_grid") and map.has_method("is_walkable"):
+		var cell: Vector2i = map.world_to_grid(pos)
+		if not map.is_walkable(cell):
+			cell = map.find_nearest_walkable(cell)
+		if cell.x != -1:
+			pos = map.grid_to_world(cell) + Vector2(float(tile_size) / 2.0, float(tile_size) / 2.0)
+	g.global_position = pos
+	add_child(g)
+	g.setup(self, map, null, pos)
+	guardian = g
+	inc_stat("guardian_spawned")
+	inc_stat("watchtower_spawned")
+	record_world_event("guardian_spawned", {"x": pos.x, "y": pos.y, "hp": int(g.max_hp)})
+
+func _despawn_guardian() -> void:
+	if guardian != null and is_instance_valid(guardian):
+		guardian.queue_free()
+	guardian = null
 
 func has_king_upgrade(id: String) -> bool:
 	return owned_king_upgrades.has(id)
@@ -3233,6 +3306,8 @@ func spawn_damage_number(pos: Vector2, amount: int, color: Color = Color(1,0.4,0
 	spawn_float_text(pos + Vector2(randf_range(-10, 10), -20), "-%d" % amount, color)
 
 func _log(msg: String) -> void:
+	if headless_data_only and not verbose_logs:
+		return
 	print("[GK] " + msg)
 
 func log_event(msg: String) -> void:
@@ -3242,6 +3317,8 @@ func inc_stat(name: String, v: int = 1) -> void:
 	sim_stats[name] = int(sim_stats.get(name, 0)) + v
 
 func spawn_float_text(pos: Vector2, text: String, color: Color = Color(1,1,1)) -> void:
+	if headless_data_only:
+		return
 	var label := Label.new()
 	label.text = text
 	label.position = pos

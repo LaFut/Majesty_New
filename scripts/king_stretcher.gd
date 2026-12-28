@@ -4,6 +4,7 @@ extends Node2D
 ## Carriers are real goblins that occupy handle slots.
 
 class_name KingStretcher
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 const SpriteStorage = preload("res://scripts/sprite_storage.gd")
 const NavigationScript = preload("res://scripts/navigation.gd")
@@ -349,6 +350,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	# Draw target marker and path
 	if has_target:
 		var local_target := to_local(target_position)

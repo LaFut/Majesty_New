@@ -8,10 +8,10 @@ function esc(s) { return String(s ?? '').replaceAll('&','&amp;').replaceAll('<',
 function num(v, d=0) { const n = Number(v); return Number.isFinite(n) ? n.toFixed(d) : '0'; }
 
 const ACTION_RU = {
-  wander:'Бродит',carry:'Идёт к носилкам',carry_attach:'Взялся за носилки',detach:'Бросил носилки',attack:'Атакует',attack_hit:'Попадание',no_attack:'Не атакует',flee:'Бежит',heal:'Лечится/отходит',eat_food:'Идёт за едой',gold:'Идёт за золотом',stone:'Ищет камни',pickup_gold:'Подобрал золото',explore:'Идёт к флагу',claim_explore:'Забрал награду',rally:'К барабану',drummer:'Барабанит',defend_king:'Защищает короля',attack_lair:'Атакует логово',lair_hit:'Удар по логову',raid_village:'Идёт грабить деревню',loot:'Грабит деревню',loot_abort:'Бросил грабёж',defend_self:'Отбивается от угрозы',attack_rejected:'Атака отклонена',attack_lair_rejected:'Штурм логова отклонён',camp_tent_heal:'Лечится в палатке',path_fail:'Нет пути',stuck:'Застрял',damage_taken:'Получил урон',dead:'Погиб',escort:'Сопровождает короля',seek_ally:'Идёт к союзнику',follow_warrior:'Следует за воином',follow_pack:'Держится стаи'
+  wander:'Бродит',carry:'Идёт к носилкам',carry_attach:'Взялся за носилки',detach:'Бросил носилки',attack:'Атакует',attack_hit:'Попадание',no_attack:'Не атакует',flee:'Бежит',heal:'Лечится/отходит',eat_food:'Идёт за едой',gold:'Идёт за золотом',stone:'Ищет камни',pickup_gold:'Подобрал золото',explore:'Идёт к флагу',claim_explore:'Забрал награду',rally:'К барабану',drummer:'Барабанит',defend_king:'Защищает короля',attack_lair:'Атакует логово',lair_hit:'Удар по логову',raid_village:'Идёт грабить деревню',loot:'Грабит деревню',loot_abort:'Бросил грабёж',defend_self:'Отбивается от угрозы',attack_rejected:'Атака отклонена',attack_lair_rejected:'Штурм логова отклонён',camp_tent_heal:'Лечится в палатке',path_fail:'Нет пути',stuck:'Застрял',damage_taken:'Получил урон',dead:'Погиб',escort:'Сопровождает короля',seek_ally:'Идёт к союзнику',follow_warrior:'Следует за воином',follow_pack:'Держится стаи',collect_flag:'Идёт к флагу сбора',collect_key:'Идёт за ключом',rescue_cage:'Освобождает пленника'
 };
 const REASON_RU = {
-  default:'обычное блуждание',carry_target:'есть цель переноски',at_stretcher:'дошёл до носилок',no_target:'нет цели',no_motivation:'нет мотивации',defend_king:'король под угрозой',attack_plan:'выгодная цель',no_target_ratio:'нет выгодной цели',too_risky_ratio:'слишком рискованно',out_of_range:'вне радиуса',plan_rejected:'план отклонён',gather_stone:'нужны камни',village_bounty:'метка грабежа деревни',greedy_raid:'жадность: можно пограбить',village_loot_start:'начал грабить',village_loot:'добыча из деревни',villager_interrupt:'жители помешали',target_lost:'цель грабежа потеряна',food_or_motivation:'еда/мотивация',gold_nearby:'видит золото',explore_reward:'видит флаг',reward_taken:'награда получена',gold_taken:'золото подобрано',gold_lure_taken:'приманка золота (без дохода)',empty_path:'путь не найден',unreachable:'цель недостижима',no_progress:'нет прогресса',melee_hit:'удар',throw_hit:'бросок камня',hit:'получил удар',killed:'погиб',state_transition:'смена состояния',lair_bounty:'награда за логово',defend_lair:'защита логова',lair_destroyed:'логова разрушено',camp_heal:'рядом палатка стоянки',under_attack:'под атакой — переключился на угрозу',low_hp_or_burst_or_morale:'мало HP / сильный урон / упала мораль',danger:'рядом опасность',attack_rejected:'атака отклонена',attack_lair_rejected:'штурм логова отклонён',king_moving:'король движется',archer_seek_shield:'лучнику нужна защита',drum_support:'подбадривает воина',pack_follow:'держится вместе с группой'
+  default:'обычное блуждание',carry_target:'есть цель переноски',at_stretcher:'дошёл до носилок',no_target:'нет цели',no_motivation:'нет мотивации',defend_king:'король под угрозой',attack_plan:'выгодная цель',no_target_ratio:'нет выгодной цели',too_risky_ratio:'слишком рискованно',out_of_range:'вне радиуса',plan_rejected:'план отклонён',gather_stone:'нужны камни',village_bounty:'метка грабежа деревни',greedy_raid:'жадность: можно пограбить',village_loot_start:'начал грабить',village_loot:'добыча из деревни',villager_interrupt:'жители помешали',target_lost:'цель грабежа потеряна',food_or_motivation:'еда/мотивация',gold_nearby:'видит золото',explore_reward:'видит флаг',reward_taken:'награда получена',gold_taken:'золото подобрано',gold_lure_taken:'приманка золота (без дохода)',empty_path:'путь не найден',unreachable:'цель недостижима',no_progress:'нет прогресса',melee_hit:'удар',throw_hit:'бросок камня',hit:'получил удар',killed:'погиб',state_transition:'смена состояния',lair_bounty:'награда за логово',defend_lair:'защита логова',lair_destroyed:'логова разрушено',camp_heal:'рядом палатка стоянки',under_attack:'под атакой — переключился на угрозу',low_hp_or_burst_or_morale:'мало HP / сильный урон / упала мораль',danger:'рядом опасность',attack_rejected:'атака отклонена',attack_lair_rejected:'штурм логова отклонён',king_moving:'король движется',archer_seek_shield:'лучнику нужна защита',drum_support:'подбадривает воина',pack_follow:'держится вместе с группой',collection_flag:'флаг сбора',flag_dangerous:'флаг в опасном месте',flag_unsafe_self:'опасно идти к флагу',flag_muster:'сбор у флага',drum_rally:'сбор у барабана',expedition_key:'ключ экспедиции',expedition_cage:'клетка экспедиции',path_fail_recovery:'восстановление после потери пути',rally:'идёт к барабану',flag_unsafe_goal:'цель сбора опасна',no_safe_route:'нет безопасного пути к флагу',arrive_unsafe_or_lost:'сбор прерван опасностью',flag_unsafe_start:'старт к флагу опасен',flag_not_free:'занят переноской или боем',stones_taken:'камни подобраны'
 };
 function ruAction(a){ return ACTION_RU[a] || a || ''; }
 function ruReason(r){ return REASON_RU[r] || r || ''; }
@@ -33,6 +33,8 @@ const POLICY_LEAF_RU = {
   flee: 'Бежать', attack: 'Атаковать', defend_king: 'Защищать короля',
   carry: 'Нести носилки', attack_lair: 'Штурм логова', raid_village: 'Грабить деревню', eat_food: 'Идти за едой',
   gold: 'Идти за золотом', explore: 'К флагу разведки', stone: 'Искать камни',
+  collect_flag: 'К флагу сбора', rally: 'К барабану',
+  collect_key: 'К ключу экспедиции', rescue_cage: 'Освободить пленника',
   wander: 'Бродить', escort: 'Сопровождать короля', seek_ally: 'Идти к союзнику',
   follow_warrior: 'Следовать за воином', follow_pack: 'Держаться стаи'
 };
@@ -40,6 +42,8 @@ const POLICY_LEAF_CLASS = {
   flee: 'pleaf-flee', attack: 'pleaf-attack', defend_king: 'pleaf-defend',
   carry: 'pleaf-carry', attack_lair: 'pleaf-siege', raid_village: 'pleaf-attack', eat_food: 'pleaf-food',
   gold: 'pleaf-gold', explore: 'pleaf-explore', stone: 'pleaf-stone', wander: 'pleaf-wander',
+  collect_flag: 'pleaf-explore', rally: 'pleaf-defend',
+  collect_key: 'pleaf-explore', rescue_cage: 'pleaf-explore',
   escort: 'pleaf-defend', seek_ally: 'pleaf-explore', follow_warrior: 'pleaf-defend', follow_pack: 'pleaf-explore'
 };
 const POLICY_NODE_TYPES = {
@@ -49,13 +53,13 @@ const POLICY_NODE_TYPES = {
   needs: { label: 'Потребности', cls: 'ptype-needs' }
 };
 const POLICY_TREE = {
-  id: 'safety_hp30', type: 'safety', cond: 'hp_ratio < 0.30',
-  yes: { leaf: 'flee', path: 'hp<0.30 → flee' },
+  id: 'safety_hp30', type: 'safety', cond: 'hp_ratio < 0.25',
+  yes: { leaf: 'flee', path: 'hp<0.25 → flee' },
   no: {
     id: 'safety_hp50', type: 'safety', cond: 'hp_ratio < 0.50 & enemy < 120',
     yes: {
-      id: 'safety_hp50_support', type: 'safety', cond: 'allies ≥ 2 & ratio ≥ 0.8',
-      yes: { leaf: 'attack', path: 'hp<0.50 & enemy<120 & allies>=2 & ratio>=0.8 → attack' },
+      id: 'safety_hp50_support', type: 'safety', cond: 'allies ≥ 2 & attack_plan_ok & ratio ≥ required',
+      yes: { leaf: 'attack', path: 'hp<0.50 & enemy<120 & allies>=2 & ratio>=required → attack' },
       no: { leaf: 'flee', path: 'hp<0.50 & enemy<120 & no support → flee' }
     },
     no: {
@@ -88,6 +92,10 @@ const POLICY_TREE = {
                   { leaf: 'gold', path: 'needs → gold' },
                   { leaf: 'explore', path: 'needs → explore' },
                   { leaf: 'stone', path: 'needs → stone' },
+                  { leaf: 'collect_flag', path: 'needs → collect_flag' },
+                  { leaf: 'rally', path: 'needs → rally' },
+                  { leaf: 'collect_key', path: 'needs → collect_key' },
+                  { leaf: 'rescue_cage', path: 'needs → rescue_cage' },
                   { leaf: 'wander', path: 'needs → wander' }
                 ]
               }

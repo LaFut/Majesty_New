@@ -1,6 +1,7 @@
 extends Node2D
 
 class_name PoiMarker
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 @export var poi_type: String = "rat_nest" # rat_nest, brute_den, bandit_camp
 
@@ -12,6 +13,8 @@ const LAIR_TEXTURES := {
 }
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	if LAIR_TEXTURES.has(poi_type):
 		var tex: Texture2D = LAIR_TEXTURES[poi_type]
 		if tex != null:

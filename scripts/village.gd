@@ -4,6 +4,7 @@ extends Node2D
 ## она восстанавливается. НЕ Enemy и НЕ Lair; AStarGrid2D не меняет.
 
 class_name Village
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 enum VillageState { WORKING, ALERT, MUSTER, FIGHTING, ROUT, LOOTED, RECOVERING }
 
@@ -643,6 +644,8 @@ func tick(delta: float) -> void:
 # ---------------------------------------------------------------------------
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	var ts: float = 32.0
 	var x0: float = -5.0 * ts; var x1: float = 5.0 * ts
 	var y0: float = -4.0 * ts; var y1: float = 4.0 * ts

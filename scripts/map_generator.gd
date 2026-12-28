@@ -4,6 +4,7 @@ extends Node2D
 ## Provides grid/world conversion and AStarGrid2D pathfinding.
 
 class_name MapGenerator
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 signal map_generated
 
@@ -1971,6 +1972,8 @@ func _visible_chunk_rect() -> Rect2i:
 	return Rect2i(cx0, cy0, cx1 - cx0 + 1, cy1 - cy0 + 1)
 
 func _process(_delta: float) -> void:
+	if RunMetrics.data_only:
+		return
 	# При движении камеры перерисовываем карту только при смене набора видимых чанков.
 	var vr: Rect2i = _visible_chunk_rect()
 	if vr != _last_visible_chunks:
@@ -1978,6 +1981,8 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	# Карта статична: рисуем только видимые чанки из LRU-кэша (ленивая сборка 512×512).
 	var vis_rc: Rect2i = _visible_chunk_rect()
 	_last_visible_chunks = vis_rc

@@ -1,4 +1,5 @@
 extends Node2D
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 ## Цели похода-экспедиции (шаг 3): куски ключа → портал, пленники, обряд.
 ## Работает и как standalone-цель (Main.objective_mode), и как миссия Goal.PORTAL/Goal.RITUAL.
 ## Не меняет существующие enum StimulusType (WHIP==3) и инварианты отряда.
@@ -504,6 +505,8 @@ func progress_text() -> String:
 	return " • ".join(parts)
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	var gold := Color("ffd174")
 	var cyan := Color("7fe7ff")
 	var red := Color("ff6b5c")

@@ -1,6 +1,7 @@
 extends Node2D
 
 class_name Enemy
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 const SpriteStorage = preload("res://scripts/sprite_storage.gd")
 const NavigationScript = preload("res://scripts/navigation.gd")
@@ -107,9 +108,10 @@ func setup(_map: Node, _king: Node, _world: Node, home: Vector2 = Vector2.ZERO, 
 	life_substate = "idle_none"
 	_forage_target = null
 	_lod2_accum = 0.0
-	_sprite_tex = _load_sprite_texture()
-	if _sprite_tex != null:
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if not RunMetrics.data_only:
+		_sprite_tex = _load_sprite_texture()
+		if _sprite_tex != null:
+			texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_enter_state(_default_idle_state())
 
 func _enemy_sheet_id() -> String:
@@ -898,7 +900,7 @@ func _think() -> void:
 				pass
 		else:
 			# P0: внешне назначенная цель/тревога живёт по памяти, а не стирается первым _think().
-			var keep_memory: bool = _target_memory_timer > 0.0 and _target != null and is_instance_valid(_target)
+			var keep_memory: bool = _target_memory_timer > 0.0 and _target != null and is_instance_valid(_target) and (not ("alive" in _target) or bool(_target.alive)) and (not ("hp" in _target) or int(_target.hp) > 0)
 			var keep_search: bool = _target_memory_timer > 0.0 and state == EnemyState.ALERT
 			if not keep_memory and not keep_search:
 				_target = null
@@ -1111,10 +1113,19 @@ func _sense_target() -> Node2D:
 				return king
 			if best == null and not (neutral and not provoked):
 				best = king
+	# Страж короны: реальная цель, но с пониженным приоритетом (штраф 1.35 к дистанции).
+	if world != null and world.has_method("get_guardian"):
+		var guardian: Node2D = world.get_guardian()
+		if guardian != null and is_instance_valid(guardian) and bool(guardian.alive) and int(guardian.hp) > 0 and not (neutral and not provoked):
+			var dg: float = global_position.distance_to(guardian.global_position)
+			var penalty: float = 1.0 if _target == guardian else 1.35
+			if dg * penalty <= r and dg * penalty < best_d:
+				best = guardian
+				best_d = dg * penalty
 	return best
 
 func _chase_and_attack(delta: float) -> void:
-	if _target == null or not is_instance_valid(_target):
+	if _target == null or not is_instance_valid(_target) or ("alive" in _target and not bool(_target.alive)) or ("hp" in _target and int(_target.hp) <= 0):
 		_target = _sense_target()
 		if _target == null:
 			_enter_state(EnemyState.RETURN_HOME)
@@ -1403,6 +1414,8 @@ func _is_debug_draw() -> bool:
 	return false
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	var bob := sin(_bob_t * 5.0) * 1.0
 	var is_moving := path_index < path.size()
 	var is_alert := state in [EnemyState.ALERT, EnemyState.CHASE]

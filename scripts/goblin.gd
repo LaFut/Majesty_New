@@ -1,6 +1,7 @@
 extends Node2D
 
 class_name Goblin
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 const SpriteStorage = preload("res://scripts/sprite_storage.gd")
 const NavigationScript = preload("res://scripts/navigation.gd")
@@ -380,6 +381,8 @@ var _showoff_cd: float = 0.0
 var _last_logged_action: String = ""
 var policy_action: String = ""
 var policy_path: String = ""
+var policy_attack_plan_cache: Dictionary = {}
+var policy_lair_plan_cache: Dictionary = {}
 var _last_logged_reason: String = ""
 var _last_logged_score: float = 0.0
 var _last_logged_target: String = ""
@@ -405,6 +408,7 @@ const GOBLIN_SPRITE_COLS := 4
 const GOBLIN_SPRITE_ROWS := 8
 const GOBLIN_SPRITE_SCALE := 0.55
 var _sprite_tex: Texture2D = null
+var stable_id: int = 0
 var _facing_vec: Vector2 = Vector2(0, 1)
 
 # --- AI-анимации гоблинов (один ракурс; вверх/вниз без смены спрайта) ---
@@ -507,7 +511,17 @@ func setup(_map: Node, _king: Node, _world: Node) -> void:
 	_refresh_visuals()
 	_pick_wander_target()
 
+func _stable_uid() -> int:
+	return stable_id if stable_id > 0 else int(get_instance_id())
+
 func _refresh_visuals() -> void:
+	if RunMetrics.data_only:
+		_sprite_tex = null
+		_warrior_ai_ready = false
+		_warrior_ai_frames.clear()
+		_warrior_anim = "idle"
+		_warrior_anim_t = 0.0
+		return
 	_sprite_tex = _load_sprite_texture()
 	_warrior_ai_ready = false
 	_warrior_ai_frames.clear()
@@ -2002,16 +2016,47 @@ func _decide() -> void:
 			_flee_exit_cooldown = 8.0
 			_pick_wander_target(true)
 		return
+	# P1-A: policy tree оценивается до _should_flee(), чтобы policy-trace попадал и в штатный побег;
+	# сам побег остаётся за _should_flee() и правилами носильщика (без принудительного policy-возврата).
+	var policy_pref: String = ""
+	var policy_path_local: String = ""
+	var policy_result: Dictionary = {}
+	var policy_trace: Array = []
+	_decide_policy_action = ""
+	_decide_policy_confidence = 0.0
+	if _policy_tree_active():
+		policy_result = PolicyTree.evaluate(self)
+		policy_pref = str(policy_result.get("action", ""))
+		policy_path_local = str(policy_result.get("path", ""))
+		policy_trace = policy_result.get("trace", [])
+		_decide_policy_action = policy_pref
+		_decide_policy_confidence = float(policy_result.get("confidence", 0.0))
+		policy_action = policy_pref
+		policy_path = policy_path_local
+	else:
+		policy_action = ""
+		policy_path = ""
+	var flee_extra: Dictionary = {}
+	if policy_pref == "flee":
+		flee_extra = {
+			"policy_action": policy_pref,
+			"policy_path": policy_path_local,
+			"policy_weight": float(policy_result.get("weight", 0.0)),
+			"policy_confidence": float(policy_result.get("confidence", 0.0)),
+			"policy_reason": str(policy_result.get("reason", "")),
+			"policy_alternatives": policy_result.get("alternatives", []),
+			"policy_trace": policy_trace,
+		}
 	if _should_flee():
-		_start_flee()
+		_start_flee(flee_extra)
 		return
 	# SAFETY: носильщик держит носилки, пока HP выше 22% и король ещё может ехать.
 	if state == State.CARRYING and float(hp) / float(maxi(1, max_hp)) < 0.22:
-		_start_flee()
+		_start_flee(flee_extra)
 		return
 	if state == State.CARRYING and float(hp) / float(maxi(1, max_hp)) < 0.30 \
 			and (king == null or not is_instance_valid(king) or not king.can_move()):
-		_start_flee()
+		_start_flee(flee_extra)
 		return
 	# P0: пока идём к цели грабежа или уже грабим, держим намерение (не сбрасываем путь/таймер на каждом think).
 	if state == State.LOOTING or (state == State.MOVE_TO_TARGET and bool(get_meta("want_loot", false))):
@@ -2025,29 +2070,6 @@ func _decide() -> void:
 			return
 		_abort_loot(false)
 		return
-
-	var policy_pref: String = ""
-	var policy_path_local: String = ""
-	var policy_result: Dictionary = {}
-	var policy_trace: Array = []
-	_decide_policy_action = ""
-	_decide_policy_confidence = 0.0
-	if _policy_tree_active():
-		var pt: Dictionary = PolicyTree.evaluate(self)
-		policy_result = pt
-		policy_pref = str(pt.get("action", ""))
-		policy_path_local = str(pt.get("path", ""))
-		policy_trace = pt.get("trace", [])
-		_decide_policy_action = policy_pref
-		_decide_policy_confidence = float(pt.get("confidence", 0.0))
-		policy_action = policy_pref
-		policy_path = policy_path_local
-		if policy_pref == "flee" and state != State.FLEEING:
-			_start_flee()
-			return
-	else:
-		policy_action = ""
-		policy_path = ""
 
 	if state == State.CARRYING:
 		_current_choice = "carry"
@@ -2149,7 +2171,7 @@ func _decide() -> void:
 			state = State.WANDER
 			_pick_wander_target(true)
 		if _should_flee():
-			_start_flee()
+			_start_flee(flee_extra)
 			return
 		if "lair_id" in _attack_target and not ("enemy_type" in _attack_target):
 			# Атака логова держится, пока жива награда и план остаётся выгодным
@@ -2219,7 +2241,7 @@ func _decide() -> void:
 			_exit_flag_hold(FLAG_REVISIT_CD)
 			var foe_after: Node2D = _find_nearest_enemy()
 			if (foe_after != null and is_instance_valid(foe_after) and global_position.distance_to(foe_after.global_position) < 125.0) or float(hp) / float(maxi(1, max_hp)) < 0.35:
-				_start_flee()
+				_start_flee(flee_extra)
 				return
 
 	if state == State.MOVE_TO_TARGET and bool(get_meta("want_collect_flag", false)):
@@ -2279,7 +2301,11 @@ func _decide() -> void:
 	# --- Fight nearby enemy (group-aware) ---
 	var plan: Dictionary = {}
 	if _engage_lock_cd <= 0.0:
-		plan = _best_attack_plan(false)
+		# P2: при активном policy tree план уже посчитан в _build_context этого же кадра.
+		if policy_pref != "" and not policy_attack_plan_cache.is_empty():
+			plan = policy_attack_plan_cache
+		else:
+			plan = _best_attack_plan(false)
 		if plan.has("target") and plan["target"] != null and not plan.get("rejected", false):
 			var es: float = float(plan["score"])
 			# If this enemy has an open bounty, make it more tempting; bravado boosts showoff kills
@@ -2330,7 +2356,11 @@ func _decide() -> void:
 	var best_lair_plan: Dictionary = {}
 	var under_attack: bool = _under_attack_now()
 	if world != null and world.has_method("get_lairs") and _engage_lock_cd <= 0.0 and not under_attack:
-		best_lair_plan = _best_lair_attack_plan()
+		# P1-A: при активном policy tree план логова уже посчитан в _build_context.
+		if policy_pref != "" and not policy_lair_plan_cache.is_empty():
+			best_lair_plan = policy_lair_plan_cache
+		else:
+			best_lair_plan = _best_lair_attack_plan()
 		if best_lair_plan.has("target") and best_lair_plan["target"] != null and not best_lair_plan.get("rejected", false):
 			var ls: float = float(best_lair_plan["score"]) + _bounty_bonus_for_target(best_lair_plan["target"])
 			ls += float(drives.get("greed", 0.0)) * 0.10 + float(drives.get("bravado", 0.0)) * 0.10
@@ -2705,7 +2735,7 @@ func _start_carry() -> void:
 	state = State.MOVE_TO_TARGET
 	set_meta("want_carry", true)
 
-func _start_flee() -> void:
+func _start_flee(policy_extra: Dictionary = {}) -> void:
 	if not alive or hp <= 0:
 		return
 	if _flee_exit_cooldown > 0.0 and world != null and world.has_method("inc_stat"):
@@ -2721,7 +2751,10 @@ func _start_flee() -> void:
 	state = State.FLEEING
 	_log("FLEE hp=%d/%d morale=%.2f burst=%.1f" % [hp, max_hp, _morale, _burst_damage])
 	_stat("flee_started")
-	_record_decision("flee", "low_hp_or_burst_or_morale", 0.0, null, {"morale": _morale, "burst": _burst_damage, "hp": hp, "hp_max": max_hp})
+	var flee_extra: Dictionary = {"morale": _morale, "burst": _burst_damage, "hp": hp, "hp_max": max_hp}
+	for pk: Variant in policy_extra.keys():
+		flee_extra[pk] = policy_extra[pk]
+	_record_decision("flee", "low_hp_or_burst_or_morale", 0.0, null, flee_extra)
 	_attack_target = null
 	_flee_replan_needed = true
 	_flee_replan_cd = 0.0
@@ -2783,7 +2816,7 @@ func _king_in_danger() -> bool:
 	return e != null and is_instance_valid(e)
 
 func _king_guard_point() -> Vector2:
-	var idx: int = int(get_instance_id()) % 8
+	var idx: int = _stable_uid() % 8
 	var ang: float = TAU * float(idx) / 8.0
 	var p: Vector2 = king.global_position + Vector2(cos(ang), sin(ang)) * 42.0
 	if map != null and map.has_method("world_to_grid"):
@@ -2819,7 +2852,7 @@ func _should_escort_king() -> bool:
 	return true
 
 func _escort_offset() -> Vector2:
-	return ESCORT_OFFSETS[int(get_instance_id()) % ESCORT_OFFSETS.size()]
+	return ESCORT_OFFSETS[_stable_uid() % ESCORT_OFFSETS.size()]
 
 func _start_escort_king() -> void:
 	_cancel_roam()
@@ -3873,7 +3906,7 @@ func _build_safe_flag_path(final_pos: Vector2) -> PackedVector2Array:
 	return best
 
 func _flag_hold_spot(flag_pos: Vector2) -> Vector2:
-	var idx: int = int(abs(int(get_instance_id())) % 8)
+	var idx: int = int(abs(_stable_uid()) % 8)
 	var ang: float = TAU * float(idx) / 8.0
 	var cand: Vector2 = flag_pos + Vector2(cos(ang), sin(ang)) * FLAG_SPOT_RING_R
 	if _flag_point_walkable(cand):
@@ -4688,6 +4721,8 @@ func _is_debug_draw() -> bool:
 	return false
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	if not alive:
 		if _death_anim_active:
 			_draw_goblin_sprite(false, false, 0.0)

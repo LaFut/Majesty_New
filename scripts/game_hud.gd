@@ -1841,10 +1841,10 @@ func update_goblin_info() -> void:
 	var why_cands := ""
 	if main.debug_draw and "_last_candidates_summary" in g:
 		why_cands = str(g._last_candidates_summary)
-		for k in ["wander","carry","attack","attack_lair","gold","stone","explore","eat_food","rally","drummer"]:
+		for k in ["wander","carry","attack","attack_lair","attack_rejected","attack_lair_rejected","gold","stone","explore","eat_food","rally","drummer","collect_flag","collect_key","rescue_cage","raid_village","flee","defend_king","escort","seek_ally","follow_warrior","follow_pack"]:
 			why_cands = why_cands.replace(k + ":", _ru_action(k) + ":")
 		if why_cands.length() > 220: why_cands = why_cands.substr(0, 220) + "..."
-		for rkey: String in ["utility", "default", "carry_target", "at_stretcher", "no_target", "no_motivation", "defend_king", "attack_plan", "no_target_ratio", "too_risky_ratio", "out_of_range", "plan_rejected", "gather_stone", "village_bounty", "greedy_raid", "village_loot_start", "village_loot", "villager_interrupt", "target_lost", "food_or_motivation", "gold_nearby", "explore_reward", "reward_taken", "gold_taken", "lair_bounty", "defend_lair", "king_moving", "archer_seek_shield", "drum_support", "pack_follow"]:
+		for rkey: String in ["utility", "default", "carry_target", "at_stretcher", "no_target", "no_motivation", "defend_king", "attack_plan", "no_target_ratio", "too_risky_ratio", "out_of_range", "plan_rejected", "gather_stone", "village_bounty", "greedy_raid", "village_loot_start", "village_loot", "villager_interrupt", "target_lost", "food_or_motivation", "gold_nearby", "explore_reward", "reward_taken", "gold_taken", "lair_bounty", "defend_lair", "king_moving", "archer_seek_shield", "drum_support", "pack_follow", "collection_flag", "flag_muster", "flag_dangerous", "flag_unsafe_self", "flag_unsafe_goal", "no_safe_route", "arrive_unsafe_or_lost", "flag_unsafe_start", "flag_not_free", "stones_taken", "low_hp_or_burst_or_morale", "danger", "under_attack"]:
 			why_cands = why_cands.replace("(" + rkey + ")", "(" + _ru_reason(rkey) + ")")
 	var status_extra := ""
 	if "slow_timer" in g and float(g.slow_timer) > 0.0:

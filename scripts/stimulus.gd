@@ -1,6 +1,7 @@
 extends Node2D
 
 class_name Stimulus
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 # WHIP (id=3) сохранён для совместимости ввода/сейвов, но сейчас это «Флаг сбора» (collection flag).
 enum StimulusType { GOLD, FOOD, DRUM, WHIP, FLAG, BOUNTY, STONE, EXPLORE, VILLAGE_RAID }
@@ -173,6 +174,8 @@ func _draw_reward_text(f: Font, txt: String, col: Color, y: float) -> void:
 	draw_string(f, Vector2(-16, y), txt, HORIZONTAL_ALIGNMENT_CENTER, 32, 10, col)
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	var art_tex: Texture2D = _art_tex()
 	if art_tex != null:
 		_draw_art(art_tex)

@@ -3,6 +3,7 @@ extends Node2D
 ## собирается в ополчение и атакует. НЕ Enemy: в награды/счётчики монстров не входит.
 
 class_name Villager
+const RunMetrics = preload("res://scripts/run_metrics.gd")
 
 enum VillagerState { WORK, ALERT, MUSTER, FIGHT, FLEE, RETURN }
 
@@ -282,6 +283,8 @@ func _die(attacker: Node = null) -> void:
 	queue_free()
 
 func _draw() -> void:
+	if RunMetrics.data_only:
+		return
 	if not alive:
 		return
 	if _draw_art():
