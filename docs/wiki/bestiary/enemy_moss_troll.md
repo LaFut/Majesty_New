@@ -6,7 +6,7 @@
 
 `enemy_type`: `MOSS_TROLL` (индекс 17, existing)
 
-📄 **JSON монстра:** [enemy_moss_troll.json](../../../data/bestiary/monsters/enemy_moss_troll.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_sheet.png)
+📄 **JSON монстра:** [enemy_moss_troll.json](../../../data/bestiary/json/enemy_moss_troll.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_sheet.png)
 
 ## Ассет монстра
 
@@ -120,4 +120,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t6_3](../MonsterRosterPrompts.md#meadow_t6_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_moss_troll.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_moss_troll.json)

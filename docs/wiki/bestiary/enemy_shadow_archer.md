@@ -6,7 +6,7 @@
 
 `enemy_type`: `SHADOW_ARCHER` (индекс 13, existing)
 
-📄 **JSON монстра:** [enemy_shadow_archer.json](../../../data/bestiary/monsters/enemy_shadow_archer.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_sheet.png)
+📄 **JSON монстра:** [enemy_shadow_archer.json](../../../data/bestiary/json/enemy_shadow_archer.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_sheet.png)
 
 ## Ассет монстра
 
@@ -120,4 +120,4 @@
 См. также: [MonsterRosterPrompts.md#dark_forest_t4_3](../MonsterRosterPrompts.md#dark_forest_t4_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_shadow_archer.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_shadow_archer.json)

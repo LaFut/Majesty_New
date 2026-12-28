@@ -6,7 +6,7 @@
 
 `enemy_type`: `OGRE_FLAME` (индекс 15, existing)
 
-📄 **JSON монстра:** [enemy_ogre_flame.json](../../../data/bestiary/monsters/enemy_ogre_flame.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_sheet.png)
+📄 **JSON монстра:** [enemy_ogre_flame.json](../../../data/bestiary/json/enemy_ogre_flame.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_sheet.png)
 
 ## Ассет монстра
 
@@ -118,4 +118,4 @@
 См. также: [MonsterRosterPrompts.md#rocky_ridge_t5_1](../MonsterRosterPrompts.md#rocky_ridge_t5_1)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_ogre_flame.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_ogre_flame.json)

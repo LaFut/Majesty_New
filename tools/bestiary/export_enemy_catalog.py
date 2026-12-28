@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Генерация scripts/enemy_catalog.gd из data/bestiary/monsters/*.json (один источник правды)."""
+"""Генерация scripts/enemy_catalog.gd из data/bestiary/json/*.json (один источник правды)."""
 from __future__ import annotations
 import json
 from pathlib import Path
@@ -11,7 +11,7 @@ OUT = ROOT / "scripts" / "enemy_catalog.gd"
 
 def main() -> None:
     cards = []
-    for path in sorted((BESTIARY / "monsters").glob("*.json")):
+    for path in sorted((BESTIARY / "json").glob("*.json")):
         cards.append(json.loads(path.read_text(encoding="utf-8")))
     cards.sort(key=lambda c: c["enum_index"])
     rows = []

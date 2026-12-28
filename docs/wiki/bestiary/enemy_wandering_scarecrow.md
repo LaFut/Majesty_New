@@ -6,7 +6,7 @@
 
 `enemy_type`: `WANDERING_SCARECROW` (индекс 8, existing)
 
-📄 **JSON монстра:** [enemy_wandering_scarecrow.json](../../../data/bestiary/monsters/enemy_wandering_scarecrow.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_sheet.png)
+📄 **JSON монстра:** [enemy_wandering_scarecrow.json](../../../data/bestiary/json/enemy_wandering_scarecrow.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_sheet.png)
 
 ## Ассет монстра
 
@@ -120,4 +120,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t2_3](../MonsterRosterPrompts.md#meadow_t2_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_wandering_scarecrow.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_wandering_scarecrow.json)

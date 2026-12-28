@@ -6,7 +6,7 @@
 
 `enemy_type`: `MUD_ELEMENTAL` (индекс 14, existing)
 
-📄 **JSON монстра:** [enemy_mud_elemental.json](../../../data/bestiary/monsters/enemy_mud_elemental.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_sheet.png)
+📄 **JSON монстра:** [enemy_mud_elemental.json](../../../data/bestiary/json/enemy_mud_elemental.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_sheet.png)
 
 ## Ассет монстра
 
@@ -119,4 +119,4 @@ v1 — только логово/охрана POI (resident/defender/guard), н�
 См. также: [MonsterRosterPrompts.md#bog_t5_2](../MonsterRosterPrompts.md#bog_t5_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_mud_elemental.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_mud_elemental.json)

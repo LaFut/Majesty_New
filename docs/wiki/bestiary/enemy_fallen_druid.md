@@ -6,7 +6,7 @@
 
 `enemy_type`: `FALLEN_DRUID` (индекс 18, existing)
 
-📄 **JSON монстра:** [enemy_fallen_druid.json](../../../data/bestiary/monsters/enemy_fallen_druid.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_sheet.png)
+📄 **JSON монстра:** [enemy_fallen_druid.json](../../../data/bestiary/json/enemy_fallen_druid.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_sheet.png)
 
 ## Ассет монстра
 
@@ -120,4 +120,4 @@
 См. также: [MonsterRosterPrompts.md#dark_forest_t7_3](../MonsterRosterPrompts.md#dark_forest_t7_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_fallen_druid.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_fallen_druid.json)

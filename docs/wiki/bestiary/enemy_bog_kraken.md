@@ -6,7 +6,7 @@
 
 `enemy_type`: `BOG_KRAKEN` (индекс 23, existing)
 
-📄 **JSON монстра:** [enemy_bog_kraken.json](../../../data/bestiary/monsters/enemy_bog_kraken.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_sheet.png)
+📄 **JSON монстра:** [enemy_bog_kraken.json](../../../data/bestiary/json/enemy_bog_kraken.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_sheet.png)
 
 ## Ассет монстра
 
@@ -121,4 +121,4 @@
 См. также: [MonsterRosterPrompts.md#bog_t10_2](../MonsterRosterPrompts.md#bog_t10_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_bog_kraken.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_bog_kraken.json)

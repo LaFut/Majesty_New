@@ -6,7 +6,7 @@
 
 `enemy_type`: `SICKLE_BANDIT` (индекс 12, existing)
 
-📄 **JSON монстра:** [enemy_sickle_bandit.json](../../../data/bestiary/monsters/enemy_sickle_bandit.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_sheet.png)
+📄 **JSON монстра:** [enemy_sickle_bandit.json](../../../data/bestiary/json/enemy_sickle_bandit.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_sheet.png)
 
 ## Ассет монстра
 
@@ -119,4 +119,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t4_3](../MonsterRosterPrompts.md#meadow_t4_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_sickle_bandit.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_sickle_bandit.json)

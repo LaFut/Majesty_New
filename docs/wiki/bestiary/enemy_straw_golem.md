@@ -6,7 +6,7 @@
 
 `enemy_type`: `STRAW_GOLEM` (индекс 11, existing)
 
-📄 **JSON монстра:** [enemy_straw_golem.json](../../../data/bestiary/monsters/enemy_straw_golem.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_sheet.png)
+📄 **JSON монстра:** [enemy_straw_golem.json](../../../data/bestiary/json/enemy_straw_golem.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_sheet.png)
 
 ## Ассет монстра
 
@@ -118,4 +118,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t4_2](../MonsterRosterPrompts.md#meadow_t4_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_straw_golem.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_straw_golem.json)

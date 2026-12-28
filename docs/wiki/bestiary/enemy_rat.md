@@ -6,7 +6,7 @@
 
 `enemy_type`: `RAT` (индекс 0, existing)
 
-📄 **JSON монстра:** [enemy_rat.json](../../../data/bestiary/monsters/enemy_rat.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_rat/enemy_rat_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_rat/enemy_rat_sheet.png)
+📄 **JSON монстра:** [enemy_rat.json](../../../data/bestiary/json/enemy_rat.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_rat/enemy_rat_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_rat/enemy_rat_sheet.png)
 
 ## Ассет монстра
 
@@ -117,4 +117,4 @@
 </details>
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_rat.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_rat.json)

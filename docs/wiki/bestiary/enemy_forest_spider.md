@@ -6,7 +6,7 @@
 
 `enemy_type`: `FOREST_SPIDER` (индекс 4, existing)
 
-📄 **JSON монстра:** [enemy_forest_spider.json](../../../data/bestiary/monsters/enemy_forest_spider.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.png)
+📄 **JSON монстра:** [enemy_forest_spider.json](../../../data/bestiary/json/enemy_forest_spider.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.png)
 
 ## Ассет монстра
 
@@ -119,4 +119,4 @@
 </details>
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_forest_spider.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_forest_spider.json)

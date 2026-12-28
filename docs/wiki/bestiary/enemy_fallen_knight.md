@@ -6,7 +6,7 @@
 
 `enemy_type`: `FALLEN_KNIGHT` (индекс 19, existing)
 
-📄 **JSON монстра:** [enemy_fallen_knight.json](../../../data/bestiary/monsters/enemy_fallen_knight.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_sheet.png)
+📄 **JSON монстра:** [enemy_fallen_knight.json](../../../data/bestiary/json/enemy_fallen_knight.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_sheet.png)
 
 ## Ассет монстра
 
@@ -119,4 +119,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t7_3](../MonsterRosterPrompts.md#meadow_t7_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_fallen_knight.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_fallen_knight.json)

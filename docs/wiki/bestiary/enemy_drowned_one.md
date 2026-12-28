@@ -6,7 +6,7 @@
 
 `enemy_type`: `DROWNED_ONE` (индекс 10, existing)
 
-📄 **JSON монстра:** [enemy_drowned_one.json](../../../data/bestiary/monsters/enemy_drowned_one.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_sheet.png)
+📄 **JSON монстра:** [enemy_drowned_one.json](../../../data/bestiary/json/enemy_drowned_one.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_sheet.png)
 
 ## Ассет монстра
 
@@ -119,4 +119,4 @@
 См. также: [MonsterRosterPrompts.md#bog_t3_1](../MonsterRosterPrompts.md#bog_t3_1)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_drowned_one.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_drowned_one.json)

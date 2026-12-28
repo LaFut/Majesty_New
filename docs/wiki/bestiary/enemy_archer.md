@@ -6,7 +6,7 @@
 
 `enemy_type`: `ARCHER` (индекс 1, existing)
 
-📄 **JSON монстра:** [enemy_archer.json](../../../data/bestiary/monsters/enemy_archer.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_archer/enemy_archer_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_archer/enemy_archer_sheet.png)
+📄 **JSON монстра:** [enemy_archer.json](../../../data/bestiary/json/enemy_archer.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_archer/enemy_archer_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_archer/enemy_archer_sheet.png)
 
 ## Ассет монстра
 
@@ -119,4 +119,4 @@
 </details>
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_archer.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_archer.json)

@@ -6,7 +6,7 @@
 
 `enemy_type`: `GOLIATH_SNAIL` (индекс 21, existing)
 
-📄 **JSON монстра:** [enemy_goliath_snail.json](../../../data/bestiary/monsters/enemy_goliath_snail.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_sheet.png)
+📄 **JSON монстра:** [enemy_goliath_snail.json](../../../data/bestiary/json/enemy_goliath_snail.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_sheet.png)
 
 ## Ассет монстра
 
@@ -119,4 +119,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t8_1](../MonsterRosterPrompts.md#meadow_t8_1)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_goliath_snail.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_goliath_snail.json)

@@ -6,7 +6,7 @@
 
 `enemy_type`: `MUSHROOM_SPROUT` (индекс 7, existing)
 
-📄 **JSON монстра:** [enemy_mushroom_sprout.json](../../../data/bestiary/monsters/enemy_mushroom_sprout.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_sheet.png)
+📄 **JSON монстра:** [enemy_mushroom_sprout.json](../../../data/bestiary/json/enemy_mushroom_sprout.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_sheet.png)
 
 ## Ассет монстра
 
@@ -121,4 +121,4 @@
 См. также: [MonsterRosterPrompts.md#dark_forest_t1_1](../MonsterRosterPrompts.md#dark_forest_t1_1)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_mushroom_sprout.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_mushroom_sprout.json)

@@ -6,7 +6,7 @@
 
 `enemy_type`: `BONE_DRAGONKIN` (индекс 20, existing)
 
-📄 **JSON монстра:** [enemy_bone_dragonkin.json](../../../data/bestiary/monsters/enemy_bone_dragonkin.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png)
+📄 **JSON монстра:** [enemy_bone_dragonkin.json](../../../data/bestiary/json/enemy_bone_dragonkin.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png)
 
 ## Ассет монстра
 
@@ -121,4 +121,4 @@
 См. также: [MonsterRosterPrompts.md#bog_t8_2](../MonsterRosterPrompts.md#bog_t8_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_bone_dragonkin.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_bone_dragonkin.json)

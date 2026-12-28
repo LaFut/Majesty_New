@@ -81,7 +81,7 @@ class Validator:
             self.err("data/bestiary/schema.json отсутствует")
         if not (BESTIARY / "biomes.json").exists():
             self.err("data/bestiary/biomes.json отсутствует")
-        files = sorted((BESTIARY / "monsters").glob("*.json"))
+        files = sorted((BESTIARY / "json").glob("*.json"))
         if len(files) != 24:
             self.err(f"Ожидалось 24 карточки монстров, найдено {len(files)}")
         seen_ids = set()

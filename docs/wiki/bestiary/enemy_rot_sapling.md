@@ -6,7 +6,7 @@
 
 `enemy_type`: `ROT_SAPLING` (индекс 16, existing)
 
-📄 **JSON монстра:** [enemy_rot_sapling.json](../../../data/bestiary/monsters/enemy_rot_sapling.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_sheet.png)
+📄 **JSON монстра:** [enemy_rot_sapling.json](../../../data/bestiary/json/enemy_rot_sapling.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_sheet.png)
 
 ## Ассет монстра
 
@@ -119,4 +119,4 @@ v1 — логово rot_grove (resident/defender), не в волны; приз�
 См. также: [MonsterRosterPrompts.md#dark_forest_t6_2](../MonsterRosterPrompts.md#dark_forest_t6_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_rot_sapling.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_rot_sapling.json)

@@ -6,7 +6,7 @@
 
 `enemy_type`: `CROWNED_SPIDER` (индекс 22, existing)
 
-📄 **JSON монстра:** [enemy_crowned_spider.json](../../../data/bestiary/monsters/enemy_crowned_spider.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_sheet.png)
+📄 **JSON монстра:** [enemy_crowned_spider.json](../../../data/bestiary/json/enemy_crowned_spider.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_sheet.png)
 
 ## Ассет монстра
 
@@ -121,4 +121,4 @@
 См. также: [MonsterRosterPrompts.md#dark_forest_t9_2](../MonsterRosterPrompts.md#dark_forest_t9_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_crowned_spider.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_crowned_spider.json)

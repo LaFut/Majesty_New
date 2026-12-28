@@ -60,7 +60,7 @@ ASSET_LABELS = {
 
 def load_cards() -> list[dict]:
     cards = []
-    for path in sorted((BESTIARY / "monsters").glob("*.json")):
+    for path in sorted((BESTIARY / "json").glob("*.json")):
         cards.append(json.loads(path.read_text(encoding="utf-8")))
     return cards
 
@@ -321,7 +321,7 @@ def render_card(card: dict, biomes_by_id: dict[str, dict], prompt: dict) -> str:
     if "any" in card.get("biomes", []):
         biome_links.append("любой биом")
 
-    json_rel = f"../../../data/bestiary/monsters/{cid}.json"
+    json_rel = f"../../../data/bestiary/json/{cid}.json"
     lines = [
         f"# {card['name_ru']} — `{cid}`",
         "",

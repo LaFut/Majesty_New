@@ -6,7 +6,7 @@
 
 `enemy_type`: `FIELD_HARRIER` (индекс 6, existing)
 
-📄 **JSON монстра:** [enemy_field_harrier.json](../../../data/bestiary/monsters/enemy_field_harrier.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_sheet.png)
+📄 **JSON монстра:** [enemy_field_harrier.json](../../../data/bestiary/json/enemy_field_harrier.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_sheet.png)
 
 ## Ассет монстра
 
@@ -118,4 +118,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t1_1](../MonsterRosterPrompts.md#meadow_t1_1)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_field_harrier.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_field_harrier.json)

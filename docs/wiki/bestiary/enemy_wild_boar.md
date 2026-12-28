@@ -6,7 +6,7 @@
 
 `enemy_type`: `WILD_BOAR` (индекс 3, existing)
 
-📄 **JSON монстра:** [enemy_wild_boar.json](../../../data/bestiary/monsters/enemy_wild_boar.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_wild_boar/enemy_wild_boar_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_wild_boar/enemy_wild_boar_sheet.png)
+📄 **JSON монстра:** [enemy_wild_boar.json](../../../data/bestiary/json/enemy_wild_boar.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_wild_boar/enemy_wild_boar_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_wild_boar/enemy_wild_boar_sheet.png)
 
 ## Ассет монстра
 
@@ -120,4 +120,4 @@
 </details>
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_wild_boar.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_wild_boar.json)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Готовит игровые листы 4×8 для новых монстров из GK_Arts_Reserv: T1–T7 64px, T8–T10 96px.
 
-Читает data/bestiary/monsters/*.json и art/generated/.../sliced/<id>/<id>_sheet.png,
+Читает data/bestiary/json/*.json и art/generated/.../sliced/<id>/<id>_sheet.png,
 пишет assets/sprites/enemies/<id>/ (+ manifest.json), сохраняя прозрачность и пропорции кадра.
 """
 from __future__ import annotations
@@ -45,7 +45,7 @@ def main() -> None:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     entries = manifest.setdefault("characters", {})
     made = 0
-    for path in sorted((BESTIARY / "monsters").glob("enemy_*.json")):
+    for path in sorted((BESTIARY / "json").glob("enemy_*.json")):
         card = json.loads(path.read_text(encoding="utf-8"))
         if card["status"] != "ready":
             continue

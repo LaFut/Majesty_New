@@ -6,7 +6,7 @@
 
 `enemy_type`: `BRUTE` (индекс 2, existing)
 
-📄 **JSON монстра:** [enemy_brute.json](../../../data/bestiary/monsters/enemy_brute.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_brute/enemy_brute_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_brute/enemy_brute_sheet.png)
+📄 **JSON монстра:** [enemy_brute.json](../../../data/bestiary/json/enemy_brute.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_brute/enemy_brute_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_brute/enemy_brute_sheet.png)
 
 ## Ассет монстра
 
@@ -118,4 +118,4 @@
 </details>
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_brute.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_brute.json)

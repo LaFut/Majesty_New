@@ -6,7 +6,7 @@
 
 `enemy_type`: `BONE_SLIME` (индекс 9, existing)
 
-📄 **JSON монстра:** [enemy_bone_slime.json](../../../data/bestiary/monsters/enemy_bone_slime.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_sheet.png)
+📄 **JSON монстра:** [enemy_bone_slime.json](../../../data/bestiary/json/enemy_bone_slime.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_sheet.png)
 
 ## Ассет монстра
 
@@ -118,4 +118,4 @@
 См. также: [MonsterRosterPrompts.md#dark_forest_t3_3](../MonsterRosterPrompts.md#dark_forest_t3_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_bone_slime.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/json/enemy_bone_slime.json)

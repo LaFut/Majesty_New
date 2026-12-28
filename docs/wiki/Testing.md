@@ -38,7 +38,7 @@ python3 tools/bestiary/generate_wiki.py
 python3 tools/bestiary/validate_bestiary.py
 ```
 
-Генератор пересобирает `docs/wiki/Bestiary.md` (выбор биома), страницы биомов, `Bestiary-all.md` и карточки в `docs/wiki/bestiary/` из `data/bestiary/monsters/*.json`. Валидатор проверяет JSON ↔ `EnemyType` ↔ ассеты ↔ промпты ↔ статы 1 уровня ↔ пулы/логова/охрану и все ссылки/якоря сгенерированной вики; успешный вывод — `OK: 24 карточки ...`.
+Генератор пересобирает `docs/wiki/Bestiary.md` (выбор биома), страницы биомов, `Bestiary-all.md` и карточки в `docs/wiki/bestiary/` из `data/bestiary/json/*.json`. Валидатор проверяет JSON ↔ `EnemyType` ↔ ассеты ↔ промпты ↔ статы 1 уровня ↔ пулы/логова/охрану и все ссылки/якоря сгенерированной вики; успешный вывод — `OK: 24 карточки ...`.
 
 ## Автотесты GDScript
 
