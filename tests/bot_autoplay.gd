@@ -504,10 +504,10 @@ func _choose_long_goal(main_node: Node, kpos: Vector2, lairs: Array) -> void:
 		return
 	# 3) Лечение на стоянке, если король/отряд потрёпаны и рядом никого нет.
 	var low_army: bool = _long_goblin_peak >= 6 and gn < int(float(_long_goblin_peak) * 0.7)
-	if elapsed >= _long_camp_cd_until and enemies420 == 0 and (hp_ratio < 0.55 or low_army):
+	if elapsed >= _long_camp_cd_until and enemies420 == 0 and (hp_ratio < 0.65 or low_army):
 		_long_phase = "camp"
-		_long_camp_cd_until = elapsed + 90.0
-		_long_phase_until = elapsed + 30.0
+		_long_camp_cd_until = elapsed + 180.0
+		_long_phase_until = elapsed + 65.0
 		_bot_counters["bot_long_camps"] = int(_bot_counters.get("bot_long_camps", 0)) + 1
 		_set_goal(main_node, "hold", kpos)
 		return
@@ -1250,10 +1250,10 @@ func _hire_if_needed(main_node: Node, gold: int) -> void:
 
 func _buy_upgrade_if_needed(main_node: Node, _gold: int) -> void:
 	# P6 (согласовано с gamedev-analyst и ai-tuner): все режимы сначала берут выживаемость (padded_litter).
-	var order: Array[String] = ["padded_litter", "royal_coin_purse", "hearty_stew_pot", "reinforced_straps", "war_drum_skin", "royal_banner", "iron_frame", "watchtower"]
+	var order: Array[String] = ["padded_litter", "royal_coin_purse", "hearty_stew_pot", "reinforced_straps", "war_drum_skin", "royal_banner", "iron_frame", "watchtower", "trade_charter", "apothecary_patent", "forge_patent", "royal_warrant"]
 	var reserve: int = 8 if mode == "aggressive" else 12
 	if long_run:
-		order = ["padded_litter", "royal_coin_purse", "iron_frame", "watchtower", "hearty_stew_pot", "royal_banner", "guardian_plate", "guardian_arrows", "repair_kit", "reinforced_straps", "war_drum_skin"]
+		order = ["padded_litter", "royal_coin_purse", "iron_frame", "watchtower", "hearty_stew_pot", "royal_banner", "guardian_plate", "guardian_arrows", "repair_kit", "reinforced_straps", "war_drum_skin", "trade_charter", "apothecary_patent", "forge_patent", "royal_warrant"]
 		reserve = 4
 	for id: String in order:
 		if not bool(main_node._can_buy_king_upgrade(id)):

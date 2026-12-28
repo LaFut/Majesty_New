@@ -365,6 +365,7 @@ func _init() -> void:
 	_test_p2_world_automation()
 	_test_analyst_p0_fixes()
 	_test_revive_and_leaders()
+	_test_camp_shop()
 	_test_local_life_leash()
 	_test_goblin_development()
 	_test_balance_p0_p1_round()
@@ -5102,10 +5103,17 @@ func _test_king_survivability_p0() -> void:
 	_assert(int(m.king_upgrades["watchtower"]["cost"]) == 180, "P1 king: watchtower costs 180")
 	_assert(int(m.king_upgrades["guardian_plate"]["cost"]) == 150, "P1 king: guardian_plate costs 150")
 	_assert(int(m.king_upgrades["guardian_arrows"]["cost"]) == 210, "P1 king: guardian_arrows costs 210")
-	var king_total: int = 0
-	for id: String in m.king_upgrades_order:
-		king_total += int(m.king_upgrades[id]["cost"])
-	_assert(king_total == 1215, "P1 king: upgrade table total is 1215")
+	var king_base_total: int = 0
+	for id: String in ["padded_litter", "royal_coin_purse", "hearty_stew_pot", "reinforced_straps", "war_drum_skin", "royal_banner", "iron_frame", "repair_kit", "watchtower", "guardian_plate", "guardian_arrows"]:
+		king_base_total += int(m.king_upgrades[id]["cost"])
+	_assert(king_base_total == 1215, "P1 king: base upgrade table total is 1215")
+	var patents_total: int = int(m.king_upgrades["trade_charter"]["cost"]) + int(m.king_upgrades["apothecary_patent"]["cost"]) + int(m.king_upgrades["forge_patent"]["cost"]) + int(m.king_upgrades["royal_warrant"]["cost"])
+	_assert(patents_total == 2550, "shop: patents base total is 2550")
+	m.world_pressure_level = 0
+	_assert(not m._can_buy_king_upgrade("trade_charter"), "shop: trade_charter blocked below P8 even with gold")
+	m.economy.earn(1000)
+	m.world_pressure_level = 8
+	_assert(m._can_buy_king_upgrade("trade_charter"), "shop: trade_charter available at P8")
 	m.world_pressure_level = 0
 	_assert(m.king_upgrade_cost("iron_frame") == 80, "P1 king: P0 cost equals base")
 	m.world_pressure_level = 10
@@ -5800,6 +5808,97 @@ func _test_sim_hotpaths() -> void:
 	_assert(village.villagers.is_empty(), "village removes dead residents")
 	resident.free()
 	village.free()
+
+class StubCamp extends Node:
+	var active: bool = true
+	var shop_open: bool = false
+	var forge_open: bool = false
+	var camp_id: int = 1
+	var shop_p: Vector2 = Vector2(10, 0)
+	var forge_p: Vector2 = Vector2(-10, 0)
+	func shop_world_pos() -> Vector2: return shop_p
+	func forge_world_pos() -> Vector2: return forge_p
+
+class StubShopWorld extends StubWorld:
+	var camp_ref: Node = null
+	func get_active_camp() -> Node: return camp_ref
+	func max_potion_slots() -> int: return 2
+	func potion_tier_unlocked(tier: int) -> bool: return tier <= 1
+	func gear_tier_unlocked(tier: int) -> bool: return tier <= 1
+	func goblin_shop_price_mult() -> float: return 1.0
+
+func _test_camp_shop() -> void:
+	var CampScript = load("res://scripts/camp.gd")
+	var CampShop = load("res://scripts/camp_shop.gd")
+	var G = load("res://scripts/goblin.gd")
+	var MainScript = load("res://scripts/main.gd")
+	# 1) Станция: магазин через 10 с, кузня через 25 с; trade_charter открывает сразу.
+	var sw = StubWorld.new()
+	sw.king_upgrades.append("trade_charter")
+	var camp0 = CampScript.new()
+	camp0.world = sw
+	camp0.map = null
+	camp0.setup(sw, null, Vector2(100, 100), 1)
+	_assert(camp0.shop_open and camp0.forge_open, "shop: trade_charter opens shop and forge immediately")
+	camp0.free()
+	var sw2 = StubWorld.new()
+	var camp = CampScript.new()
+	camp.world = sw2
+	camp.map = null
+	camp.setup(sw2, null, Vector2(100, 100), 1)
+	_assert(not camp.shop_open and not camp.forge_open, "shop: closed right after camp forms without charter")
+	camp.tick(10.1)
+	_assert(camp.shop_open and not camp.forge_open, "shop: opens after 10s")
+	camp.tick(15.0)
+	_assert(camp.forge_open, "shop: forge opens after 25s")
+	camp.free()
+	# 2) Патенты открывают тиры и слоты.
+	var m = MainScript.new()
+	_assert(m.max_potion_slots() == 2 and not m.potion_tier_unlocked(2) and not m.gear_tier_unlocked(2), "shop: base slots/tiers")
+	m.owned_king_upgrades["trade_charter"] = true
+	m.owned_king_upgrades["apothecary_patent"] = true
+	m.owned_king_upgrades["forge_patent"] = true
+	_assert(m.max_potion_slots() == 3 and m.potion_tier_unlocked(2) and m.gear_tier_unlocked(2) and not m.potion_tier_unlocked(3), "shop: charter/apothecary/forge patents")
+	m.owned_king_upgrades["royal_warrant"] = true
+	_assert(m.potion_tier_unlocked(3) and m.gear_tier_unlocked(3) and absf(m.goblin_shop_price_mult() - 0.85) < 0.001, "shop: royal warrant unlocks tier 3 and 15% discount")
+	m.free()
+	_assert(CampShop.potion_price("rage", 1) == 18 and CampShop.weapon_price(1) == 45 and CampShop.armor_price(3) == 150, "shop: price tables")
+	# 3) Покупка зелья и снаряжения за личные деньги, эффекты и снимок.
+	var sw3 = StubShopWorld.new()
+	var fake_camp = StubCamp.new()
+	fake_camp.shop_open = true
+	fake_camp.forge_open = true
+	sw3.camp_ref = fake_camp
+	var g = G.new()
+	g.goblin_type = G.GoblinType.WARRIOR
+	g._apply_type_base_stats()
+	g._recalc_stats()
+	g.world = sw3
+	g.personal_gold = 300
+	var base_dmg: int = g.attack_damage
+	var base_hp: int = g.max_hp
+	var pick = g._shop_pick_potion(fake_camp)
+	_assert(not pick.is_empty() and str(pick.get("kind", "")) == "potion" and int(pick.get("tier", 0)) == 1, "shop: goblin picks tier-1 potion with personal gold")
+	_assert(g._shop_complete_purchase("shop") == true and g.potions.size() == 1 and g.personal_gold < 300, "shop: potion bought with personal gold")
+	_assert(int(sw3.stats.get("potion_bought", 0)) == 1, "shop: potion_bought counter")
+	_assert(not g._shop_pick_gear(fake_camp).is_empty(), "shop: gear candidate available with gold")
+	_assert(g._shop_complete_purchase("forge") == true and g.gear_weapon_tier == 1 and g.personal_gold < 300, "shop: weapon T1 bought at forge")
+	_assert(g.attack_damage > base_dmg, "shop: warrior weapon T1 raises attack damage")
+	g.gear_armor_tier = 1
+	g._recalc_stats()
+	_assert(g.max_hp > base_hp, "shop: armor T1 raises max HP")
+	# Зелье расходуется и даёт временный эффект; в снимок не попадает, снаряжение — попадает.
+	g.potions.clear()
+	g.potions.append({"kind": "stoneskin", "tier": 1})
+	_assert(g._use_potion("stoneskin") and g.potions.is_empty() and absf(g.active_potion_value("stoneskin") - 0.20) < 0.001, "shop: stoneskin potion applies temporary buff")
+	var snap: Dictionary = g.make_snapshot()
+	_assert(int(snap.get("gear_weapon_tier", 0)) == 1 and int(snap.get("gear_armor_tier", 0)) == 1, "shop: snapshot keeps gear tiers")
+	_assert(not snap.has("potions"), "shop: snapshot does not keep potions (lost on death)")
+	g.free()
+	fake_camp.free()
+	sw3.free()
+	sw.free()
+	sw2.free()
 
 func _test_region_majority() -> void:
 	var map = load("res://scripts/map_generator.gd").new()

@@ -23,6 +23,9 @@ const CONFIG := {
 	"max_rats_per_pile": 2,
 	"max_rats_total": 6,
 	"rat_level_cap": 2,
+	"shop_open_delay": 10.0,
+	"forge_open_delay": 25.0,
+	"shop_interact_radius": 70.0,
 }
 
 var camp_id: int = 1
@@ -35,6 +38,10 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var tents: Array[Vector2] = []
 var piles: Array[Dictionary] = [] # {pos: Vector2, level: int, rats: int (computed)}
+var shop_open: bool = false
+var forge_open: bool = false
+var shop_pos: Vector2 = Vector2.ZERO
+var forge_pos: Vector2 = Vector2.ZERO
 var _heal_log_cd: float = 0.0
 var _rat_timer: float = 24.0
 
@@ -53,7 +60,60 @@ func setup(_world: Node, _map: Node, _anchor: Vector2, id: int) -> void:
 	_rat_timer = float(CONFIG["rat_first"])
 	_place_tents()
 	_place_piles()
+	shop_pos = _snap_spot(anchor + Vector2(-70.0, 30.0))
+	forge_pos = _snap_spot(anchor + Vector2(70.0, -30.0))
+	_update_buildings()
 	_log_event("camp_formed", {"camp_id": camp_id, "tents": tents.size(), "piles": piles.size(), "x": anchor.x, "y": anchor.y})
+
+
+func _snap_spot(p: Vector2) -> Vector2:
+	if map != null and map.has_method("world_to_grid"):
+		var cell: Vector2i = map.world_to_grid(p)
+		if not map.is_walkable(cell):
+			cell = map.find_nearest_walkable(cell)
+		if cell.x >= 0:
+			return map.grid_to_world(cell) + Vector2(float(map.tile_size) / 2.0, float(map.tile_size) / 2.0)
+	return p
+
+
+func _has_trade_charter() -> bool:
+	return world != null and world.has_method("has_king_upgrade") and bool(world.has_king_upgrade("trade_charter"))
+
+
+func _update_buildings() -> void:
+	var charter: bool = _has_trade_charter()
+	if not shop_open and (charter or idle_time >= float(CONFIG["shop_open_delay"])):
+		shop_open = true
+		if world != null and world.has_method("inc_stat"):
+			world.inc_stat("camp_shop_opened")
+		_log_event("camp_shop_opened", {"camp_id": camp_id, "idle_time": idle_time, "x": shop_pos.x, "y": shop_pos.y})
+		if world != null and world.has_method("_show_note"):
+			world._show_note("На стоянке открылась лавка: зелья за личное золото гоблинов")
+	if not forge_open and (charter or idle_time >= float(CONFIG["forge_open_delay"])):
+		forge_open = true
+		if world != null and world.has_method("inc_stat"):
+			world.inc_stat("camp_forge_opened")
+		_log_event("camp_forge_opened", {"camp_id": camp_id, "idle_time": idle_time, "x": forge_pos.x, "y": forge_pos.y})
+		if world != null and world.has_method("_show_note"):
+			world._show_note("На стоянке открылась кузня: оружие и броня по классам")
+	if shop_open or forge_open:
+		queue_redraw()
+
+
+func is_shop_open() -> bool:
+	return active and shop_open
+
+
+func is_forge_open() -> bool:
+	return active and forge_open
+
+
+func shop_world_pos() -> Vector2:
+	return shop_pos
+
+
+func forge_world_pos() -> Vector2:
+	return forge_pos
 
 
 func _place_tents() -> void:
@@ -129,6 +189,7 @@ func tick(delta: float) -> void:
 	if not active:
 		return
 	idle_time += delta
+	_update_buildings()
 	_heal_log_cd = maxf(0.0, _heal_log_cd - delta)
 	_update_pile_levels()
 	_heal_goblins(delta)
@@ -306,5 +367,20 @@ func _draw() -> void:
 			draw_circle(lp + Vector2(2, -2), 3.0, Color(0.48, 0.40, 0.28, 0.9))
 		if f != null:
 			draw_string(f, lp + Vector2(-8, -13 - float(lv) * 2.0), "Мусор L%d" % lv, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.9, 0.8, 0.6, 0.9))
+	if shop_open:
+		var sp: Vector2 = to_local(shop_pos)
+		draw_rect(Rect2(sp.x - 15, sp.y - 10, 30, 16), Color(0.55, 0.42, 0.25, 0.95))
+		draw_line(sp + Vector2(-15, 6), sp + Vector2(-15, 14), Color(0.3, 0.22, 0.14, 0.95), 2.0)
+		draw_line(sp + Vector2(-15, 6), sp + Vector2(15, 6), Color(0.3, 0.22, 0.14, 0.95), 2.0)
+		draw_circle(sp + Vector2(15, 6), 5.0, Color(0.3, 0.22, 0.14, 0.95))
+		if f != null:
+			draw_string(f, sp + Vector2(-18, -16), "Лавка", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.9, 0.55, 0.95))
+	if forge_open:
+		var fp: Vector2 = to_local(forge_pos)
+		draw_rect(Rect2(fp.x - 13, fp.y - 12, 26, 8), Color(0.35, 0.37, 0.42, 0.95))
+		draw_rect(Rect2(fp.x - 5, fp.y - 10, 10, 16), Color(0.28, 0.30, 0.34, 0.95))
+		draw_circle(fp + Vector2(0, -14), 4.0, Color(1.0, 0.55, 0.2, 0.85))
+		if f != null:
+			draw_string(f, fp + Vector2(-22, -24), "Кузня", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.8, 0.55, 0.95))
 	if f != null:
 		draw_string(f, Vector2(-32, -30), "Стоянка (палаток: %d, крыс: %d/%d)" % [tents.size(), get_vermin_count(), int(CONFIG["max_rats_total"])], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.7, 0.95, 0.9, 0.9))

@@ -248,12 +248,16 @@ var king_upgrades := {
 	"watchtower": {"name":"Страж короны", "cost":180, "desc":"Страж-лучник всегда следует за королём (80 HP, 5 урона, 220 px, кд 1.1 с; возрождение 22 с)", "prereq":["iron_frame"]},
 	"guardian_plate": {"name":"Латы стража", "cost":150, "desc":"Страж: +20 HP, +1 броня, возрождение 22 → 15 с", "prereq":["watchtower"]},
 	"guardian_arrows": {"name":"Королевские стрелы", "cost":210, "desc":"Страж: +2 урона, +30 px дальности, кд ×0.85", "prereq":["watchtower"]},
+	"trade_charter": {"name":"Торговая грамота", "cost":250, "desc":"Лавка и кузня на стоянке открываются сразу; 3-й слот зелий", "prereq":[], "min_pressure":8},
+	"apothecary_patent": {"name":"Аптекарский патент", "cost":450, "desc":"Открывает гоблинам зелья II тира", "prereq":[], "min_pressure":12},
+	"forge_patent": {"name":"Кузнечный патент", "cost":650, "desc":"Открывает гоблинам оружие и броню II тира", "prereq":[], "min_pressure":12},
+	"royal_warrant": {"name":"Королевский ордер", "cost":1200, "desc":"Открывает III тир зелий и снаряжения; −15% цен для гоблинов", "prereq":[], "min_pressure":18},
 }
 # P1 (экономика): цена непокупных улучшений растёт с давлением после P10 (до ×2.5).
 const KING_UPGRADE_PRICE_MULT_P := 10.0
 const KING_UPGRADE_PRICE_MULT_PER_P := 0.04
 const KING_UPGRADE_PRICE_MULT_MAX := 2.5
-var king_upgrades_order := ["padded_litter","royal_coin_purse","reinforced_straps","war_drum_skin","hearty_stew_pot","royal_banner","iron_frame","repair_kit","watchtower","guardian_plate","guardian_arrows"]
+var king_upgrades_order := ["padded_litter","royal_coin_purse","reinforced_straps","war_drum_skin","hearty_stew_pot","royal_banner","iron_frame","repair_kit","watchtower","guardian_plate","guardian_arrows","trade_charter","apothecary_patent","forge_patent","royal_warrant"]
 var owned_king_upgrades: Dictionary = {}
 var guardian: Node2D = null
 
@@ -318,6 +322,15 @@ var sim_stats := {
 	"goblin_revived": 0,
 	"revive_gold_spent": 0,
 	"revive_queued": 0,
+	"camp_shop_opened": 0,
+	"camp_forge_opened": 0,
+	"potion_bought": 0,
+	"potion_used": 0,
+	"gear_bought": 0,
+	"gear_upgraded": 0,
+	"personal_gold_spent_shop": 0,
+	"personal_gold_spent_forge": 0,
+	"patent_bought": 0,
 	"goblin_rescued": 0,
 	"king_damage_taken": 0,
 	"king_hit_count": 0,
@@ -3199,7 +3212,42 @@ func _can_buy_king_upgrade(id: String) -> bool:
 		return false
 	if not _prereqs_ok(id):
 		return false
+	if world_pressure_level < int(king_upgrades[id].get("min_pressure", 0)):
+		return false
 	return economy.can_afford(king_upgrade_cost(id))
+
+func king_upgrade_requirement_text(id: String) -> String:
+	if not king_upgrades.has(id):
+		return ""
+	var req_p: int = int(king_upgrades[id].get("min_pressure", 0))
+	if req_p > 0 and world_pressure_level < req_p:
+		return "Требуется давление P≥%d (сейчас P%d)" % [req_p, world_pressure_level]
+	return ""
+
+func get_active_camp() -> Node:
+	if camp != null and is_instance_valid(camp) and ("active" in camp) and bool(camp.active):
+		return camp
+	return null
+
+func max_potion_slots() -> int:
+	return 3 if has_king_upgrade("trade_charter") else 2
+
+func potion_tier_unlocked(tier: int) -> bool:
+	if tier <= 1:
+		return true
+	if tier >= 3:
+		return has_king_upgrade("royal_warrant")
+	return has_king_upgrade("apothecary_patent") or has_king_upgrade("royal_warrant")
+
+func gear_tier_unlocked(tier: int) -> bool:
+	if tier <= 1:
+		return true
+	if tier >= 3:
+		return has_king_upgrade("royal_warrant")
+	return has_king_upgrade("forge_patent") or has_king_upgrade("royal_warrant")
+
+func goblin_shop_price_mult() -> float:
+	return 1.0 - 0.15 if has_king_upgrade("royal_warrant") else 1.0
 
 func _buy_king_upgrade(id: String) -> void:
 	if phase != GamePhase.PLAYING:
@@ -3211,6 +3259,8 @@ func _buy_king_upgrade(id: String) -> void:
 		return
 	owned_king_upgrades[id] = true
 	_apply_king_upgrade(id)
+	if id in ["trade_charter", "apothecary_patent", "forge_patent", "royal_warrant"]:
+		inc_stat("patent_bought")
 	record_world_event("buy_upgrade", {"id": id, "cost": cost, "price_mult": king_upgrade_price_mult(), "gold_left": gold})
 	_refresh_upgrades_ui()
 	_refresh_hud()

@@ -1698,6 +1698,9 @@ func refresh_upgrades_ui() -> void:
 			for required in up.prereq:
 				if not main.owned_king_upgrades.has(required):
 					label.text += " Требуется «%s»." % main.king_upgrades[required].name
+		var req_txt: String = str(main.king_upgrade_requirement_text(id)) if main.has_method("king_upgrade_requirement_text") else ""
+		if req_txt != "":
+			label.text += " " + req_txt + "."
 		button.text = "Куплено" if owned else "Купить · %d" % main.king_upgrade_cost(id)
 		button.disabled = not main._can_buy_king_upgrade(id) or not main.is_command_allowed()
 

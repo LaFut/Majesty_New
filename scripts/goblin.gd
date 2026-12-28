@@ -10,6 +10,7 @@ const GoblinProgressionScript = preload("res://scripts/goblin_progression.gd")
 const GoblinCombatPlannerScript = preload("res://scripts/goblin_combat_planner.gd")
 const MeatDropsScript = preload("res://scripts/meat_drops.gd")
 const TalentTreesScript = preload("res://scripts/talent_trees.gd")
+const CampShopScript = preload("res://scripts/camp_shop.gd")
 
 enum GoblinType { PEON, CARRIER, WARRIOR, GATHERER, ARCHER, DRUMMER }
 enum State { IDLE, WANDER, MOVE_TO_TARGET, CARRYING, GATHERING, GUARDING, ATTACKING, FLEEING, HEALING, LOOTING }
@@ -184,6 +185,18 @@ var _decide_policy_confidence: float:
 	get: return brain.decide_policy_confidence
 	set(value): brain.decide_policy_confidence = value
 var personal_gold: int = 0
+# Снаряжение из кузни (0 = нет, 1–3 = тир) и зелья из лавки (временные, теряются при смерти).
+var gear_weapon_tier: int = 0
+var gear_armor_tier: int = 0
+var potions: Array[Dictionary] = []
+var potion_cds: Dictionary = {}
+var potion_global_cd: float = 0.0
+var potion_buffs: Dictionary = {}
+var shopping_cd: float = 0.0
+var _shop_scan_acc: float = 0.0
+var _shop_trip_kind: String = ""
+var _shop_trip_pos: Vector2 = Vector2.ZERO
+var _shop_service_t: float = 0.0
 var personality: String = "normal" # brave/greedy/coward
 
 # --- Таланты / ветки прокачки (каждые 3 уровня, покупаются за личные деньги) ---
@@ -871,11 +884,19 @@ func _recalc_stats() -> void:
 	speed_mult_t *= 1.0 + tree_fx("speed_mult")
 	armor_bonus += int(round(tree_fx("armor")))
 	armor_pierce = int(round(tree_fx("armor_pierce")))
+	# Кузня: броня (+HP%, на T3 +1 броня) и оружие класса.
+	hp_mult_t *= 1.0 + CampShopScript.armor_hp_bonus(gear_armor_tier)
+	if gear_armor_tier >= 3:
+		armor_bonus += 1
+	if goblin_type == GoblinType.WARRIOR or goblin_type == GoblinType.ARCHER:
+		dmg_mult_t *= 1.0 + CampShopScript.weapon_bonus(int(goblin_type), gear_weapon_tier)
 	max_hp = int(round((base_max_hp + strength * 2 + (level - 1) * 4 + hp_flat) * hp_mult_t))
 	attack_damage = int(round((base_damage + int(floor(strength * 0.8)) + (level - 1)) * dmg_mult_t))
 	move_speed = (base_speed + agility * 1.8 + (level - 1) * 1.0) * speed_mult_t
 	attack_cooldown = maxf(0.35, 0.9 - agility * 0.03 - (level - 1) * 0.02)
 	attack_range = base_attack_range * spec_range_mult * (1.0 + tree_fx("range_mult"))
+	if goblin_type == GoblinType.ARCHER:
+		attack_range += CampShopScript.archer_range_bonus(gear_weapon_tier)
 	exp_to_next = exp_curve(level)
 
 static func exp_curve(lvl: int) -> int:
@@ -1399,6 +1420,19 @@ func development_summary_ru() -> String:
 		out += "\nВетка специализации: с %d уровня" % SPECIALIZATION_LEVEL
 	if goblin_type == GoblinType.DRUMMER:
 		out += "\nАура поддержки: +%d%% (поддержка %.0f)" % [int(round(drummer_support_aura_bonus() * 100.0)), float(aptitude.get("support", 0.0))]
+	if gear_weapon_tier > 0 or gear_armor_tier > 0 or not potions.is_empty():
+		out += "\nСнаряжение: оружие — %s%s; броня — %s%s" % [
+			CampShopScript.weapon_name(int(goblin_type), gear_weapon_tier),
+			(" (" + CampShopScript.weapon_bonus_text(int(goblin_type), gear_weapon_tier) + ")") if gear_weapon_tier > 0 else "",
+			CampShopScript.armor_name(gear_armor_tier),
+			(" (" + CampShopScript.armor_bonus_text(gear_armor_tier) + ")") if gear_armor_tier > 0 else "",
+		]
+		if not potions.is_empty():
+			var ptxt: Array = []
+			for p: Dictionary in potions:
+				var pd: Dictionary = CampShopScript.potion_def(str(p.get("kind", "")))
+				ptxt.append("%s %s" % [str(pd.get("name_ru", "?")), ["I", "II", "III"][clampi(int(p.get("tier", 1)) - 1, 0, 2)]])
+			out += "\nЗелья: " + ", ".join(ptxt)
 	return out
 
 func _pick_talent_branch() -> String:
@@ -1458,6 +1492,8 @@ func make_snapshot() -> Dictionary:
 		"aptitude": aptitude.duplicate(true),
 		"base_attack_range": base_attack_range,
 		"is_leader": is_leader,
+		"gear_weapon_tier": gear_weapon_tier,
+		"gear_armor_tier": gear_armor_tier,
 	}
 
 
@@ -1503,6 +1539,8 @@ func apply_snapshot(snap: Dictionary) -> void:
 	stones = int(snap.get("stones", 0))
 	var hist_src: Variant = snap.get("action_history", {})
 	action_history = (hist_src as Dictionary).duplicate(true) if hist_src is Dictionary else {}
+	gear_weapon_tier = int(snap.get("gear_weapon_tier", 0))
+	gear_armor_tier = int(snap.get("gear_armor_tier", 0))
 	is_leader = bool(snap.get("is_leader", false))
 	_recalc_stats()
 	# Миграция старых снимков на новую кривую опыта: не даём мгновенный multi-level.
@@ -1641,6 +1679,7 @@ func _process(delta: float) -> void:
 		if _tree_kill_timer <= 0.0:
 			_tree_kill_stacks = 0
 	_attack_cd = maxf(0.0, _attack_cd - delta)
+	_update_shop_potions_timers(delta)
 	_tree_think(delta)
 	_attack_anim_t = maxf(0.0, _attack_anim_t - delta)
 	_combat_timer = maxf(0.0, _combat_timer - delta)
@@ -1682,7 +1721,10 @@ func _process(delta: float) -> void:
 	if _think_timer <= 0.0:
 		_think_timer = randf_range(0.35, 0.7)
 		_decide()
-	_act(delta)
+	if _shop_trip_kind != "":
+		_act_shop_trip(delta)
+	else:
+		_act(delta)
 	if _warrior_ai_ready:
 		_update_warrior_ai_anim(delta)
 	queue_redraw()
@@ -1903,6 +1945,8 @@ func _update_carry_motivation(delta: float) -> void:
 		if world != null and world.has_method("get_carry_drain_multiplier"):
 			drain_mult = world.get_carry_drain_multiplier()
 		drain_mult *= maxf(0.1, 1.0 + tree_fx("carry_drain_mult"))
+		if goblin_type == GoblinType.CARRIER:
+			drain_mult *= maxf(0.1, 1.0 + CampShopScript.weapon_bonus(int(goblin_type), gear_weapon_tier))
 		carry_motivation -= delta * CARRY_DRAIN_PER_SEC * drain_mult
 		_add_aptitude("carry", delta * CARRY_APTITUDE_PER_SEC)
 		# Переноска носилок — тоже труд и опыт, но срезана вдвое, чтобы не была единственным путём роста.
@@ -2078,6 +2122,10 @@ func _decide() -> void:
 			and (king == null or not is_instance_valid(king) or not king.can_move()):
 		_start_flee(flee_extra)
 		return
+	# Поход на стоянку в лавку/кузню: держим намерение, пока стоянка жива и нет угрозы рядом.
+	if _shop_trip_kind != "":
+		if _shop_trip_continues():
+			return
 	# P0: пока идём к цели грабежа или уже грабим, держим намерение (не сбрасываем путь/таймер на каждом think).
 	if state == State.LOOTING or (state == State.MOVE_TO_TARGET and bool(get_meta("want_loot", false))):
 		if (state == State.LOOTING and _can_complete_raid_target()) or (state != State.LOOTING and _can_keep_raid_target()):
@@ -2653,6 +2701,8 @@ func _apply_drummer_aura(delta: float) -> void:
 	if world == null or not world.has_method("get_goblins"):
 		return
 	var aura_radius: float = DRUMMER_AURA_RADIUS * spec_aura_radius_mult * (1.0 + tree_fx("aura_radius_mult"))
+	if goblin_type == GoblinType.DRUMMER:
+		aura_radius *= 1.0 + CampShopScript.weapon_bonus(int(goblin_type), gear_weapon_tier)
 	# П1: накопленная поддержка усиливает ауру (до +30%).
 	var support_mult: float = 1.0 + drummer_support_aura_bonus()
 	var tree_power: float = 1.0 + tree_fx("aura_power_mult")
@@ -2758,6 +2808,8 @@ func _start_carry() -> void:
 func _start_flee(policy_extra: Dictionary = {}) -> void:
 	if not alive or hp <= 0:
 		return
+	_shop_trip_kind = ""
+	_shop_service_t = 0.0
 	if _flee_exit_cooldown > 0.0 and world != null and world.has_method("inc_stat"):
 		world.inc_stat("flee_reenter_count")
 	_needs_commit_action = ""
@@ -2956,6 +3008,326 @@ func _follow_carry_slot() -> void:
 		_detach_from_king(); return
 	var handle_pos: Vector2 = king.get_handle_world_positions()[_carry_slot]
 	global_position = global_position.lerp(handle_pos, 0.25)
+
+func active_potion_value(kind: String) -> float:
+	if potion_buffs.has(kind):
+		var b: Dictionary = potion_buffs[kind]
+		if float(b.get("t", 0.0)) > 0.0:
+			return float(b.get("value", 0.0))
+	return 0.0
+
+func _update_shop_potions_timers(delta: float) -> void:
+	potion_global_cd = maxf(0.0, potion_global_cd - delta)
+	shopping_cd = maxf(0.0, shopping_cd - delta)
+	if not potion_cds.is_empty():
+		for k: Variant in potion_cds.keys():
+			potion_cds[k] = maxf(0.0, float(potion_cds[k]) - delta)
+	if not potion_buffs.is_empty():
+		var expired: Array = []
+		for k: Variant in potion_buffs.keys():
+			var b: Dictionary = potion_buffs[k]
+			b["t"] = float(b.get("t", 0.0)) - delta
+			if float(b["t"]) <= 0.0:
+				expired.append(k)
+		for k: Variant in expired:
+			potion_buffs.erase(k)
+	_shop_scan_acc += delta
+	if _shop_scan_acc >= 0.25:
+		_shop_scan_acc = 0.0
+		if _shop_trip_kind == "":
+			_maybe_start_shop_trip()
+		_maybe_use_potions()
+
+func _potion_tier_by_kind(kind: String) -> int:
+	for p: Dictionary in potions:
+		if str(p.get("kind", "")) == kind:
+			return int(p.get("tier", 1))
+	return 0
+
+func _can_use_potion(kind: String) -> bool:
+	if potion_global_cd > 0.0:
+		return false
+	if float(potion_cds.get(kind, 0.0)) > 0.0:
+		return false
+	return _potion_tier_by_kind(kind) > 0
+
+func _use_potion(kind: String) -> bool:
+	var idx: int = -1
+	for i in range(potions.size()):
+		if str(potions[i].get("kind", "")) == kind:
+			idx = i
+			break
+	if idx < 0:
+		return false
+	var entry: Dictionary = potions[idx]
+	var tier: int = clampi(int(entry.get("tier", 1)), 1, 3)
+	var val: float = CampShopScript.potion_value(kind, tier)
+	potions.remove_at(idx)
+	if kind == "vigor":
+		carry_motivation = clampf(carry_motivation + val, 0.0, 100.0)
+	else:
+		potion_buffs[kind] = {"t": CampShopScript.potion_duration(kind, tier), "value": val, "tier": tier}
+	potion_cds[kind] = CampShopScript.potion_cooldown(kind, tier)
+	potion_global_cd = CampShopScript.POTION_GLOBAL_CD
+	_stat("potion_used")
+	if world != null and world.has_method("record_world_event"):
+		world.record_world_event("potion_used", {"goblin": goblin_name, "potion": kind, "tier": tier, "value": val, "hp": hp, "state": str(state)})
+	_record_decision("use_potion", "camp_shop", val, null, {"potion": kind, "tier": tier})
+	return true
+
+func _maybe_use_potions() -> void:
+	if potions.is_empty() or potion_global_cd > 0.0:
+		return
+	var ratio: float = float(hp) / float(maxi(1, max_hp))
+	var e: Node2D = _find_nearest_enemy()
+	var ed: float = 9999.0
+	if e != null and is_instance_valid(e):
+		ed = global_position.distance_to(e.global_position)
+	if goblin_type == GoblinType.CARRIER and carry_motivation < 25.0 and _can_use_potion("vigor"):
+		if _use_potion("vigor"):
+			return
+	if ratio < 0.50 and (ed <= 180.0 or state == State.ATTACKING or _combat_timer > 0.0) and _can_use_potion("stoneskin"):
+		if _use_potion("stoneskin"):
+			return
+	if ratio > 0.40 and (state == State.ATTACKING or (_combat_timer > 0.0 and _attack_target != null and is_instance_valid(_attack_target))) and _can_use_potion("rage"):
+		if _use_potion("rage"):
+			return
+	if _can_use_potion("swift"):
+		var want: bool = false
+		if state == State.CARRYING and king != null and is_instance_valid(king) and ("has_target" in king and bool(king.has_target)):
+			want = true
+		elif state == State.FLEEING and ed <= 200.0:
+			want = true
+		elif (goblin_type == GoblinType.ARCHER or goblin_type == GoblinType.WARRIOR) and state == State.MOVE_TO_TARGET and _current_choice == "attack" and _attack_target != null and is_instance_valid(_attack_target) and global_position.distance_to(_attack_target.global_position) > 120.0:
+			want = true
+		if want:
+			_use_potion("swift")
+
+func _shop_reserve() -> int:
+	var best: String = best_tree_node_available()
+	if best == "" or tree_has(best):
+		return 0
+	var cost: int = TalentTreesScript.gold_cost(best)
+	if skill_wants_gold() or can_learn_tree_talent(best):
+		return cost
+	return 0
+
+func _potion_preference() -> Array:
+	match goblin_type:
+		GoblinType.CARRIER: return ["vigor", "swift"]
+		GoblinType.WARRIOR: return ["rage", "stoneskin"]
+		GoblinType.ARCHER: return ["rage", "swift"]
+		GoblinType.DRUMMER: return ["vigor", "stoneskin"]
+		GoblinType.GATHERER: return ["swift", "stoneskin"]
+		_: return ["rage", "swift"]
+
+func _shop_pick_potion(camp: Node) -> Dictionary:
+	if camp == null or not is_instance_valid(camp) or not bool(camp.shop_open):
+		return {}
+	if potions.size() >= int(world.max_potion_slots()):
+		return {}
+	var budget: int = personal_gold - _shop_reserve()
+	if budget <= 0:
+		return {}
+	var mult: float = float(world.goblin_shop_price_mult())
+	var existing: Array = []
+	for p: Dictionary in potions:
+		existing.append(str(p.get("kind", "")))
+	var prefs: Array = _potion_preference()
+	var all_kinds: Array = []
+	for k: Variant in prefs:
+		if not all_kinds.has(k):
+			all_kinds.append(k)
+	for k: String in CampShopScript.POTION_ORDER:
+		if not all_kinds.has(k):
+			all_kinds.append(k)
+	for allow_existing: bool in [false, true]:
+		for kind_v: Variant in all_kinds:
+			var kind: String = str(kind_v)
+			if not allow_existing and existing.has(kind):
+				continue
+			for tier: int in [3, 2, 1]:
+				if not bool(world.potion_tier_unlocked(tier)):
+					continue
+				var cost: int = CampShopScript.potion_price(kind, tier, mult)
+				if cost <= budget:
+					return {"kind": "potion", "id": kind, "tier": tier, "cost": cost}
+	return {}
+
+func _shop_pick_gear(camp: Node) -> Dictionary:
+	if camp == null or not is_instance_valid(camp) or not bool(camp.forge_open):
+		return {}
+	var budget: int = personal_gold - _shop_reserve()
+	if budget <= 0:
+		return {}
+	var mult: float = float(world.goblin_shop_price_mult())
+	for slot: String in ["weapon", "armor"]:
+		var cur: int = gear_weapon_tier if slot == "weapon" else gear_armor_tier
+		var nxt: int = cur + 1
+		if nxt > 3 or not bool(world.gear_tier_unlocked(nxt)):
+			continue
+		var full: int = CampShopScript.weapon_price(nxt, mult) if slot == "weapon" else CampShopScript.armor_price(nxt, mult)
+		var trade: int = 0
+		if cur > 0:
+			trade = CampShopScript.weapon_price(cur, mult) if slot == "weapon" else CampShopScript.armor_price(cur, mult)
+		var cost: int = maxi(1, full - trade)
+		if cost <= budget:
+			return {"kind": "gear", "slot": slot, "tier": nxt, "cost": cost}
+	return {}
+
+func _shop_trip_candidate(camp: Node) -> Dictionary:
+	var p: Dictionary = _shop_pick_potion(camp)
+	if not p.is_empty():
+		p["trip"] = "shop"
+		return p
+	var g: Dictionary = _shop_pick_gear(camp)
+	if not g.is_empty():
+		g["trip"] = "forge"
+		return g
+	return {}
+
+func _maybe_start_shop_trip() -> void:
+	if not alive or world == null or not world.has_method("get_active_camp"):
+		return
+	if shopping_cd > 0.0:
+		return
+	if state in [State.CARRYING, State.ATTACKING, State.FLEEING, State.HEALING, State.LOOTING]:
+		return
+	if bool(get_meta("want_carry", false)) or bool(get_meta("want_loot", false)):
+		return
+	var camp: Node = world.get_active_camp()
+	if camp == null or not is_instance_valid(camp) or not bool(camp.active):
+		return
+	var cand: Dictionary = _shop_trip_candidate(camp)
+	if cand.is_empty():
+		return
+	var e: Node2D = _find_nearest_enemy()
+	if e != null and is_instance_valid(e) and global_position.distance_to(e.global_position) < 280.0:
+		return
+	var trip_kind: String = str(cand.get("trip", "shop"))
+	var pos: Vector2 = camp.shop_world_pos() if trip_kind == "shop" else camp.forge_world_pos()
+	if world.has_method("get_goblins"):
+		for o: Variant in world.get_goblins():
+			if o == self or not is_instance_valid(o):
+				continue
+			if ("_shop_trip_kind" in o) and str(o._shop_trip_kind) != "" and (o as Node2D).global_position.distance_to(pos) < 70.0:
+				return
+	_shop_trip_kind = trip_kind
+	_shop_trip_pos = pos
+	_shop_service_t = 0.0
+	_attack_target = null
+	_gather_target = null
+	state = State.MOVE_TO_TARGET
+	_current_choice = trip_kind
+	_go_to(pos)
+	_record_decision(trip_kind, "camp_shop", float(personal_gold), camp, {"camp_id": int(camp.camp_id), "tier": int(cand.get("tier", 1)), "cost": int(cand.get("cost", 0))})
+
+func _shop_trip_continues() -> bool:
+	if _shop_trip_kind == "":
+		return false
+	if world == null or not world.has_method("get_active_camp"):
+		_cancel_shop_trip()
+		return false
+	var camp: Node = world.get_active_camp()
+	if camp == null or not is_instance_valid(camp) or not bool(camp.active) 			or (_shop_trip_kind == "shop" and not bool(camp.shop_open)) 			or (_shop_trip_kind == "forge" and not bool(camp.forge_open)):
+		_cancel_shop_trip()
+		return false
+	if state in [State.CARRYING, State.ATTACKING, State.FLEEING, State.HEALING]:
+		_cancel_shop_trip()
+		return false
+	var e: Node2D = _find_nearest_enemy()
+	if e != null and is_instance_valid(e) and global_position.distance_to(e.global_position) < 260.0:
+		_cancel_shop_trip()
+		return false
+	var pos: Vector2 = camp.shop_world_pos() if _shop_trip_kind == "shop" else camp.forge_world_pos()
+	_shop_trip_pos = pos
+	state = State.MOVE_TO_TARGET
+	_current_choice = _shop_trip_kind
+	if global_position.distance_to(pos) > 44.0 and (path.is_empty() or path_index >= path.size() or target_pos.distance_to(pos) > 24.0):
+		_go_to(pos)
+	return true
+
+func _act_shop_trip(delta: float) -> void:
+	if not _shop_trip_continues():
+		return
+	if global_position.distance_to(_shop_trip_pos) <= 46.0:
+		state = State.IDLE
+		_shop_service_t += delta
+		if _shop_service_t >= CampShopScript.SERVICE_TIME:
+			_shop_complete_purchase(_shop_trip_kind)
+			_finish_shop_trip()
+		return
+	_move_along_path(delta)
+	if global_position.distance_to(_shop_trip_pos) <= 44.0:
+		state = State.IDLE
+
+func _shop_complete_purchase(trip_kind: String) -> bool:
+	var camp: Node = world.get_active_camp() if world != null and world.has_method("get_active_camp") else null
+	if camp == null or not is_instance_valid(camp):
+		return false
+	if trip_kind == "shop":
+		var cand: Dictionary = _shop_pick_potion(camp)
+		if cand.is_empty():
+			return false
+		var cost: int = int(cand.get("cost", 0))
+		if personal_gold < cost:
+			return false
+		personal_gold -= cost
+		potions.append({"kind": str(cand.get("id", "rage")), "tier": int(cand.get("tier", 1))})
+		_stat("potion_bought")
+		_stat("personal_gold_spent_shop", cost)
+		if world != null:
+			if world.has_method("inc_stat"):
+				world.inc_stat("personal_gold_spent_shop", cost)
+			if world.has_method("record_world_event"):
+				world.record_world_event("shop_purchase", {"goblin": goblin_name, "item": str(cand.get("id", "")), "tier": int(cand.get("tier", 1)), "cost": cost, "personal_gold_after": personal_gold, "camp_id": int(camp.camp_id)})
+		_record_decision("buy_potion", "camp_shop", float(cost), camp, {"item": str(cand.get("id", "")), "tier": int(cand.get("tier", 1)), "personal_gold_after": personal_gold})
+		return true
+	var gear: Dictionary = _shop_pick_gear(camp)
+	if gear.is_empty():
+		return false
+	var g_cost: int = int(gear.get("cost", 0))
+	if personal_gold < g_cost:
+		return false
+	personal_gold -= g_cost
+	var slot: String = str(gear.get("slot", "weapon"))
+	var tier: int = int(gear.get("tier", 1))
+	var prev: int = gear_weapon_tier if slot == "weapon" else gear_armor_tier
+	var old_max: int = max_hp
+	if slot == "weapon":
+		gear_weapon_tier = tier
+	else:
+		gear_armor_tier = tier
+	_recalc_stats()
+	if slot == "armor":
+		hp = min(max_hp, hp + maxi(0, max_hp - old_max))
+	_stat("gear_upgraded" if prev > 0 else "gear_bought")
+	if world != null:
+		if world.has_method("inc_stat"):
+			world.inc_stat("gear_upgraded" if prev > 0 else "gear_bought")
+			world.inc_stat("personal_gold_spent_forge", g_cost)
+		if world.has_method("record_world_event"):
+			world.record_world_event("gear_equipped", {"goblin": goblin_name, "slot": slot, "tier": tier, "cost": g_cost, "personal_gold_after": personal_gold, "camp_id": int(camp.camp_id)})
+	_record_decision("buy_gear", "camp_shop", float(g_cost), camp, {"slot": slot, "tier": tier, "personal_gold_after": personal_gold})
+	return true
+
+func _finish_shop_trip() -> void:
+	_shop_trip_kind = ""
+	_shop_service_t = 0.0
+	shopping_cd = CampShopScript.SHOPPING_COOLDOWN
+	if state in [State.IDLE, State.MOVE_TO_TARGET]:
+		state = State.WANDER
+		_current_choice = ""
+		_pick_wander_target(true)
+
+func _cancel_shop_trip() -> void:
+	_shop_trip_kind = ""
+	_shop_service_t = 0.0
+	shopping_cd = 5.0
+	if state in [State.IDLE, State.MOVE_TO_TARGET]:
+		state = State.WANDER
+		_current_choice = ""
+		_pick_wander_target(true)
 
 func _log(msg: String) -> void:
 	var prefix := "[Goblin:%s]" % goblin_name
@@ -3265,6 +3637,7 @@ func _calc_outgoing_damage(target: Variant, base_dmg: int) -> int:
 	if defend_mult > 0.0 and target != null and is_instance_valid(target) and ("_target" in target) and is_instance_valid(target._target) and target._target == king:
 		dmg *= 1.0 + defend_mult
 	dmg *= 1.0 + _tree_aura_dmg_bonus()
+	dmg *= 1.0 + active_potion_value("rage")
 	if target != null and is_instance_valid(target) and not ("enemy_type" in target) and not _is_hostile_human_target(target):
 		var siege_mult: float = tree_fx("siege_dmg_mult")
 		if siege_mult > 0.0:
@@ -3518,6 +3891,8 @@ func _do_attack(delta: float) -> void:
 			_start_attack_anim(minf(0.40, throw_cooldown * 0.7), true)
 			if _attack_target.has_method("take_damage"):
 				var throw_dmg: int = _calc_outgoing_damage(_attack_target, maxi(2, attack_damage))
+				if goblin_type == GoblinType.PEON:
+					throw_dmg = maxi(1, int(round(float(throw_dmg) * (1.0 + CampShopScript.weapon_bonus(int(goblin_type), gear_weapon_tier)))))
 				_attack_target.take_damage(throw_dmg, self)
 				var throw_killed: bool = _is_target_dead(_attack_target)
 				if throw_killed:
@@ -3621,6 +3996,7 @@ func take_damage(amount: int, _attacker: Node = null) -> void:
 		taken_m *= 1.0 - clampf(tree_fx("low_hp_dr"), 0.0, 0.6)
 	if state == State.FLEEING:
 		taken_m *= 1.0 - clampf(tree_fx("flee_dr"), 0.0, 0.5)
+	taken_m *= 1.0 - clampf(active_potion_value("stoneskin"), 0.0, 0.9)
 	dmg_in = maxi(1, int(round(float(dmg_in) * maxf(0.2, taken_m))))
 	var reduced: int = maxi(1, dmg_in - (armor + armor_bonus))
 	if _attacker != null and is_instance_valid(_attacker) and ("armor_pen" in _attacker):
@@ -4115,7 +4491,11 @@ func _move_along_path(delta: float) -> void:
 		catchup_m = 1.3
 	var shout_m: float = VILLAGER_SHOUT_SPEED_MULT if villager_shout_timer > 0.0 else 1.0
 	var banner_m: float = _royal_banner_mult()
-	var step: float = move_speed * boost * biome_mult * slow_m * flee_m * escort_m * catchup_m * shout_m * banner_m * delta
+	var swift_m: float = 1.0 + active_potion_value("swift")
+	var gather_m: float = 1.0
+	if goblin_type == GoblinType.GATHERER and gear_weapon_tier > 0 and _current_choice in ["gold", "stone", "collect_flag", "explore"]:
+		gather_m = 1.0 + CampShopScript.weapon_bonus(int(goblin_type), gear_weapon_tier)
+	var step: float = move_speed * boost * biome_mult * slow_m * flee_m * escort_m * catchup_m * shout_m * banner_m * swift_m * gather_m * delta
 	var res: Dictionary = NavigationScript.step_along_path(path, path_index, global_position, step, false)
 	global_position = res.position
 	path_index = int(res.path_index)
