@@ -3202,7 +3202,7 @@ func _maybe_start_shop_trip() -> void:
 	if cand.is_empty():
 		return
 	var e: Node2D = _find_nearest_enemy()
-	if e != null and is_instance_valid(e) and global_position.distance_to(e.global_position) < 280.0:
+	if e != null and is_instance_valid(e) and global_position.distance_to(e.global_position) < 180.0:
 		return
 	var trip_kind: String = str(cand.get("trip", "shop"))
 	var pos: Vector2 = camp.shop_world_pos() if trip_kind == "shop" else camp.forge_world_pos()
@@ -3236,7 +3236,7 @@ func _shop_trip_continues() -> bool:
 		_cancel_shop_trip()
 		return false
 	var e: Node2D = _find_nearest_enemy()
-	if e != null and is_instance_valid(e) and global_position.distance_to(e.global_position) < 260.0:
+	if e != null and is_instance_valid(e) and global_position.distance_to(e.global_position) < 150.0:
 		_cancel_shop_trip()
 		return false
 	var pos: Vector2 = camp.shop_world_pos() if _shop_trip_kind == "shop" else camp.forge_world_pos()

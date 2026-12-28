@@ -504,10 +504,15 @@ func _choose_long_goal(main_node: Node, kpos: Vector2, lairs: Array) -> void:
 		return
 	# 3) Лечение на стоянке, если король/отряд потрёпаны и рядом никого нет.
 	var low_army: bool = _long_goblin_peak >= 6 and gn < int(float(_long_goblin_peak) * 0.7)
-	if elapsed >= _long_camp_cd_until and enemies420 == 0 and (hp_ratio < 0.65 or low_army):
+	var want_shop: bool = false
+	for g: Variant in goblins:
+		if is_instance_valid(g) and ("personal_gold" in g) and int(g.personal_gold) >= 80:
+			want_shop = true
+			break
+	if elapsed >= _long_camp_cd_until and enemies420 == 0 and (hp_ratio < 0.65 or low_army or want_shop):
 		_long_phase = "camp"
 		_long_camp_cd_until = elapsed + 180.0
-		_long_phase_until = elapsed + 65.0
+		_long_phase_until = elapsed + 80.0
 		_bot_counters["bot_long_camps"] = int(_bot_counters.get("bot_long_camps", 0)) + 1
 		_set_goal(main_node, "hold", kpos)
 		return
