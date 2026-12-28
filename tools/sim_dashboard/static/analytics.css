@@ -72,3 +72,15 @@ details summary { cursor: pointer; color: #cfe0ee; margin: 8px 0; }
 .filter-note { margin-top: 8px; }
 .group-pill { display:inline-flex; align-items:center; gap:6px; }
 .group-pill i { width:10px; height:10px; border-radius:2px; display:inline-block; background:#fff; }
+
+label.inline { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+label.inline input[type="checkbox"] { width: auto; }
+.preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.preset-row button { padding: 5px 8px; font-size: 11px; }
+.batch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 950px) { .batch-grid { grid-template-columns: 1fr; } }
+.batch-card { background: #151a21; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.batch-card.batch-a { border-color: #2f5f86; }
+.batch-card.batch-b { border-color: #7a5f2a; }
+.batch-card h3 { margin: 0 0 10px 0; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.batch-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

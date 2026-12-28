@@ -16,7 +16,7 @@ const UPGRADE_RU = {
 };
 const CLASS_COLORS = ['#7cc36a','#4aa3df','#e0a84a','#d96a8f','#9b7ede','#4dc7b5','#e07a5f','#b8d15a','#c56cf0','#66c2a5'];
 const OUTCOME_COLORS = { win: '#5aa35a', loss: '#c0504d', time_limit: '#c9a44a', other: '#6b7280' };
-const state = { data: null, source: '', scenario: '', active: new Set(), colors: {}, selectedRunId: null };
+const state = { data: null, source: '', scenario: '', fromTs: null, toTs: null, compare: false, active: new Set(), colors: {}, selectedRunId: null, view: null };
 
 function el(id) { return document.getElementById(id); }
 function esc(s) { return String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;'); }
@@ -28,6 +28,8 @@ function fmt1(v) { if (v === null || v === undefined || !Number.isFinite(Number(
 function fmtPct(v) { if (v === null || v === undefined || !Number.isFinite(Number(v))) return '—'; return Number(v).toFixed(1) + '%'; }
 
 function groupTitle(g) {
+  if (g === 'A') return 'Пачка A';
+  if (g === 'B') return 'Пачка B';
   if (g === 'live_play') return 'Живой прогон';
   const m = String(g).match(/^(bot_[a-z]+)@(\d+)$/);
   if (m) return (SCENARIO_RU[m[1]] || m[1]) + ' · ' + m[2] + 'с';
@@ -36,12 +38,14 @@ function groupTitle(g) {
   return SCENARIO_RU[g] || g;
 }
 function shortGroup(g) {
+  if (g === 'A') return 'Пачка A';
+  if (g === 'B') return 'Пачка B';
   const m = String(g).match(/^(bot_[a-z]+)@(\d+)$/);
   if (m) return (SCENARIO_RU[m[1]] || m[1]).replace('Бот: ', '') + ' ' + m[2] + 'с';
   if (g === 'live_play') return 'Живой';
   return groupTitle(g);
 }
-function groupColor(g) { return state.colors[g] || PALETTE[0]; }
+function groupColor(g) { if (g === 'A') return '#4aa3df'; if (g === 'B') return '#e0a84a'; return state.colors[g] || PALETTE[0]; }
 
 async function api(path) {
   const r = await fetch(path, { headers: { 'Content-Type': 'application/json' } });
@@ -61,17 +65,84 @@ function defaultActive(groups) {
   return s;
 }
 
+function runTsMs(r) { return num(r.ts) * 1000; }
+function parseInputTs(v) {
+  if (!v) return null;
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) ? t : null;
+}
+function fmtLocalInput(ms) {
+  const d = new Date(ms);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function fmtRunTime(r) {
+  if (!num(r.ts)) return '—';
+  const d = new Date(num(r.ts) * 1000);
+  return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+function periodText(fromTs, toTs) {
+  const f = v => v === null || v === undefined ? '…' : new Date(v).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  if (fromTs === null && toTs === null) return 'всё время';
+  return `${f(fromTs)} — ${f(toTs)}`;
+}
+function inPeriod(r, fromTs, toTs) {
+  const t = runTsMs(r);
+  if (fromTs !== null && t < fromTs) return false;
+  if (toTs !== null && t > toTs) return false;
+  return true;
+}
 function filteredBaseRuns() {
-  return state.data.runs.filter(r => (!state.source || r.source === state.source) && (!state.scenario || r.scenario === state.scenario));
+  let runs = state.data.runs.filter(r => (!state.source || r.source === state.source) && (!state.scenario || r.scenario === state.scenario));
+  if (!state.compare) runs = runs.filter(r => inPeriod(r, state.fromTs, state.toTs));
+  return runs;
 }
-function runsForCharts() {
-  const runs = filteredBaseRuns();
-  const active = state.active;
-  return runs.filter(r => active.has(r.group));
+function batchFilter(prefix) {
+  const grp = el(prefix + 'Group').value;
+  const tag = el(prefix + 'Tag').value;
+  const src = el(prefix + 'Source').value;
+  const from = parseInputTs(el(prefix + 'From').value);
+  const to = parseInputTs(el(prefix + 'To').value);
+  return state.data.runs.filter(r =>
+    (!grp || r.group === grp) &&
+    (!tag || (r.tags || []).includes(tag)) &&
+    (!src || r.source === src) &&
+    inPeriod(r, from, to)
+  );
 }
-function activeGroups() {
-  const runs = runsForCharts();
-  return presentGroups(runs).map(g => g.key);
+function buildView() {
+  if (state.compare) {
+    const a = batchFilter('batchA').map(r => Object.assign({}, r, { group: 'A', _origGroup: r.group }));
+    const b = batchFilter('batchB').map(r => Object.assign({}, r, { group: 'B', _origGroup: r.group }));
+    return { groups: ['A', 'B'], allRuns: [...a, ...b], groupRuns: { A: a, B: b } };
+  }
+  const base = filteredBaseRuns();
+  const groups = presentGroups(base).map(g => g.key).filter(g => state.active.has(g));
+  const groupRuns = {};
+  const all = [];
+  groups.forEach(g => { const rs = base.filter(r => r.group === g); groupRuns[g] = rs; all.push(...rs); });
+  return { groups, allRuns: all, groupRuns };
+}
+function updateStatus() {
+  const st = el('filterStatus');
+  if (!state.data) return;
+  if (state.compare) {
+    const a = batchFilter('batchA').length;
+    const b = batchFilter('batchB').length;
+    st.textContent = `Режим сравнения пачек: A — ${a} прогонов, B — ${b} прогонов · периоды задаются в карточках пачек`;
+  } else {
+    const shown = presentGroups(filteredBaseRuns()).filter(g => state.active.has(g.key)).reduce((acc, g) => acc + g.n, 0);
+    st.textContent = `Показано прогонов: ${shown} из ${state.data.runs.length} · активных групп: ${state.active.size} · период: ${periodText(state.fromTs, state.toTs)}`;
+  }
+  ['batchACount', 'batchBCount'].forEach((id, i) => {
+    const p = i === 0 ? 'batchA' : 'batchB';
+    const c = el(id);
+    if (c) {
+      const rs = batchFilter(p);
+      const wins = rs.filter(r => r.outcome === 'win').length;
+      c.textContent = `Прогонов: ${rs.length}${rs.length ? ` · побед: ${wins} (${Math.round(wins / rs.length * 100)}%)` : ''}`;
+    }
+  });
 }
 
 function buildScenarioFilter() {
@@ -101,8 +172,7 @@ function refreshGroupChips() {
       renderAll();
     });
   });
-  const shown = runsForCharts();
-  el('filterStatus').textContent = `Показано прогонов: ${shown.length} из ${state.data.runs.length} · активных групп: ${state.active.size}`;
+  updateStatus();
 }
 
 function computeAgg(runs) {
@@ -249,7 +319,7 @@ function renderOutcomes(groups, aggs) {
 
 function renderScatter(groups, aggs) {
   const box = el('kingScatter');
-  const runs = runsForCharts().filter(r => r.king_hp_min !== null && r.king_hp_min !== undefined);
+  const runs = (state.view ? state.view.allRuns : []).filter(r => r.king_hp_min !== null && r.king_hp_min !== undefined);
   if (!groups.length || !runs.length) { box.innerHTML = '<p class="chart-note">Нет данных min HP короля в выборке.</p>'; return; }
   const laneH = 34, left = 128, right = 140, top = 14, bottom = 26;
   const W = 760, H = top + bottom + groups.length * laneH;
@@ -562,15 +632,13 @@ function renderMetricsTable(groups, aggs) {
 
   // Все счётчики
   const keysSet = new Set();
+  const runsByGroup = (state.view && state.view.groupRuns) || {};
   groups.forEach(g => {
-    const runs = runsForCharts().filter(r => r.group === g);
+    const runs = runsByGroup[g] || [];
     runs.forEach(r => Object.keys(r.counters || {}).forEach(k => keysSet.add(k)));
   });
   const keys = [...keysSet].sort();
   let h2 = '<table class="mtable"><thead><tr><th>Счётчик</th>' + groups.map(g => `<th>${esc(shortGroup(g))}</th>`).join('') + '</tr></thead><tbody>';
-  groups.forEach((g, gi) => { /* precompute */ });
-  const runsByGroup = {};
-  groups.forEach(g => { runsByGroup[g] = runsForCharts().filter(r => r.group === g); });
   keys.forEach(k => {
     const vals = groups.map(g => {
       const rs = runsByGroup[g];
@@ -587,13 +655,15 @@ function renderMetricsTable(groups, aggs) {
 function renderRunsTable(runs, groups) {
   const box = el('runsTable');
   const list = [...runs].sort((a, b) => b.id - a.id).slice(0, 400);
-  let html = '<table class="mtable"><thead><tr><th>ID</th><th>Группа</th><th>Источник</th><th>Seed</th><th>Итог</th><th>Сек</th><th>Золото</th><th>min HP</th><th>Враги</th><th>Гоблины</th><th>Улучш.</th><th>Возвр.</th><th>Mismatch</th></tr></thead><tbody>';
+  let html = '<table class="mtable"><thead><tr><th>ID</th><th>Время</th><th>Группа</th><th>Источник</th><th>Seed</th><th>Итог</th><th>Сек</th><th>Золото</th><th>min HP</th><th>Враги</th><th>Гоблины</th><th>Улучш.</th><th>Возвр.</th><th>Mismatch</th></tr></thead><tbody>';
   list.forEach(r => {
     const mismatch = r.osc && r.osc.decisions > 0 ? `${Math.round(r.osc.mismatch / r.osc.decisions * 100)}%` : '—';
     const cls = r.id === state.selectedRunId ? 'selected' : '';
+    const grpTitle = r._origGroup ? ` title="Исходная группа: ${esc(groupTitle(r._origGroup))}"` : '';
     html += `<tr class="clickable ${cls}" data-run-id="${r.id}">
       <td>${r.id}</td>
-      <td><span class="group-pill"><i style="background:${groupColor(r.group)}"></i>${esc(shortGroup(r.group))}</span></td>
+      <td>${esc(fmtRunTime(r))}</td>
+      <td><span class="group-pill"${grpTitle}><i style="background:${groupColor(r.group)}"></i>${esc(shortGroup(r.group))}</span></td>
       <td>${esc(r.source === 'live_gameplay' ? 'live' : 'sim')}</td>
       <td>${esc(r.seed)}</td>
       <td>${esc(r.ended_reason || '—')}</td>
@@ -611,7 +681,7 @@ function renderRunsTable(runs, groups) {
   box.innerHTML = html;
   box.querySelectorAll('tr.clickable').forEach(tr => tr.addEventListener('click', () => {
     state.selectedRunId = Number(tr.dataset.runId);
-    renderRunsTable(runsForCharts(), activeGroups());
+    if (state.view) renderRunsTable(state.view.allRuns, state.view.groups);
     const run = state.data.runs.find(r => r.id === state.selectedRunId);
     const prof = el('runProfile');
     if (!run) { prof.innerHTML = ''; return; }
@@ -645,12 +715,14 @@ function renderKPIs(runs, groups, aggs) {
 }
 
 function renderAll() {
-  const runs = runsForCharts();
-  const groups = activeGroups();
+  const view = buildView();
+  state.view = view;
+  const runs = view.allRuns;
+  const groups = view.groups;
   const aggs = {};
-  groups.forEach(g => { aggs[g] = computeAgg(runs.filter(r => r.group === g)); });
+  groups.forEach(g => { aggs[g] = computeAgg(view.groupRuns[g] || []); });
   state.aggs = aggs;
-  el('filterStatus').textContent = `Показано прогонов: ${runs.length} из ${state.data.runs.length} · активных групп: ${state.active.size}`;
+  updateStatus();
   renderKPIs(runs, groups, aggs);
   renderOutcomes(groups, aggs);
   el('durationMetrics').innerHTML = metricBlocksHtml([
@@ -756,6 +828,31 @@ function renderAll() {
   renderRunsTable(runs, groups);
 }
 
+function initBatchControls() {
+  const pgroups = presentGroups(state.data.runs);
+  const tagCounts = {};
+  state.data.runs.forEach(r => (r.tags || []).forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; }));
+  const tags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a]);
+  const groupOpts = '<option value="">Любая группа</option>' + pgroups.map(g => `<option value="${esc(g.key)}">${esc(groupTitle(g.key))} (${g.n})</option>`).join('');
+  const tagOpts = '<option value="">Любой тег</option>' + tags.map(t => `<option value="${esc(t)}">${esc(t)} (${tagCounts[t]})</option>`).join('');
+  ['batchAGroup', 'batchBGroup'].forEach(id => {
+    const e = el(id); const prev = e.value;
+    e.innerHTML = groupOpts;
+    if (prev && pgroups.some(g => g.key === prev)) e.value = prev;
+  });
+  ['batchATag', 'batchBTag'].forEach(id => {
+    const e = el(id); const prev = e.value;
+    e.innerHTML = tagOpts;
+    if (prev && tags.includes(prev)) e.value = prev;
+  });
+  // Разумные значения по умолчанию: A — первая активная/крупнейшая группа, B — следующая другая.
+  if (!el('batchAGroup').value && pgroups.length) el('batchAGroup').value = pgroups[0].key;
+  if (!el('batchBGroup').value && pgroups.length) {
+    const a = el('batchAGroup').value;
+    el('batchBGroup').value = (pgroups.find(g => g.key !== a) || pgroups[0]).key;
+  }
+}
+
 function initColors() {
   const groups = presentGroups(state.data.runs);
   groups.sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));
@@ -773,17 +870,58 @@ async function load() {
   }
   initColors();
   buildScenarioFilter();
+  initBatchControls();
   state.active = defaultActive(presentGroups(filteredBaseRuns()));
   refreshGroupChips();
   renderAll();
 }
 
+function onPeriodChanged() {
+  state.fromTs = parseInputTs(el('fFrom').value);
+  state.toTs = parseInputTs(el('fTo').value);
+  const groups = presentGroups(filteredBaseRuns());
+  state.active = defaultActive(groups);
+  refreshGroupChips(); renderAll();
+}
+function setPeriodPreset(kind) {
+  const now = new Date();
+  let from = null, to = null;
+  if (kind === 'today') {
+    from = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+    to = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
+  } else if (kind === '24h') {
+    from = now.getTime() - 24 * 3600 * 1000; to = now.getTime();
+  } else if (kind === '7d') {
+    from = now.getTime() - 7 * 24 * 3600 * 1000; to = now.getTime();
+  }
+  el('fFrom').value = from === null ? '' : fmtLocalInput(from);
+  el('fTo').value = to === null ? '' : fmtLocalInput(to);
+  state.fromTs = from; state.toTs = to;
+  const base = filteredBaseRuns();
+  if (state.compare) {
+    el('batchAFrom').value = el('fFrom').value; el('batchATo').value = el('fTo').value;
+    el('batchBFrom').value = el('fFrom').value; el('batchBTo').value = el('fTo').value;
+  } else {
+    state.active = defaultActive(presentGroups(base));
+  }
+  refreshGroupChips(); renderAll();
+}
+function onCompareToggle() {
+  state.compare = el('cmpToggle').checked;
+  el('normalGroupBlock').style.display = state.compare ? 'none' : '';
+  el('batchPanels').style.display = state.compare ? '' : 'none';
+  if (state.compare) {
+    // При включении сравнения переносим текущий период в пачки, если он ещё не задан.
+    ['batchAFrom', 'batchBFrom'].forEach(id => { if (!el(id).value && el('fFrom').value) el(id).value = el('fFrom').value; });
+    ['batchATo', 'batchBTo'].forEach(id => { if (!el(id).value && el('fTo').value) el(id).value = el('fTo').value; });
+    initBatchControls();
+  }
+  renderAll();
+}
 function bindControls() {
   el('fSource').addEventListener('change', () => {
     state.source = el('fSource').value;
     buildScenarioFilter();
-    const groups = presentGroups(filteredBaseRuns());
-    if (!groups.length) { state.scenario = ''; el('fScenario').value = ''; }
     state.active = defaultActive(presentGroups(filteredBaseRuns()));
     refreshGroupChips(); renderAll();
   });
@@ -791,6 +929,18 @@ function bindControls() {
     state.scenario = el('fScenario').value;
     state.active = defaultActive(presentGroups(filteredBaseRuns()));
     refreshGroupChips(); renderAll();
+  });
+  el('fFrom').addEventListener('change', onPeriodChanged);
+  el('fTo').addEventListener('change', onPeriodChanged);
+  el('presetAll').addEventListener('click', () => setPeriodPreset('all'));
+  el('presetToday').addEventListener('click', () => setPeriodPreset('today'));
+  el('preset24').addEventListener('click', () => setPeriodPreset('24h'));
+  el('preset7d').addEventListener('click', () => setPeriodPreset('7d'));
+  el('cmpToggle').addEventListener('change', onCompareToggle);
+  ['batchAGroup', 'batchATag', 'batchASource', 'batchAFrom', 'batchATo',
+   'batchBGroup', 'batchBTag', 'batchBSource', 'batchBFrom', 'batchBTo'].forEach(id => {
+    const e = el(id);
+    if (e) e.addEventListener('change', () => { updateStatus(); renderAll(); });
   });
   el('selectAllBtn').addEventListener('click', () => {
     state.active = new Set(presentGroups(filteredBaseRuns()).map(g => g.key));

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import datetime
 import json
 import math
 import os
@@ -13,6 +14,7 @@ STATIC = ROOT / 'static'
 DB_PATH = ROOT / 'data' / 'stats.db'
 LIVE_DIR = ROOT / 'data' / 'live_runs'
 ANALYTICS_CACHE_PATH = ROOT / 'data' / 'analytics_cache.json'
+ANALYTICS_CACHE_VERSION = 3
 
 # Базовые цены улучшений короля (scripts/main.gd); фактические цены зависят от давления.
 KING_UPGRADE_BASE = {
@@ -641,6 +643,29 @@ def _goblins_summary(raw):
     }
 
 
+def _run_timestamp(row, raw, source):
+    """Epoch seconds запуска/записи прогона: live — config.started_at, иначе created_at (UTC)."""
+    cfg = raw.get('config') or {}
+    if source == 'live_gameplay':
+        s = cfg.get('started_at') or cfg.get('saved_at')
+        if s:
+            try:
+                txt = str(s).strip().replace('Z', '+00:00')
+                dt = datetime.datetime.fromisoformat(txt)
+                # naive started_at/saved_at в config live-сессии — локальное время машины игрока
+                return int(dt.timestamp()), str(s)
+            except Exception:
+                pass
+    ca = row['created_at']
+    if ca:
+        try:
+            dt = datetime.datetime.strptime(str(ca), '%Y-%m-%d %H:%M:%S').replace(tzinfo=datetime.timezone.utc)
+            return int(dt.timestamp()), str(ca)
+        except Exception:
+            pass
+    return 0, ''
+
+
 def _derive_run_analytics(row, counters):
     raw = {}
     try:
@@ -742,6 +767,8 @@ def _derive_run_analytics(row, counters):
         'id': int(row['id']),
         'scenario': scenario,
         'source': source,
+        'ts': _run_timestamp(row, raw, source)[0],
+        'ts_src': _run_timestamp(row, raw, source)[1],
         'mode': mode,
         'group': group_key,
         'group_label': group_label,
@@ -798,7 +825,7 @@ def query_analytics():
     conn = db()
     info = conn.execute('SELECT COUNT(*) AS n, COALESCE(MAX(id),0) AS mx FROM runs').fetchone()
     conn.close()
-    key = f"{info['n']}:{info['mx']}"
+    key = f"v{ANALYTICS_CACHE_VERSION}:{info['n']}:{info['mx']}"
     if ANALYTICS_CACHE_PATH.exists():
         try:
             cached = json.loads(ANALYTICS_CACHE_PATH.read_text(encoding='utf-8'))

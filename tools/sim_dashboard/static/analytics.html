@@ -35,7 +35,26 @@
             <option value="">Все сценарии</option>
           </select>
         </label>
-        <div style="grid-column: 1 / -1;">
+        <label>Период с
+          <input id="fFrom" type="datetime-local" />
+        </label>
+        <label>Период по
+          <input id="fTo" type="datetime-local" />
+        </label>
+        <div>
+          <div class="muted small" style="margin-bottom:6px;">Быстрый интервал</div>
+          <div class="preset-row">
+            <button class="secondary" id="presetAll" type="button">За всё время</button>
+            <button class="secondary" id="presetToday" type="button">Сегодня</button>
+            <button class="secondary" id="preset24" type="button">24 часа</button>
+            <button class="secondary" id="preset7d" type="button">7 дней</button>
+          </div>
+        </div>
+        <label class="inline" style="align-self:end;padding-bottom:9px;">
+          <input id="cmpToggle" type="checkbox" /> Сравнить две пачки (A/B)
+        </label>
+
+        <div style="grid-column: 1 / -1;" id="normalGroupBlock">
           <div class="metric-title" style="margin-bottom:6px;">
             <span>Группы для графиков</span>
             <span>
@@ -45,8 +64,65 @@
             </span>
           </div>
           <div id="groupChips" class="chips"></div>
-          <p id="filterStatus" class="muted small filter-note"></p>
         </div>
+
+        <div style="grid-column: 1 / -1; display: none;" id="batchPanels">
+          <div class="batch-grid">
+            <div class="batch-card batch-a">
+              <h3><i class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#4aa3df;"></i> Пачка A</h3>
+              <div class="batch-fields">
+                <label>Группа (серия)
+                  <select id="batchAGroup"></select>
+                </label>
+                <label>Тег
+                  <select id="batchATag"></select>
+                </label>
+                <label>Источник
+                  <select id="batchASource">
+                    <option value="">Любой</option>
+                    <option value="sim">Симуляции (sim)</option>
+                    <option value="live_gameplay">Живая игра (live)</option>
+                  </select>
+                </label>
+                <label>Период с
+                  <input id="batchAFrom" type="datetime-local" />
+                </label>
+                <label>Период по
+                  <input id="batchATo" type="datetime-local" />
+                </label>
+              </div>
+              <div class="small" id="batchACount" style="margin-top:8px;"></div>
+            </div>
+            <div class="batch-card batch-b">
+              <h3><i class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e0a84a;"></i> Пачка B</h3>
+              <div class="batch-fields">
+                <label>Группа (серия)
+                  <select id="batchBGroup"></select>
+                </label>
+                <label>Тег
+                  <select id="batchBTag"></select>
+                </label>
+                <label>Источник
+                  <select id="batchBSource">
+                    <option value="">Любой</option>
+                    <option value="sim">Симуляции (sim)</option>
+                    <option value="live_gameplay">Живая игра (live)</option>
+                  </select>
+                </label>
+                <label>Период с
+                  <input id="batchBFrom" type="datetime-local" />
+                </label>
+                <label>Период по
+                  <input id="batchBTo" type="datetime-local" />
+                </label>
+              </div>
+              <div class="small" id="batchBCount" style="margin-top:8px;"></div>
+            </div>
+          </div>
+          <p class="muted small" style="margin-top:8px;">В режиме сравнения у каждой пачки свой период и фильтры; графики показывают две пачки (A/B), а в сводной таблице появляется колонка Δ (B−A).</p>
+        </div>
+
+        <p id="filterStatus" class="muted small filter-note" style="grid-column: 1 / -1;"></p>
       </div>
     </section>
 
