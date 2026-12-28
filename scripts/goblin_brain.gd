@@ -115,8 +115,8 @@ func evaluate_needs(g: Variant, policy_pref: String) -> Dictionary:
 		out.append({"action":"carry","score":carry_score,"reason":"carry_target"})
 
 	# --- Камни для метания: на старте и после трат пеон пополняет запас в безопасной обстановке ---
-	var stone_node: Node2D = g._find_nearest_stimulus("stone")
-	if stone_node != null and int(g.stones) < 5 and not path_locked:
+	var stone_node: Node2D = g._find_nearest_stimulus("stone") if not path_locked and int(g.stones) < 5 else null
+	if stone_node != null:
 		var near_enemy: Node2D = g._find_nearest_enemy()
 		var scared: bool = false
 		if near_enemy != null and is_instance_valid(near_enemy):
@@ -146,8 +146,8 @@ func evaluate_needs(g: Variant, policy_pref: String) -> Dictionary:
 
 	# --- Go eat food (to get carry motivation buff / self care) ---
 	# Плавная потребность до 65 мотивации вместо обрыва на 20 и почти нулевого бонуса для не-носильщиков.
-	var food_node: Node2D = g._find_nearest_stimulus("food")
-	if food_node != null and not path_locked:
+	var food_node: Node2D = null if path_locked else g._find_nearest_stimulus("food")
+	if food_node != null:
 		var dfood: float = g.global_position.distance_to(food_node.global_position)
 		var food_reach: float = minf(600.0, maxf(220.0, g._personal_leash() * 1.5))
 		var prox_food: float = 1.0 - clampf(dfood / 600.0, 0.0, 1.0)
@@ -189,9 +189,9 @@ func evaluate_needs(g: Variant, policy_pref: String) -> Dictionary:
 			out.append({"action":"rally","score":score_rally,"reason":"drum_rally","target":drum_node})
 
 	# --- Explore reward flag (open to all, first who reaches gets it) ---
-	var explore_node: Node2D = g._find_nearest_stimulus("explore")
-	var explore_elig: float = g._explore_eligible()
-	if explore_node != null and not path_locked and explore_elig > 0.0:
+	var explore_node: Node2D = null if path_locked else g._find_nearest_stimulus("explore")
+	var explore_elig: float = g._explore_eligible() if explore_node != null else 0.0
+	if explore_elig > 0.0:
 		var dexp: float = g.global_position.distance_to(explore_node.global_position)
 		var exp_leash: float = g._personal_leash()
 		var effective_range: float = clampf(exp_leash * 2.5, 200.0, 700.0)
@@ -330,7 +330,7 @@ func _gold_claimed_by_other(g: Variant, s: Variant) -> bool:
 
 ## Стабильный id гоблина (не зависит от instance_id/порядка узлов); fallback — instance_id.
 static func _stable_uid(n: Variant) -> int:
-	if "stable_id" in n and int(n.stable_id) > 0:
+	if "stable_id" in n and int(n.stable_id) >= 0:
 		return int(n.stable_id)
 	return int(n.get_instance_id())
 

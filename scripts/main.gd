@@ -61,6 +61,8 @@ var policy_tree_enabled: bool = false # гибрид policy tree + Utility AI (�
 
 var goblins: Array = []
 var stimuli: Array = []
+var _stimuli_by_type: Dictionary = {}
+var _indexed_stimuli := 0
 var enemies: Array = []
 var lairs: Array = []
 var villages: Array = []
@@ -148,6 +150,7 @@ var gold: int:
 		economy.reset(value)
 var _stim_id_seq: int = 1
 var _meat_rng := RandomNumberGenerator.new()
+var _visual_rng := RandomNumberGenerator.new()
 var _meat_rng_seeded: bool = false
 # World pressure (gradual difficulty, no hard timer)
 var world_pressure_level: int = 0
@@ -664,8 +667,15 @@ func get_ai_config() -> Dictionary:
 		"pressure_interval_base": _pressure_interval,
 	}
 
+# Вызывается до входа в дерево. UI-тесты тоже работают в headless, но им нужен HUD.
+func configure_simulation(without_ui := false) -> void:
+	run_source = "sim"
+	headless_data_only = DisplayServer.get_name() == "headless" and (without_ui or OS.get_cmdline_user_args().has("--no-visuals"))
+
 func _ready() -> void:
 	RunMetrics.data_only = headless_data_only
+	if headless_data_only:
+		hide()
 	if DisplayServer.get_name() == "headless" and is_inside_tree():
 		# Безоконный режим Godot создаёт квадратный вьюпорт 64×64; для тестов,
 		# ботов и симуляций фиксируем базовую видимую область 1280×720.
@@ -713,6 +723,7 @@ func _ready() -> void:
 			mission._update_panel()
 	if mission != null:
 		_refresh_hud()
+	_update_hostile_cache(0.0)
 	_center_camera_on_king()
 	if run_source == "manual":
 		_init_live_session()
@@ -733,7 +744,7 @@ func _setup_map() -> void:
 		map.map_seed = start_seed
 	add_child(map)
 	map.generate()
-	_reset_meat_rng()
+	_reset_map_rngs()
 	_record_map_report()
 	_spawn_stones()
 
@@ -771,14 +782,18 @@ func _spawn_initial_goblins() -> void:
 		_spawn_goblin(t as Goblin.GoblinType, start + Vector2(randf_range(-40, 40), randf_range(-40, 40)))
 	_spawn_campaign_leaders(start)
 
-func _spawn_goblin(type: Goblin.GoblinType, pos: Vector2) -> void:
+func _create_goblin(type: Goblin.GoblinType, pos: Vector2) -> Goblin:
 	var g: Goblin = Goblin.new()
+	g.stable_id = next_goblin_serial
+	next_goblin_serial += 1
 	g.goblin_type = type
 	add_child(g)
 	g.global_position = pos
 	g.setup(map, king, self)
-	g.stable_id = next_goblin_serial
-	next_goblin_serial += 1
+	return g
+
+func _spawn_goblin(type: Goblin.GoblinType, pos: Vector2) -> void:
+	var g := _create_goblin(type, pos)
 	g.goblin_name = _take_goblin_name()
 	# At start goblins are maximally motivated to carry
 	g.carry_motivation = 100.0
@@ -788,13 +803,7 @@ func _spawn_goblin(type: Goblin.GoblinType, pos: Vector2) -> void:
 
 
 func _spawn_goblin_from_snapshot(snap: Dictionary, pos: Vector2) -> Goblin:
-	var g: Goblin = Goblin.new()
-	g.goblin_type = int(snap.get("type", 0)) as Goblin.GoblinType
-	add_child(g)
-	g.global_position = pos
-	g.setup(map, king, self)
-	g.stable_id = next_goblin_serial
-	next_goblin_serial += 1
+	var g := _create_goblin(int(snap.get("type", 0)) as Goblin.GoblinType, pos)
 	g.apply_snapshot(snap)
 	if not used_goblin_names.has(g.goblin_name):
 		used_goblin_names.append(g.goblin_name)
@@ -1051,7 +1060,8 @@ func _ensure_meat_rng() -> void:
 		seed_value = int(map.map_seed) * 1000003 + 0x4D454154
 	_seed_meat_rng(seed_value)
 
-func _reset_meat_rng() -> void:
+func _reset_map_rngs() -> void:
+	_visual_rng.seed = map.map_seed ^ 0x56495355
 	_meat_rng_seeded = false
 	_ensure_meat_rng()
 
@@ -1116,7 +1126,7 @@ func _drop_meat_for_villager(villager: Node) -> void:
 func on_human_soldier_killed(unit: Node) -> void:
 	if unit == null or not is_instance_valid(unit):
 		return
-	_mark_hostile_cache_dirty()
+	_remove_hostile(unit)
 	var role_key: String = str(unit.role_key) if "role_key" in unit else ""
 	var source_key: String = MeatDropsScript.soldier_source_key(role_key)
 	var pos: Vector2 = unit.global_position if unit is Node2D else Vector2.ZERO
@@ -1155,6 +1165,7 @@ func on_stimulus_expired(s: Node) -> void:
 	})
 
 func notify_villager_killed(v: Node, villager: Node, attacker: Node) -> void:
+	_remove_hostile(villager)
 	inc_stat("villager_killed")
 	var is_elder: bool = villager != null and is_instance_valid(villager) and ("role" in villager) and str(villager.role) == "elder"
 	var anger_gain: int = Village.ANGER_ELDER_KILLED if is_elder else Village.ANGER_PEASANT_KILLED
@@ -1498,6 +1509,8 @@ func _clear_enemies() -> void:
 				e.alive = false
 			e.queue_free()
 	enemies.clear()
+	_hostile_cache.clear()
+	_hostile_cache_timer = 0.0
 	_mark_hostile_cache_dirty()
 
 func _clear_stimuli() -> void:
@@ -1507,6 +1520,7 @@ func _clear_stimuli() -> void:
 				s.taken = true
 			s.queue_free()
 	stimuli.clear()
+	_reset_stimulus_index()
 
 func _refresh_hud() -> void:
 	if hud != null:
@@ -1989,7 +2003,7 @@ func _regenerate() -> void:
 	_home_sample_timer = 0.0
 	map.map_seed = start_seed if start_seed != 0 else randi()
 	map.generate()
-	_reset_meat_rng()
+	_reset_map_rngs()
 	_record_map_report()
 	_spawn_stones()
 	var start_world: Vector2 = map.grid_to_world(map.start_cell) + Vector2(tile_size / 2.0, tile_size / 2.0)
@@ -2003,6 +2017,7 @@ func _regenerate() -> void:
 	king._regen_timer = 0.0
 	king.clear_target(); king.detach_all(); king.set_map(map)
 	_spawn_initial_goblins(); _spawn_initial_enemies()
+	_update_hostile_cache(0.0)
 	_center_camera_on_king(); _refresh_hud()
 	_log("RESET seed=%d" % map.map_seed)
 	if run_source == "manual":
@@ -2012,15 +2027,10 @@ func _process(delta: float) -> void:
 	if paused:
 		# Пауза: мир и таймеры стоят, но камера, HUD и меню продолжают работать.
 		_handle_camera_pan(delta)
-		_ui_refresh_timer -= delta
-		if _ui_refresh_timer <= 0.0:
-			_ui_refresh_timer = 0.2
-			_refresh_hud()
-			_update_goblin_info()
+		_tick_ui(delta)
 		return
 	_world_time += delta
 	_enemy_think_budget = ENEMY_THINK_BUDGET_PER_FRAME
-	_hostile_cache_timer = maxf(0.0, _hostile_cache_timer - delta)
 	_enemy_cache_timer -= delta
 	if _enemy_cache_timer <= 0.0:
 		_enemy_cache_timer = 1.0
@@ -2054,17 +2064,21 @@ func _process(delta: float) -> void:
 		_update_stone_respawn(delta)
 		if mission != null:
 			mission.update_living_world(self, delta)
+		_update_hostile_cache(delta)
 		_check_win_lose(delta)
 	# Debug-оверлеи перерисовываются только по явному переключению/изменению состояния,
 	# а не каждый кадр: постоянный queue_redraw всех юнитов был главным источником лагов.
 	# HUD/инспектор обновляем 5 раз в секунду, а не каждый кадр (важно для часа+).
+	_tick_ui(delta)
+
+func _tick_ui(delta: float) -> void:
+	if headless_data_only:
+		return
 	_ui_refresh_timer -= delta
 	if _ui_refresh_timer <= 0.0:
 		_ui_refresh_timer = 0.2
 		_refresh_hud()
 		_update_goblin_info()
-	# Avoid per-frame redraw spam; map is static, king redraws on changes
-	# (debug redraw kept manual/light)
 
 func _init_stim_cooldowns() -> void:
 	stim_cd_left.clear()
@@ -2081,13 +2095,16 @@ func _update_king_carriers_needed() -> void:
 	if king == null or not is_instance_valid(king):
 		return
 	var avail: int = 0
-	for g: Variant in get_goblins():
+	var capacity := maxi(1, int(king.max_carriers))
+	for g: Variant in goblins:
 		if not is_instance_valid(g) or not ("alive" in g) or not bool(g.alive):
 			continue
 		if "state" in g and int(g.state) in [int(Goblin.State.FLEEING), int(Goblin.State.HEALING)]:
 			continue
 		avail += 1
-	king.carriers_needed = clampi(avail, 1, maxi(1, int(king.max_carriers)))
+		if avail >= capacity:
+			break
+	king.carriers_needed = maxi(avail, 1)
 
 func _update_world_pressure(delta: float) -> void:
 	if king == null or not is_instance_valid(king): return
@@ -2518,6 +2535,7 @@ func _show_note(msg: String) -> void:
 
 func _cleanup_arrays() -> void:
 	stimuli = stimuli.filter(func(s): return is_instance_valid(s))
+	_reset_stimulus_index()
 	goblins = goblins.filter(func(g): return is_instance_valid(g))
 	enemies = enemies.filter(func(e): return is_instance_valid(e))
 	lairs = lairs.filter(func(l): return is_instance_valid(l) and not l.is_queued_for_deletion())
@@ -2607,22 +2625,35 @@ func _handle_camera_pan(delta: float) -> void:
 		input_controller.handle_camera_pan(delta)
 
 # --- API for goblins/enemies ---
+const STIMULUS_TYPES := {
+	"gold": Stimulus.StimulusType.GOLD,
+	"food": Stimulus.StimulusType.FOOD,
+	"drum": Stimulus.StimulusType.DRUM,
+	"whip": Stimulus.StimulusType.WHIP,
+	"collection_flag": Stimulus.StimulusType.WHIP,
+	"flag": Stimulus.StimulusType.FLAG,
+	"bounty": Stimulus.StimulusType.BOUNTY,
+	"explore": Stimulus.StimulusType.EXPLORE,
+	"stone": Stimulus.StimulusType.STONE,
+	"village_raid": Stimulus.StimulusType.VILLAGE_RAID,
+}
+
+func _reset_stimulus_index() -> void:
+	_stimuli_by_type.clear()
+	_indexed_stimuli = 0
+
 func get_stimuli(kind: String) -> Array:
+	# Между очистками стимулы только добавляются, тип задаётся до добавления.
+	# Отмеченные taken и удалённые узлы отбрасываем при каждом запросе.
+	for i in range(_indexed_stimuli, stimuli.size()):
+		var s = stimuli[i]
+		if is_instance_valid(s):
+			_stimuli_by_type.get_or_add(s.stimulus_type, []).append(s)
+	_indexed_stimuli = stimuli.size()
 	var out: Array = []
-	for s: Variant in stimuli:
-		if not is_instance_valid(s): continue
-		if "taken" in s and s.taken: continue
-		match kind:
-			"gold": if s.stimulus_type == Stimulus.StimulusType.GOLD: out.append(s)
-			"food": if s.stimulus_type == Stimulus.StimulusType.FOOD: out.append(s)
-			"drum": if s.stimulus_type == Stimulus.StimulusType.DRUM: out.append(s)
-			"whip": if s.stimulus_type == Stimulus.StimulusType.WHIP: out.append(s)
-			"collection_flag": if s.stimulus_type == Stimulus.StimulusType.WHIP: out.append(s)
-			"flag": if s.stimulus_type == Stimulus.StimulusType.FLAG: out.append(s)
-			"bounty": if s.stimulus_type == Stimulus.StimulusType.BOUNTY: out.append(s)
-			"explore": if s.stimulus_type == Stimulus.StimulusType.EXPLORE: out.append(s)
-			"stone": if s.stimulus_type == Stimulus.StimulusType.STONE: out.append(s)
-			"village_raid": if s.stimulus_type == Stimulus.StimulusType.VILLAGE_RAID: out.append(s)
+	for s: Variant in _stimuli_by_type.get(STIMULUS_TYPES.get(kind, -1), []):
+		if is_instance_valid(s) and not ("taken" in s and s.taken):
+			out.append(s)
 	return out
 
 func get_goblins() -> Array:
@@ -2665,13 +2696,24 @@ func get_recent_noise(pos: Vector2, max_dist: float = 220.0, max_age: float = 6.
 func _mark_hostile_cache_dirty() -> void:
 	_hostile_cache_dirty = true
 
+func _remove_hostile(unit: Node) -> void:
+	_hostile_cache.erase(unit)
+	_mark_hostile_cache_dirty()
+
+# После спавнов мира и до обработки дочерних юнитов. Внеплановое обновление
+# не сдвигает периодическую проверку статуса нейтральных целей.
+func _update_hostile_cache(delta: float) -> void:
+	_hostile_cache_timer -= delta
+	if _hostile_cache_timer <= 0.000001:
+		_hostile_cache_timer = HOSTILE_CACHE_INTERVAL
+		_hostile_cache_dirty = true
+	if _hostile_cache_dirty:
+		_rebuild_hostile_cache()
+		_hostile_cache_dirty = false
+
 ## Общий кэш враждебных целей для гоблинов (монстры + люди-комбатанты).
 ## Возвращает внутренний массив только для чтения; вызывающий не должен его менять.
 func get_hostile_targets_cached() -> Array:
-	if _hostile_cache_dirty or _hostile_cache_timer <= 0.0:
-		_rebuild_hostile_cache()
-		_hostile_cache_timer = HOSTILE_CACHE_INTERVAL
-		_hostile_cache_dirty = false
 	return _hostile_cache
 
 func _rebuild_hostile_cache() -> void:
@@ -2762,7 +2804,7 @@ func on_enemy_died(e: Node, killer: Node = null) -> void:
 			death_type = int(e.enemy_type)
 			death_pos = e.global_position
 	enemies.erase(e)
-	_mark_hostile_cache_dirty()
+	_remove_hostile(e)
 	if death_type >= 0:
 		_check_enemy_death_cascade(death_type, death_pos)
 	if e != null and is_instance_valid(e) and ("lair" in e) and e.lair != null and is_instance_valid(e.lair) and e.lair.has_method("on_enemy_unbind"):
@@ -3303,7 +3345,7 @@ func _update_goblin_info() -> void:
 		hud.update_goblin_info()
 
 func spawn_damage_number(pos: Vector2, amount: int, color: Color = Color(1,0.4,0.3)) -> void:
-	spawn_float_text(pos + Vector2(randf_range(-10, 10), -20), "-%d" % amount, color)
+	spawn_float_text(pos + Vector2(_visual_rng.randf_range(-10, 10), -20), "-%d" % amount, color)
 
 func _log(msg: String) -> void:
 	if headless_data_only and not verbose_logs:

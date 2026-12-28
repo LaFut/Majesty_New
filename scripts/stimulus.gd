@@ -42,6 +42,13 @@ var nutrition: float = 0.0 # базовая сытость до аппетита
 var source_type: String = ""
 var world: Node = null
 
+func _ready() -> void:
+	# Для постоянных ресурсов кадр нужен только анимации. У золота
+	# возраст влияет на падальщиков, а у меток обновляется цель.
+	if RunMetrics.data_only and lifetime < 0.0:
+		if stimulus_type == StimulusType.STONE or (stimulus_type == StimulusType.FOOD and food_kind == "wild"):
+			set_process(false)
+
 func take() -> bool:
 	if taken:
 		return false
@@ -100,7 +107,7 @@ func _process(delta: float) -> void:
 			global_position = found_v.global_position + Vector2(0, -42)
 	# Анимируем/перерисовываем только стимулы в кадре (или при отсутствии камеры, напр. в тестах).
 	# 70+ далёких стимулов раньше перестраивали draw-команды каждый кадр и съедали ~3 мс.
-	if _is_near_camera():
+	if not RunMetrics.data_only and _is_near_camera():
 		queue_redraw()
 
 func _is_near_camera() -> bool:

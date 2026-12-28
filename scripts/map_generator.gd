@@ -220,6 +220,13 @@ const BIOME_CARRY_MULT := {
 }
 
 func generate() -> void:
+	generate_data()
+	_pick_biome_texture_set()
+	queue_redraw()
+	map_generated.emit()
+
+# Генерация атласа не требует текстур, сигналов или доступа к дереву сцены.
+func generate_data() -> void:
 	if map_seed == 0:
 		map_seed = randi()
 	crossing = Vector2i(-1,-1)
@@ -252,9 +259,6 @@ func generate() -> void:
 		if profile.require_crossing:
 			valid = valid and crossing in ford_cells and not astar.get_id_path(start_cell, crossing).is_empty()
 		generation_report["profile_valid"] = valid and not path.is_empty()
-	_pick_biome_texture_set()
-	queue_redraw()
-	map_generated.emit()
 
 func _is_small_map() -> bool:
 	return map_width < 32 or map_height < 24
@@ -278,7 +282,7 @@ func _generate_small_map() -> void:
 	for c: Vector2i in path:
 		route_cells.append(c)
 	_rebuild_route_world()
-	_compute_route_dist()
+	route_dist = _distance_field(route_cells)
 	_paint_road_cells(route_cells, 1)
 	_paint_circle_biome(start_cell, 2, "meadow")
 	_paint_circle_biome(finish_cell, 2, "old_road")
@@ -293,8 +297,8 @@ func _generate_main_map() -> void:
 	_build_heightmap(rng)
 	_plan_route_via_regions(rng)
 	_build_road_graph(rng)
-	_compute_route_dist()
-	_compute_road_dist()
+	route_dist = _distance_field(route_cells)
+	road_dist = _distance_field(road_cells)
 	_generate_river(rng)
 	_mark_fords()
 	_clear_road_corridors()
@@ -355,6 +359,19 @@ func _build_biome_regions(rng: RandomNumberGenerator) -> void:
 	for i in range(seeds.size()):
 		regions.append({"id": i, "center": seeds[i], "biome": "meadow"})
 	var n_reg: int = regions.size()
+	# Таблицы по x, y и x+y сохраняют точность и порядок сложения исходного шума.
+	var noise_x := PackedFloat64Array()
+	var noise_y := PackedFloat64Array()
+	var noise_diag := PackedFloat64Array()
+	for x in range(map_width):
+		for i in range(n_reg):
+			noise_x.append(sin(x * 0.11 + i * 1.7))
+	for y in range(map_height):
+		for i in range(n_reg):
+			noise_y.append(cos(y * 0.13 + i * 2.3))
+	for diagonal in range(map_width + map_height - 1):
+		for i in range(n_reg):
+			noise_diag.append(sin(diagonal * 0.07 + i * 0.9))
 	# Вороной с шумной границей + лёгкое сглаживание, чтобы регионы были крупными и связными.
 	for y in range(map_height):
 		var row: Array = []
@@ -363,11 +380,11 @@ func _build_biome_regions(rng: RandomNumberGenerator) -> void:
 			var best: int = 0
 			var best_d: float = 1e18
 			for i in range(n_reg):
-				var sc: Vector2i = regions[i]["center"]
+				var sc: Vector2i = seeds[i]
 				var dx: float = float(x - sc.x)
 				var dy: float = float(y - sc.y)
 				var base: float = sqrt(dx * dx + dy * dy)
-				var wobble: float = (sin(float(x) * 0.11 + float(i) * 1.7) + cos(float(y) * 0.13 + float(i) * 2.3) + sin(float(x + y) * 0.07 + float(i) * 0.9)) * 0.8
+				var wobble := (noise_x[x * n_reg + i] + noise_y[y * n_reg + i] + noise_diag[(x + y) * n_reg + i]) * 0.8
 				var d: float = base + wobble
 				if d < best_d:
 					best_d = d
@@ -407,30 +424,29 @@ func _build_biome_regions(rng: RandomNumberGenerator) -> void:
 func _smooth_region_grid() -> void:
 	if region_grid.is_empty():
 		return
-	var n_reg: int = regions.size()
+	var counts := PackedInt32Array()
+	counts.resize(regions.size())
 	var copy: Array = []
-	for y in range(map_height):
-		var row: Array = []
-		row.resize(map_width)
-		for x in range(map_width):
-			row[x] = region_grid[y][x]
-		copy.append(row)
+	for row: Array in region_grid:
+		copy.append(row.duplicate())
 	for y in range(border_thickness + 1, map_height - border_thickness - 1):
+		var above: Array = region_grid[y - 1]
+		var middle: Array = region_grid[y]
+		var below: Array = region_grid[y + 1]
 		for x in range(border_thickness + 1, map_width - border_thickness - 1):
-			var counts: Dictionary = {}
+			# Пять одинаковых клеток уже дают большинство в окне 3×3.
+			var center: int = middle[x]
+			if middle[x-1] == center and middle[x+1] == center and above[x] == center and below[x] == center:
+				continue
+			counts.fill(0)
 			for dy in range(-1, 2):
+				var row: Array = region_grid[y + dy]
 				for dx in range(-1, 2):
-					var rid: int = int(region_grid[y + dy][x + dx])
-					counts[rid] = int(counts.get(rid, 0)) + 1
-			var cur: int = int(region_grid[y][x])
-			var best_id: int = cur
-			var best_c: int = int(counts.get(cur, 0))
-			for k: Variant in counts.keys():
-				if int(counts[k]) > best_c:
-					best_c = int(counts[k])
-					best_id = int(k)
-			if best_id != cur and best_c >= 5:
-				copy[y][x] = best_id
+					var id: int = row[x + dx]
+					counts[id] += 1
+					if counts[id] == 5:
+						copy[y][x] = id
+						break
 	region_grid = copy
 
 func _choose_route_regions(rng: RandomNumberGenerator) -> void:
@@ -694,7 +710,7 @@ func _generate_river(rng: RandomNumberGenerator) -> void:
 					continue
 				seen[key] = true
 				river_cells.append(nc)
-	_compute_river_dist()
+	river_dist = _distance_field(river_cells)
 
 func _ray_to_border_cell(origin_world: Vector2, dir: Vector2) -> Vector2i:
 	var ts: float = float(tile_size)
@@ -713,35 +729,36 @@ func _ray_to_border_cell(origin_world: Vector2, dir: Vector2) -> Vector2i:
 func _clamp_map_cell(c: Vector2i, margin: int) -> Vector2i:
 	return Vector2i(clampi(c.x, margin, map_width - margin - 1), clampi(c.y, margin, map_height - margin - 1))
 
-func _compute_river_dist() -> void:
-	river_dist.clear()
-	for y in range(map_height):
-		var row: Array = []
-		row.resize(map_width)
-		for x in range(map_width):
-			row[x] = 9999
-		river_dist.append(row)
-	var queue: Array[Vector2i] = []
-	for c: Vector2i in river_cells:
+# На сетке без препятствий шаг по диагонали стоит столько же, сколько по прямой.
+# Два прохода дают точное расстояние до ближайшего источника в 8-соседстве.
+func _distance_field(sources: Array[Vector2i]) -> Array:
+	const FAR := 9999
+	# Рамка позволяет читать соседей без проверки границ в цикле.
+	var stride := map_width + 2
+	var dist := PackedInt32Array()
+	dist.resize(stride * (map_height + 2))
+	dist.fill(FAR)
+	for c in sources:
 		if c.x >= 0 and c.y >= 0 and c.x < map_width and c.y < map_height:
-			river_dist[c.y][c.x] = 0
-			queue.append(c)
-	var head: int = 0
-	while head < queue.size():
-		var cur: Vector2i = queue[head]
-		head += 1
-		var d: int = int(river_dist[cur.y][cur.x])
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				if dx == 0 and dy == 0:
-					continue
-				var nx: int = cur.x + dx
-				var ny: int = cur.y + dy
-				if nx < 0 or ny < 0 or nx >= map_width or ny >= map_height:
-					continue
-				if int(river_dist[ny][nx]) > d + 1:
-					river_dist[ny][nx] = d + 1
-					queue.append(Vector2i(nx, ny))
+			dist[(c.y + 1) * stride + c.x + 1] = 0
+	for y in range(1, map_height + 1):
+		var start := y * stride + 1
+		for i in range(start, start + map_width):
+			var above := i - stride
+			var nearest := mini(dist[i - 1], dist[above])
+			nearest = mini(nearest, mini(dist[above - 1], dist[above + 1]))
+			dist[i] = mini(dist[i], nearest + 1)
+	var rows := []
+	rows.resize(map_height)
+	for y in range(map_height, 0, -1):
+		var start := y * stride + 1
+		for i in range(start + map_width - 1, start - 1, -1):
+			var below := i + stride
+			var nearest := mini(dist[i + 1], dist[below])
+			nearest = mini(nearest, mini(dist[below - 1], dist[below + 1]))
+			dist[i] = mini(dist[i], nearest + 1)
+		rows[y - 1] = Array(dist.slice(start, start + map_width))
+	return rows
 
 func _mark_fords() -> void:
 	ford_cells.clear()
@@ -883,36 +900,6 @@ func _add_curved_road(a: int, b: int, rng: RandomNumberGenerator) -> void:
 	for c: Vector2i in cells:
 		if c.x >= border_thickness + 2 and c.y >= border_thickness + 2 and c.x < map_width - border_thickness - 2 and c.y < map_height - border_thickness - 2:
 			road_cells.append(c)
-
-func _compute_road_dist() -> void:
-	road_dist.clear()
-	for y in range(map_height):
-		var row: Array = []
-		row.resize(map_width)
-		for x in range(map_width):
-			row[x] = 9999
-		road_dist.append(row)
-	var queue: Array[Vector2i] = []
-	for c: Vector2i in road_cells:
-		if c.x >= 0 and c.y >= 0 and c.x < map_width and c.y < map_height:
-			road_dist[c.y][c.x] = 0
-			queue.append(c)
-	var head: int = 0
-	while head < queue.size():
-		var cur: Vector2i = queue[head]
-		head += 1
-		var d: int = int(road_dist[cur.y][cur.x])
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				if dx == 0 and dy == 0:
-					continue
-				var nx: int = cur.x + dx
-				var ny: int = cur.y + dy
-				if nx < 0 or ny < 0 or nx >= map_width or ny >= map_height:
-					continue
-				if int(road_dist[ny][nx]) > d + 1:
-					road_dist[ny][nx] = d + 1
-					queue.append(Vector2i(nx, ny))
 
 func _clear_road_corridors() -> void:
 	for c: Vector2i in route_cells:
@@ -1067,36 +1054,6 @@ func _rebuild_route_world() -> void:
 	route_world = PackedVector2Array()
 	for c: Vector2i in route_cells:
 		route_world.append(grid_to_world(c) + Vector2(tile_size / 2.0, tile_size / 2.0))
-
-func _compute_route_dist() -> void:
-	route_dist.clear()
-	for y in range(map_height):
-		var row: Array = []
-		row.resize(map_width)
-		for x in range(map_width):
-			row[x] = 9999
-		route_dist.append(row)
-	var queue: Array[Vector2i] = []
-	for c: Vector2i in route_cells:
-		if c.x >= 0 and c.y >= 0 and c.x < map_width and c.y < map_height:
-			route_dist[c.y][c.x] = 0
-			queue.append(c)
-	var head: int = 0
-	while head < queue.size():
-		var cur: Vector2i = queue[head]
-		head += 1
-		var d: int = int(route_dist[cur.y][cur.x])
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				if dx == 0 and dy == 0:
-					continue
-				var nx: int = cur.x + dx
-				var ny: int = cur.y + dy
-				if nx < 0 or ny < 0 or nx >= map_width or ny >= map_height:
-					continue
-				if int(route_dist[ny][nx]) > d + 1:
-					route_dist[ny][nx] = d + 1
-					queue.append(Vector2i(nx, ny))
 
 func _clear_route_corridor(radius: int) -> void:
 	for c: Vector2i in route_cells:

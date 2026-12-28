@@ -28,13 +28,16 @@ enum EnemyState { HOME_IDLE, WANDER_HOME, SLEEP, PATROL, GUARD, ALERT, CHASE, RE
 var hp: int = 18
 var map: Node = null
 var king: Node = null
-var world: Node = null
+var _has_sim_gate := false
+var world: Node = null:
+	set(value):
+		world = value
+		_has_sim_gate = value != null and value.has_method("is_sim_active")
 
 var path: PackedVector2Array = PackedVector2Array()
 var path_index: int = 0
 var _think_timer: float = 0.0
 var _attack_cd: float = 0.0
-var _bob_t: float = 0.0
 var _target: Node2D = null
 
 # home/life
@@ -232,7 +235,7 @@ func _draw_enemy_sprite(bob: float) -> bool:
 	var feet := Vector2(0.0, 5.0)
 	var s: float = _sprite_scale()
 	var moving_row: bool = row in [1, 2, 6]
-	var bob_off := Vector2(0.0, -absf(sin(_bob_t * 8.0)) * 1.5) if moving_row else Vector2(0.0, bob * 0.25)
+	var bob_off := Vector2(0.0, -absf(sin(age_sec * 8.0)) * 1.5) if moving_row else Vector2(0.0, bob * 0.25)
 	var dst_pos := feet + bob_off - pivot * s
 	draw_texture_rect_region(_sprite_tex, Rect2(dst_pos, Vector2(cw, ch) * s), src, Color(1, 1, 1, 1))
 	return true
@@ -377,25 +380,21 @@ func _update_passive_xp(delta: float) -> void:
 
 
 func _update_lod() -> void:
+	if state == EnemyState.CHASE or state == EnemyState.ALERT:
+		_lod_level = 0
+		return
 	# P0: LOD считается от короля/игровых сущностей, а не от камеры.
 	# Иначе отъехавший от стартовой камеры король попадает в LOD2, и враги рядом с ним «слепнут».
-	var anchor: Vector2 = global_position
-	if king != null and is_instance_valid(king):
+	var anchor: Vector2
+	if is_instance_valid(king):
 		anchor = king.global_position
-	elif world != null and "camera" in world and world.camera != null and is_instance_valid(world.camera):
+	elif world != null and "camera" in world and is_instance_valid(world.camera):
 		anchor = world.camera.global_position
-	var d: float = global_position.distance_to(anchor)
-	if d > 800.0:
-		_lod_level = 2
-	elif d > 500.0:
-		_lod_level = 1
 	else:
 		_lod_level = 0
-	# В пределах 650 px от короля ИИ всегда работает на полном интервале think.
-	if d <= 650.0:
-		_lod_level = 0
-	if state in [EnemyState.CHASE, EnemyState.ALERT]:
-		_lod_level = 0
+		return
+	var d := global_position.distance_to(anchor)
+	_lod_level = 2 if d > 800.0 else (1 if d > 650.0 else 0)
 
 
 func _find_same_type_ally(max_dist: float, min_level: int = 0) -> Node2D:
@@ -791,17 +790,16 @@ func _update_lair_healing(delta: float) -> void:
 func _process(delta: float) -> void:
 	if not alive:
 		return
-	if world != null and world.has_method("is_sim_active") and not world.is_sim_active():
+	if _has_sim_gate and not world.is_sim_active():
 		return
 	age_sec += delta
 	_update_lod()
-	_bob_t += delta
 	_target_memory_timer = maxf(0.0, _target_memory_timer - delta)
 	_target_lock_timer = maxf(0.0, _target_lock_timer - delta)
 	# P1: временный защитник логова не должен бесконечно висеть и занимать глобальный кап.
 	if role == "defender":
 		var lair_dead: bool = lair == null or not is_instance_valid(lair) or not lair.alive
-		if lair_dead or (state in [EnemyState.HOME_IDLE, EnemyState.GUARD, EnemyState.WANDER_HOME] and (_target == null or not is_instance_valid(_target))):
+		if lair_dead or ((state == EnemyState.HOME_IDLE or state == EnemyState.GUARD or state == EnemyState.WANDER_HOME) and not is_instance_valid(_target)):
 			_defender_idle_t += delta
 		else:
 			_defender_idle_t = 0.0
@@ -814,7 +812,7 @@ func _process(delta: float) -> void:
 			_defender_idle_t = 0.0
 	# Далёкий оффскрин (LOD 2, кроме CHASE/ALERT): обновляем пачками по 0.1 с,
 	# чтобы монстры за пределами экрана не тикали полный _process каждый кадр.
-	if _lod_level >= 2 and state not in [EnemyState.CHASE, EnemyState.ALERT]:
+	if _lod_level >= 2:
 		_lod2_accum += delta
 		if _lod2_accum < LOD2_TICK_INTERVAL:
 			return
@@ -836,7 +834,7 @@ func _process(delta: float) -> void:
 			return
 	# LOD 2 (далёкий оффскрин): таймеры и движение продолжаются, но think реже и через бюджет.
 	# Важно не замораживать RETURN_HOME/RETREAT/ROAM, иначе дальняя карта «вымирает» неправильно.
-	if _lod_level >= 2 and state not in [EnemyState.CHASE, EnemyState.ALERT]:
+	if _lod_level >= 2 and state != EnemyState.CHASE and state != EnemyState.ALERT:
 		if _try_hear_noise():
 			return
 		if state in [EnemyState.HOME_IDLE, EnemyState.SLEEP, EnemyState.GUARD, EnemyState.WANDER_HOME, EnemyState.PATROL, EnemyState.ROAM, EnemyState.RETURN_HOME, EnemyState.RETREAT]:
@@ -1462,7 +1460,7 @@ func _is_debug_draw() -> bool:
 func _draw() -> void:
 	if RunMetrics.data_only:
 		return
-	var bob := sin(_bob_t * 5.0) * 1.0
+	var bob := sin(age_sec * 5.0) * 1.0
 	var is_moving := path_index < path.size()
 	var is_alert := state in [EnemyState.ALERT, EnemyState.CHASE]
 	if _is_debug_draw():

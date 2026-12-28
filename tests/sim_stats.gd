@@ -76,8 +76,7 @@ func _init() -> void:
 		return
 	var main = packed.instantiate()
 	main.start_seed = sim_seed
-	main.run_source = "sim"
-	main.headless_data_only = _get_arg("data-only", "1") in ["1", "true", "yes"]
+	main.configure_simulation(_get_arg("data-only", "1") in ["1", "true", "yes"])
 	main.verbose_logs = _get_arg("verbose-logs", "0") in ["1", "true", "yes"]
 	root.add_child(main)
 	await process_frame

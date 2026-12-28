@@ -71,6 +71,8 @@ var throw_range: float = 150.0
 var throw_cooldown: float = 1.2
 var speed_boost_timer: float = 0.0
 var goblin_name: String = "Гоблин"
+# Порядок появления в текущем секторе, включая наём и воскрешение.
+var stable_id: int = -1
 var selected: bool = false
 var alive: bool = true
 var is_leader: bool = false
@@ -252,6 +254,10 @@ var armor_bonus: int = 0
 # P1: дерево навыков по типу гоблина (ручное изучение за очки навыков).
 var skill_points: int = 0
 var talent_tree: Dictionary = {}
+var _effects := {}
+var _effects_type := -1
+var _effects_tree := {}
+var _effects_legacy: Array[String] = []
 var _xp_frac: float = 0.0
 var xp_curve_version: int = 2
 var armor_pierce: int = 0
@@ -408,7 +414,6 @@ const GOBLIN_SPRITE_COLS := 4
 const GOBLIN_SPRITE_ROWS := 8
 const GOBLIN_SPRITE_SCALE := 0.55
 var _sprite_tex: Texture2D = null
-var stable_id: int = 0
 var _facing_vec: Vector2 = Vector2(0, 1)
 
 # --- AI-анимации гоблинов (один ракурс; вверх/вниз без смены спрайта) ---
@@ -512,7 +517,7 @@ func setup(_map: Node, _king: Node, _world: Node) -> void:
 	_pick_wander_target()
 
 func _stable_uid() -> int:
-	return stable_id if stable_id > 0 else int(get_instance_id())
+	return stable_id if stable_id >= 0 else int(get_instance_id())
 
 func _refresh_visuals() -> void:
 	if RunMetrics.data_only:
@@ -852,6 +857,7 @@ func _apply_spec_effects() -> void:
 	spec_gold_mult = float(fx.get("gold_mult", 1.0))
 
 func _recalc_stats() -> void:
+	_effects.clear()
 	_apply_spec_effects()
 	var hp_mult_t: float = spec_hp_mult
 	var hp_flat: float = 0.0
@@ -896,12 +902,23 @@ func tree_has_any(node_id: String) -> bool:
 	return talent_tree.has(node_id) and bool(talent_tree[node_id])
 
 func tree_fx(key: String) -> float:
+	if talent_tree.is_empty() and talents.is_empty():
+		return 0.0
+	# Снимок учитывает и прямую замену таланта без пересчёта характеристик.
+	if _effects_type != int(goblin_type) or talent_tree != _effects_tree or talents != _effects_legacy:
+		_effects.clear()
+		_effects_type = int(goblin_type)
+		_effects_tree = talent_tree.duplicate()
+		_effects_legacy = talents.duplicate()
+	if _effects.has(key):
+		return _effects[key]
 	# Пеонские узлы сохраняются в снимке после эволюции, но не дают бонусов не-пеонам.
 	var total: float = TalentTreesScript.aggregate(talent_tree, key, int(goblin_type))
 	for id: Variant in talents:
 		var legacy: Dictionary = LEGACY_TALENT_FX.get(str(id), {})
 		if legacy.has(key):
 			total += float(legacy[key])
+	_effects[key] = total
 	return total
 
 func tree_has_flag(node_id: String) -> bool:
@@ -1670,17 +1687,20 @@ func _process(delta: float) -> void:
 		_update_warrior_ai_anim(delta)
 	queue_redraw()
 
-func _count_allies_in_radius(radius: float) -> int:
+func _count_allies_in_radius(radius: float, limit: int = 2147483647) -> int:
 	if world == null or not world.has_method("get_goblins"):
 		return 0
 	var n: int = 0
-	for g: Variant in world.get_goblins():
+	var allies: Array = world.goblins if "goblins" in world else world.get_goblins()
+	for g: Variant in allies:
 		if not is_instance_valid(g) or g == self:
 			continue
 		if "alive" in g and not g.alive:
 			continue
 		if global_position.distance_to((g as Node2D).global_position) <= radius:
 			n += 1
+			if n >= limit:
+				break
 	return n
 
 func _update_drives(delta: float) -> void:
@@ -1714,7 +1734,7 @@ func _update_drives(delta: float) -> void:
 	king_loyalty_boost_timer = maxf(0.0, king_loyalty_boost_timer - delta)
 	var loyalty_bonus: float = 0.2 if king_loyalty_boost_timer > 0.0 else 0.0
 	drives["loyalty"] = clampf(loyalty + loyalty_bonus, 0.0, 1.0)
-	drives["pack"] = clampf(float(_count_allies_in_radius(PACK_FORM_RADIUS)) / 4.0, 0.0, 1.0)
+	drives["pack"] = clampf(float(_count_allies_in_radius(PACK_FORM_RADIUS, 4)) / 4.0, 0.0, 1.0)
 	drives["bravado"] = clampf(brav, 0.0, 1.0)
 	drives["fatigue"] = clampf(_time_since_rest / 120.0, 0.0, 1.0)
 	drives["fear"] = clampf((1.0 - _morale) * 0.5 + clampf(_burst_damage / float(maxi(1, max_hp)), 0.0, 1.0) * 0.3 + danger_prox * 0.2 + (0.25 if villager_shout_timer > 0.0 else 0.0), 0.0, 1.0)
@@ -1871,8 +1891,8 @@ func _update_carry_motivation(delta: float) -> void:
 				drum_inf = maxf(drum_inf, 0.7)
 		drum_inf = maxf(drum_inf, 0.6)
 		_apply_drummer_aura(delta)
-	var motiv_recover_mult: float = 1.0 + tree_fx("carry_recover_mult")
 	if drum_inf > 0.01:
+		var motiv_recover_mult: float = 1.0 + tree_fx("carry_recover_mult")
 		carry_motivation += drum_inf * delta * 18.0 * motiv_recover_mult
 	if goblin_type == GoblinType.PEON and drum_inf > 0.15:
 		# Слушая барабан (в т.ч. барабанный зов), пеон учится ритму и поддержке отряда.
@@ -2089,7 +2109,7 @@ func _decide() -> void:
 			return
 		# King under attack / in danger => drop stretcher and defend (group-aware).
 		# P1: пока король ещё может ехать (экипаж >= carriers_needed), носильщики не бросают носилки.
-		if _king_in_danger() and not king.can_move():
+		if not king.can_move():
 			var def_target: Node2D = _find_enemy_near_king()
 			if def_target != null:
 				var plan_def: Dictionary = _best_attack_plan(true)
@@ -2126,7 +2146,7 @@ func _decide() -> void:
 		return
 
 	# Defend king when attacked or enemies are close to him (not carrying)
-	if _king_in_danger():
+	if is_instance_valid(king):
 		var def_target2: Node2D = _find_enemy_near_king()
 		if def_target2 != null:
 			var plan_def2: Dictionary = _best_attack_plan(true)
@@ -2812,12 +2832,13 @@ func _king_in_danger() -> bool:
 		return false
 	if "under_attack_timer" in king and float(king.under_attack_timer) > 0.0:
 		return true
-	var e: Node2D = _find_enemy_near_king()
-	return e != null and is_instance_valid(e)
+	return _find_enemy_near_king(true) != null
+
+func formation_slot() -> int:
+	return _stable_uid() % ESCORT_OFFSETS.size()
 
 func _king_guard_point() -> Vector2:
-	var idx: int = _stable_uid() % 8
-	var ang: float = TAU * float(idx) / 8.0
+	var ang: float = TAU * formation_slot() / ESCORT_OFFSETS.size()
 	var p: Vector2 = king.global_position + Vector2(cos(ang), sin(ang)) * 42.0
 	if map != null and map.has_method("world_to_grid"):
 		var cell: Vector2i = map.world_to_grid(p)
@@ -2852,7 +2873,7 @@ func _should_escort_king() -> bool:
 	return true
 
 func _escort_offset() -> Vector2:
-	return ESCORT_OFFSETS[_stable_uid() % ESCORT_OFFSETS.size()]
+	return ESCORT_OFFSETS[formation_slot()]
 
 func _start_escort_king() -> void:
 	_cancel_roam()
@@ -3406,33 +3427,31 @@ func _find_raid_candidate() -> Dictionary:
 	var mark: Node2D = _find_nearest_stimulus("village_raid")
 	var marked_vid: int = int(mark.target_village) if mark != null and ("target_village" in mark) else -1
 	var greed: float = float(drives.get("greed", 0.0))
+	var marked := marked_vid >= 0
+	var radius := RAID_MARKED_RADIUS if marked else 280.0
+	if not marked and personality != "greedy" and greed < 0.45:
+		return out
 	var best_score: float = 0.0
 	for v: Variant in world.get_villages():
 		if not is_instance_valid(v) or not v.has_method("lootable_targets"):
 			continue
-		if not v.has_loot():
+		if marked and int(v.village_id) != marked_vid:
+			continue
+		if global_position.distance_to((v as Node2D).global_position) > radius or not v.has_loot():
 			continue
 		var target: Dictionary = _raid_target_for(v)
 		if target.is_empty():
 			continue
-		var vid: int = int(v.village_id)
-		var marked: bool = marked_vid >= 0 and vid == marked_vid
-		var dist_v: float = global_position.distance_to((v as Node2D).global_position)
 		var ratio: float = _raid_power_ratio(v)
 		var score: float = 0.0
 		var reason: String = ""
 		var required: float = RAID_MIN_RATIO_MARKED
 		if marked:
-			if dist_v > RAID_MARKED_RADIUS or ratio < RAID_MIN_RATIO_MARKED:
+			if ratio < RAID_MIN_RATIO_MARKED:
 				continue
 			score = 1.05 + 0.15 * greed + 0.10 * _bravado() - 0.25 * float(drives.get("fear", 0.0)) + minf(0.20, ratio * 0.10)
 			reason = "village_bounty"
 		else:
-			# Без метки деревню грабят только рядом и по явной жадности.
-			if marked_vid >= 0:
-				continue
-			if dist_v > 280.0 or (personality != "greedy" and greed < 0.45):
-				continue
 			if ratio < RAID_MIN_RATIO_GREEDY or not _free_for_self():
 				continue
 			score = 0.55 + 0.25 * greed + 0.10 * _bravado() - 0.15 * float(drives.get("fear", 0.0))
@@ -3906,8 +3925,7 @@ func _build_safe_flag_path(final_pos: Vector2) -> PackedVector2Array:
 	return best
 
 func _flag_hold_spot(flag_pos: Vector2) -> Vector2:
-	var idx: int = int(abs(_stable_uid()) % 8)
-	var ang: float = TAU * float(idx) / 8.0
+	var ang: float = TAU * formation_slot() / ESCORT_OFFSETS.size()
 	var cand: Vector2 = flag_pos + Vector2(cos(ang), sin(ang)) * FLAG_SPOT_RING_R
 	if _flag_point_walkable(cand):
 		return cand
@@ -4131,16 +4149,18 @@ func _find_nearest_stimulus(kind: String) -> Node2D:
 		return null
 	var best: Node2D = null
 	var best_d: float = 999999.0
+	var check_path := map != null and map.has_method("same_component")
 	for s: Variant in world.get_stimuli(kind):
 		if not is_instance_valid(s):
 			continue
 		if _unreachable_stimuli.has(int(s.get_instance_id())):
 			continue
-		if map != null and map.has_method("same_component") and not map.same_component(global_position, s.global_position):
+		var pos := (s as Node2D).global_position
+		var d := global_position.distance_to(pos)
+		if d >= best_d or (check_path and not map.same_component(global_position, pos)):
 			continue
-		var d: float = global_position.distance_to(s.global_position)
-		if d < best_d:
-			best_d = d; best = s
+		best_d = d
+		best = s
 	return best
 
 func _is_villager_target(t: Variant) -> bool:
@@ -4174,7 +4194,7 @@ func _hostile_targets() -> Array:
 				out.append(h)
 	return out
 
-func _find_enemy_near_king() -> Node2D:
+func _find_enemy_near_king(any_threat: bool = false) -> Node2D:
 	var center: Vector2 = king.global_position if king != null else global_position
 	# P1: реальный нападающий на короля — приоритетная цель защиты.
 	if king != null and is_instance_valid(king) and ("last_attacker" in king):
@@ -4187,22 +4207,20 @@ func _find_enemy_near_king() -> Node2D:
 	for e: Variant in _hostile_targets():
 		if not is_instance_valid(e):
 			continue
-		if _is_enemy_returning(e):
+		var d: float = center.distance_to((e as Node2D).global_position)
+		if d > KING_DANGER_RADIUS or d >= best_d:
 			continue
 		if "state" in e:
 			var st: int = int(e.state)
-			if st == 9: # RETREAT
+			if st == 7 or st == 9: # RETURN_HOME / RETREAT
 				continue
-			if st in [0, 1, 2]: # HOME_IDLE / WANDER_HOME / SLEEP — не активная угроза
+			if st >= 0 and st <= 2: # HOME_IDLE / WANDER_HOME / SLEEP
 				if not (("hunts_king" in e) and bool(e.hunts_king)):
 					continue
-		var d: float = center.distance_to((e as Node2D).global_position)
-		if d < best_d:
-			best_d = d
-			best = e
-	# Реальная угроза королю: только близкий враг в радиусе защиты.
-	if best != null and best_d > KING_DANGER_RADIUS:
-		return null
+		if any_threat:
+			return e
+		best_d = d
+		best = e
 	return best
 
 func _find_nearest_enemy() -> Node2D:
@@ -4279,6 +4297,8 @@ func _tick_combat_timers(delta: float) -> void:
 			_burst_damage = 0.0
 
 func _update_morale(delta: float) -> void:
+	if _morale == 1.0:
+		return
 	var danger_near: bool = false
 	for e: Variant in _hostile_targets():
 		if not is_instance_valid(e): continue
@@ -4325,9 +4345,9 @@ func _should_flee() -> bool:
 	if state == State.CARRYING and tree_has("carrier_unyielding") and hp_ratio > 0.15:
 		return false
 	if state == State.CARRYING and hp_ratio > 0.22 and hp_ratio < 0.30 \
-			and king != null and is_instance_valid(king) and king.can_move() and not (_king_in_danger() and not king.can_move()):
+			and king != null and is_instance_valid(king) and king.can_move():
 		return false
-	if tree_fx("no_flee_low") > 0.0 and hp_ratio < 0.30:
+	if hp_ratio < 0.30 and tree_fx("no_flee_low") > 0.0:
 		# Держится только в бою или при непосредственной угрозе королю; вне боя низкое HP — повод лечиться.
 		if state == State.ATTACKING or _under_attack_now() or _king_in_danger():
 			return false
@@ -4338,7 +4358,9 @@ func _should_flee() -> bool:
 		return burst_flee or hp_ratio < maxf(0.18, flee_hp * 0.6)
 	# В опасности для короля гоблины держатся смелее: игнорируют мораль/обычный burst,
 	# а бегут только при действительно низком HP.
-	if _king_in_danger() and hp_ratio > 0.20:
+	if hp_ratio >= flee_hp and not burst_flee and not panic_morale:
+		return false
+	if hp_ratio > 0.20 and _king_in_danger():
 		return hp_ratio < flee_hp * 0.7
 	return hp_ratio < flee_hp or burst_flee or panic_morale
 

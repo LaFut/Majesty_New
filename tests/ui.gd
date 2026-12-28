@@ -119,11 +119,46 @@ func _run() -> void:
 	check(game.world.hud.panels.tabs.route.visible, "layout lost on scene change")
 	game.world._show_status("Победа")
 	game.world._regenerate()
+	check(game.world.goblins[0].stable_id == 0, "spawn order did not reset")
 	check(not game.world.hud._status_panel.visible, "status left after restart")
 	await _layout_and_resize_test(game.world, game.world.hud)
+	seed(12345)
+	var expected := randi()
+	seed(12345)
+	game.world.spawn_damage_number(Vector2.ZERO, 3)
+	check(randi() == expected, "damage text consumed gameplay randomness")
 	game.queue_free()
 	DirAccess.remove_absolute(game.save_path)
 	await process_frame
+	if DisplayServer.get_name() == "headless":
+		var sim = load("res://scenes/Main.tscn").instantiate()
+		sim.configure_simulation(true)
+		root.add_child(sim)
+		await process_frame
+		await process_frame
+		check(not sim.visible and sim.hud.get_script() == preload("res://scripts/null_hud.gd"), "simulation renders the scene or HUD")
+		check(sim.map.get_chunk_stats().built == 0, "simulation built map textures")
+		check(sim._world_time > 0 and not sim.stim_cd_left.is_empty(), "simulation did not initialize")
+		var stones: Array = sim.get_stimuli("stone")
+		check(not stones.is_empty() and not stones[0].is_processing(), "static stones still tick in simulation")
+		var wild := Stimulus.new()
+		wild.stimulus_type = Stimulus.StimulusType.FOOD
+		wild.food_kind = "wild"
+		sim.add_child(wild)
+		check(not wild.is_processing() and wild.take(), "wild food should be idle but collectible")
+		var gold := Stimulus.new()
+		sim.add_child(gold)
+		var temporary := Stimulus.new()
+		temporary.stimulus_type = Stimulus.StimulusType.STONE
+		temporary.lifetime = 10.0
+		sim.add_child(temporary)
+		await process_frame
+		check(gold._t > 0.0 and temporary.lifetime < 10.0, "gold age or resource lifetime stopped")
+		var count: int = sim.goblins.size()
+		var restored = sim._spawn_goblin_from_snapshot(sim.goblins[0].make_snapshot(), Vector2.ZERO)
+		check(restored.stable_id == count, "restored goblin reused a formation number")
+		sim.queue_free()
+		await process_frame
 	print("[UI] failures=", failures)
 	quit(1 if failures else 0)
 
