@@ -81,11 +81,11 @@ func _run() -> void:
 	world._show_note("Два")
 	world._show_note("Три")
 	check(hud._event_history.slice(hud._event_history.size() - 3, hud._event_history.size()) == ["Один","Два","Три"], "lost simultaneous events")
-	world.gold = 30
+	world.gold = 35
 	world._toggle_upgrades_panel()
 	var buy: Button = hud._upgrade_rows.royal_coin_purse.button
 	check(buy.disabled, "upgrade too cheap")
-	world.gold = 35
+	world.gold = 40
 	hud.refresh_hud()
 	check(not buy.disabled, "stale upgrade price")
 	buy.pressed.emit()

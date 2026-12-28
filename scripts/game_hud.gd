@@ -154,6 +154,7 @@ var _event_labels: Array = []
 var _event_history: Array[String] = []
 var _upgrade_rows := {}
 var _upgrade_gold := -1
+var _upgrade_pressure := -1
 var _debug_controls: Control
 
 # Панель действий.
@@ -1378,7 +1379,7 @@ func refresh_hud() -> void:
 
 	if info_label != null:
 		info_label.text = "seed=%d hp=%d/%d gold=%d enemies=%d lairs=%d debug=%s" % [int(map.map_seed), int(king.hp), int(king.max_hp), int(main.gold), main.get_enemies().size(), main.lairs.size(), "on" if main.debug_draw else "off"]
-	if upgrades_panel.visible and main.gold != _upgrade_gold:
+	if upgrades_panel.visible and (main.gold != _upgrade_gold or int(main.world_pressure_level) != _upgrade_pressure):
 		refresh_upgrades_ui()
 
 func _refresh_squad(squad: Array, leaders: int) -> void:
@@ -1682,6 +1683,7 @@ func refresh_upgrades_ui() -> void:
 	if main == null or upgrades_list == null:
 		return
 	_upgrade_gold = main.gold
+	_upgrade_pressure = int(main.world_pressure_level)
 	for id in main.king_upgrades_order:
 		if not _upgrade_rows.has(id):
 			_add_upgrade_row(id)
@@ -1696,7 +1698,7 @@ func refresh_upgrades_ui() -> void:
 			for required in up.prereq:
 				if not main.owned_king_upgrades.has(required):
 					label.text += " Требуется «%s»." % main.king_upgrades[required].name
-		button.text = "Куплено" if owned else "Купить · %d" % up.cost
+		button.text = "Куплено" if owned else "Купить · %d" % main.king_upgrade_cost(id)
 		button.disabled = not main._can_buy_king_upgrade(id) or not main.is_command_allowed()
 
 func _goblin_type_ru(t: int) -> String:

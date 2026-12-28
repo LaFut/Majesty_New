@@ -1254,7 +1254,7 @@ func _buy_upgrade_if_needed(main_node: Node, _gold: int) -> void:
 	for id: String in order:
 		if not bool(main_node._can_buy_king_upgrade(id)):
 			continue
-		var cost: int = int(main_node.king_upgrades[id]["cost"])
+		var cost: int = int(main_node.king_upgrade_cost(id))
 		if int(main_node.gold) < cost + reserve:
 			return
 		main_node._buy_king_upgrade(id)

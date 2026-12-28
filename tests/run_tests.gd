@@ -2869,8 +2869,21 @@ func _test_revive_and_leaders() -> void:
 	var c1: int = m.revive_cost_for({"level": 1, "talents": []})
 	var c3: int = m.revive_cost_for({"level": 3, "talents": []})
 	var c3t: int = m.revive_cost_for({"level": 3, "talents": ["scout_light_step"]})
-	_assert(c1 > 0 and c3 > c1, "revive: cost grows with level")
-	_assert(c3t > c3, "revive: cost grows with talents")
+	_assert(c1 == 8, "P1 revive: lvl1 base cost is 8")
+	_assert(c3 == 22 and c3 > c1, "P1 revive: lvl3 cost is 22")
+	_assert(c3t == 31 and c3t > c3, "P1 revive: talent adds 9")
+	m.world_pressure_level = 5
+	m.sim_stats["goblin_revived"] = 10
+	_assert(m.revive_cost_for({"level": 1, "talents": []}) == 8, "P1 revive: no inflation below P6")
+	m.world_pressure_level = 6
+	m.sim_stats["goblin_revived"] = 2
+	_assert(m.revive_cost_for({"level": 1, "talents": []}) == 8, "P1 revive: first 3 revives have base price")
+	m.sim_stats["goblin_revived"] = 3
+	_assert(m.revive_cost_for({"level": 1, "talents": []}) == 10, "P1 revive: 4th revive costs x1.25 at P6")
+	m.sim_stats["goblin_revived"] = 9
+	_assert(m.revive_cost_for({"level": 1, "talents": []}) == 32, "P1 revive: inflation caps at x4")
+	m.world_pressure_level = 0
+	m.sim_stats["goblin_revived"] = 0
 	# 2) Лимит максимального отряда
 	_assert(m.MAX_GOBLINS == 20, "revive: max goblin cap is 20")
 	var crowd: Array = []
@@ -5053,11 +5066,32 @@ func _test_king_survivability_p0() -> void:
 	for id: String in ["iron_frame", "repair_kit", "watchtower", "guardian_plate", "guardian_arrows"]:
 		_assert(m.king_upgrades.has(id), "P0 king: upgrade registered: " + id)
 		_assert(m.king_upgrades_order.has(id), "P0 king: upgrade in HUD order: " + id)
-	_assert(int(m.king_upgrades["iron_frame"]["cost"]) == 50, "P0 king: iron_frame costs 50")
-	_assert(int(m.king_upgrades["repair_kit"]["cost"]) == 55, "P0 king: repair_kit costs 55")
-	_assert(int(m.king_upgrades["watchtower"]["cost"]) == 80, "P0 king: watchtower costs 80")
-	_assert(int(m.king_upgrades["guardian_plate"]["cost"]) == 60, "P0 king: guardian_plate costs 60")
-	_assert(int(m.king_upgrades["guardian_arrows"]["cost"]) == 80, "P0 king: guardian_arrows costs 80")
+	_assert(int(m.king_upgrades["padded_litter"]["cost"]) == 45, "P1 king: padded_litter costs 45")
+	_assert(int(m.king_upgrades["royal_coin_purse"]["cost"]) == 40, "P1 king: royal_coin_purse costs 40")
+	_assert(int(m.king_upgrades["hearty_stew_pot"]["cost"]) == 60, "P1 king: hearty_stew_pot costs 60")
+	_assert(int(m.king_upgrades["reinforced_straps"]["cost"]) == 80, "P1 king: reinforced_straps costs 80")
+	_assert(int(m.king_upgrades["war_drum_skin"]["cost"]) == 75, "P1 king: war_drum_skin costs 75")
+	_assert(int(m.king_upgrades["royal_banner"]["cost"]) == 200, "P1 king: royal_banner costs 200")
+	_assert(int(m.king_upgrades["iron_frame"]["cost"]) == 80, "P1 king: iron_frame costs 80")
+	_assert(int(m.king_upgrades["repair_kit"]["cost"]) == 95, "P1 king: repair_kit costs 95")
+	_assert(int(m.king_upgrades["watchtower"]["cost"]) == 180, "P1 king: watchtower costs 180")
+	_assert(int(m.king_upgrades["guardian_plate"]["cost"]) == 150, "P1 king: guardian_plate costs 150")
+	_assert(int(m.king_upgrades["guardian_arrows"]["cost"]) == 210, "P1 king: guardian_arrows costs 210")
+	var king_total: int = 0
+	for id: String in m.king_upgrades_order:
+		king_total += int(m.king_upgrades[id]["cost"])
+	_assert(king_total == 1215, "P1 king: upgrade table total is 1215")
+	m.world_pressure_level = 0
+	_assert(m.king_upgrade_cost("iron_frame") == 80, "P1 king: P0 cost equals base")
+	m.world_pressure_level = 10
+	_assert(m.king_upgrade_cost("iron_frame") == 80, "P1 king: P10 cost equals base")
+	m.world_pressure_level = 20
+	_assert(m.king_upgrade_cost("iron_frame") == 112, "P1 king: P20 cost x1.4")
+	m.world_pressure_level = 35
+	_assert(m.king_upgrade_cost("iron_frame") == 160, "P1 king: P35 cost x2.0")
+	m.world_pressure_level = 60
+	_assert(m.king_upgrade_cost("iron_frame") == 200, "P1 king: P60 cost caps at x2.5")
+	m.world_pressure_level = 0
 	_assert((m.king_upgrades["iron_frame"]["prereq"] as Array).has("padded_litter"), "P0 king: iron_frame requires padded_litter")
 	_assert((m.king_upgrades["repair_kit"]["prereq"] as Array).has("iron_frame"), "P0 king: repair_kit requires iron_frame")
 	_assert((m.king_upgrades["watchtower"]["prereq"] as Array).has("iron_frame"), "P0 king: watchtower requires iron_frame")
@@ -5098,7 +5132,7 @@ func _test_king_survivability_p0() -> void:
 	mt.king = mtk
 	mt.owned_king_upgrades["padded_litter"] = true
 	mt.owned_king_upgrades["iron_frame"] = true
-	mt.gold = 400
+	mt.gold = 1000
 	mt._buy_king_upgrade("watchtower")
 	_assert(mt.has_king_upgrade("watchtower"), "guardian: upgrade purchased and owned")
 	_assert(mt.guardian != null and is_instance_valid(mt.guardian), "guardian: spawns immediately on purchase without camp")

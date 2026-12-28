@@ -132,8 +132,12 @@ const INITIAL_PARTY_TYPES: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 const MAX_GOBLINS: int = 20
 const MAX_LEADERS: int = CampaignScript.MAX_LEADERS
 const REVIVE_BASE_COST: int = 8
-const REVIVE_LEVEL_COST: int = 6
-const REVIVE_TALENT_COST: int = 8
+const REVIVE_LEVEL_COST: int = 7
+const REVIVE_TALENT_COST: int = 9
+const REVIVE_INFLATION_FREE: int = 3
+const REVIVE_INFLATION_STEP: float = 1.25
+const REVIVE_INFLATION_MAX: float = 4.0
+const REVIVE_INFLATION_MIN_P: int = 6
 var fallen_goblins: Array[Dictionary] = []
 var campaign_leaders: Array[Dictionary] = []
 var revive_panel: PanelContainer:
@@ -227,18 +231,22 @@ var upgrades_panel: PanelContainer:
 var upgrades_list: VBoxContainer:
 	get: return hud.upgrades_list if hud != null else null
 var king_upgrades := {
-	"padded_litter": {"name":"Мягкие подушки", "cost":40, "desc":"+30 HP королю", "prereq":[]},
-	"royal_coin_purse": {"name":"Королевский кошель", "cost":35, "desc":"+20% к золоту", "prereq":[]},
-	"reinforced_straps": {"name":"Усиленные ремни", "cost":60, "desc":"-20% расход мотивации при переноске", "prereq":["padded_litter"]},
-	"war_drum_skin": {"name":"Кожа барабана", "cost":55, "desc":"Барабан: радиус +25%, эффект +15%", "prereq":["royal_coin_purse"]},
-	"hearty_stew_pot": {"name":"Сытная похлёбка", "cost":55, "desc":"Еда и мясо: сытость +40%", "prereq":["royal_coin_purse"]},
-	"royal_banner": {"name":"Королевское знамя", "cost":100, "desc":"Аура короля (260 px): +10% скорость и урон рядом", "prereq":["reinforced_straps","war_drum_skin"]},
-	"iron_frame": {"name":"Железный каркас", "cost":50, "desc":"-25% входящего урона королю", "prereq":["padded_litter"]},
-	"repair_kit": {"name":"Походный ремкомплект", "cost":55, "desc":"Король регенерирует под атакой (50% скорости)", "prereq":["iron_frame"]},
-	"watchtower": {"name":"Страж короны", "cost":80, "desc":"Страж-лучник всегда следует за королём (80 HP, 5 урона, 220 px, кд 1.1 с; возрождение 22 с)", "prereq":["iron_frame"]},
-	"guardian_plate": {"name":"Латы стража", "cost":60, "desc":"Страж: +20 HP, +1 броня, возрождение 22 → 15 с", "prereq":["watchtower"]},
-	"guardian_arrows": {"name":"Королевские стрелы", "cost":80, "desc":"Страж: +2 урона, +30 px дальности, кд ×0.85", "prereq":["watchtower"]},
+	"padded_litter": {"name":"Мягкие подушки", "cost":45, "desc":"+30 HP королю", "prereq":[]},
+	"royal_coin_purse": {"name":"Королевский кошель", "cost":40, "desc":"+20% к золоту", "prereq":[]},
+	"reinforced_straps": {"name":"Усиленные ремни", "cost":80, "desc":"-20% расход мотивации при переноске", "prereq":["padded_litter"]},
+	"war_drum_skin": {"name":"Кожа барабана", "cost":75, "desc":"Барабан: радиус +25%, эффект +15%", "prereq":["royal_coin_purse"]},
+	"hearty_stew_pot": {"name":"Сытная похлёбка", "cost":60, "desc":"Еда и мясо: сытость +40%", "prereq":["royal_coin_purse"]},
+	"royal_banner": {"name":"Королевское знамя", "cost":200, "desc":"Аура короля (260 px): +10% скорость и урон рядом", "prereq":["reinforced_straps","war_drum_skin"]},
+	"iron_frame": {"name":"Железный каркас", "cost":80, "desc":"-25% входящего урона королю", "prereq":["padded_litter"]},
+	"repair_kit": {"name":"Походный ремкомплект", "cost":95, "desc":"Король регенерирует под атакой (50% скорости)", "prereq":["iron_frame"]},
+	"watchtower": {"name":"Страж короны", "cost":180, "desc":"Страж-лучник всегда следует за королём (80 HP, 5 урона, 220 px, кд 1.1 с; возрождение 22 с)", "prereq":["iron_frame"]},
+	"guardian_plate": {"name":"Латы стража", "cost":150, "desc":"Страж: +20 HP, +1 броня, возрождение 22 → 15 с", "prereq":["watchtower"]},
+	"guardian_arrows": {"name":"Королевские стрелы", "cost":210, "desc":"Страж: +2 урона, +30 px дальности, кд ×0.85", "prereq":["watchtower"]},
 }
+# P1 (экономика): цена непокупных улучшений растёт с давлением после P10 (до ×2.5).
+const KING_UPGRADE_PRICE_MULT_P := 10.0
+const KING_UPGRADE_PRICE_MULT_PER_P := 0.04
+const KING_UPGRADE_PRICE_MULT_MAX := 2.5
 var king_upgrades_order := ["padded_litter","royal_coin_purse","reinforced_straps","war_drum_skin","hearty_stew_pot","royal_banner","iron_frame","repair_kit","watchtower","guardian_plate","guardian_arrows"]
 var owned_king_upgrades: Dictionary = {}
 var guardian: Node2D = null
@@ -302,6 +310,7 @@ var sim_stats := {
 	"flee_reenter_count": 0,
 	"talent_tier_2_picked": 0,
 	"goblin_revived": 0,
+	"revive_gold_spent": 0,
 	"goblin_rescued": 0,
 	"king_damage_taken": 0,
 	"king_hit_count": 0,
@@ -837,7 +846,15 @@ func _capture_campaign_leaders() -> void:
 
 
 func revive_cost_for(snap: Dictionary) -> int:
-	return CampaignScript.revive_cost(snap, REVIVE_BASE_COST, REVIVE_LEVEL_COST, REVIVE_TALENT_COST)
+	var base: int = CampaignScript.revive_cost(snap, REVIVE_BASE_COST, REVIVE_LEVEL_COST, REVIVE_TALENT_COST)
+	# P1: первые 3 оживления по базовой цене; 4-е (revived_before==3) уже ×1.25, только с P>=6.
+	if world_pressure_level < REVIVE_INFLATION_MIN_P:
+		return base
+	var revived_before: int = int(sim_stats.get("goblin_revived", 0))
+	if revived_before < REVIVE_INFLATION_FREE:
+		return base
+	var mult: float = minf(REVIVE_INFLATION_MAX, pow(REVIVE_INFLATION_STEP, float(revived_before - (REVIVE_INFLATION_FREE - 1))))
+	return maxi(1, int(round(float(base) * mult)))
 
 
 func _try_spawn_goblin_paid(type: Goblin.GoblinType, at_pos: Vector2 = Vector2.INF) -> bool:
@@ -3071,6 +3088,7 @@ func revive_goblin(index: int) -> bool:
 	if demoted:
 		g.is_leader = false
 	inc_stat("goblin_revived")
+	inc_stat("revive_gold_spent", cost)
 	record_world_event("goblin_revived", {"name": g.goblin_name, "type": str(g.goblin_type), "level": g.level, "talents": g.talents.size(), "personal_gold": g.personal_gold, "stones": g.stones, "cost": cost, "gold_left": gold, "is_leader": g.is_leader, "leader_demoted": demoted})
 	if demoted:
 		_show_note("%s оживлён за %dg как обычный гоблин: лимит лидеров %d/%d занят" % [g.goblin_name, cost, MAX_LEADERS, MAX_LEADERS])
@@ -3111,24 +3129,33 @@ func _prereqs_ok(id: String) -> bool:
 			return false
 	return true
 
+func king_upgrade_price_mult() -> float:
+	return minf(KING_UPGRADE_PRICE_MULT_MAX, 1.0 + KING_UPGRADE_PRICE_MULT_PER_P * maxf(0.0, float(world_pressure_level) - KING_UPGRADE_PRICE_MULT_P))
+
+func king_upgrade_cost(id: String) -> int:
+	if not king_upgrades.has(id):
+		return 0
+	var base: int = int(king_upgrades[id]["cost"])
+	return maxi(1, int(round(float(base) * king_upgrade_price_mult())))
+
 func _can_buy_king_upgrade(id: String) -> bool:
 	if owned_king_upgrades.has(id):
 		return false
 	if not _prereqs_ok(id):
 		return false
-	return economy.can_afford(int(king_upgrades[id]["cost"]))
+	return economy.can_afford(king_upgrade_cost(id))
 
 func _buy_king_upgrade(id: String) -> void:
 	if phase != GamePhase.PLAYING:
 		return
 	if not _can_buy_king_upgrade(id):
 		return
-	var up: Dictionary = king_upgrades[id]
-	if not economy.spend(int(up["cost"])):
+	var cost: int = king_upgrade_cost(id)
+	if not economy.spend(cost):
 		return
 	owned_king_upgrades[id] = true
 	_apply_king_upgrade(id)
-	record_world_event("buy_upgrade", {"id": id, "gold_left": gold})
+	record_world_event("buy_upgrade", {"id": id, "cost": cost, "price_mult": king_upgrade_price_mult(), "gold_left": gold})
 	_refresh_upgrades_ui()
 	_refresh_hud()
 
