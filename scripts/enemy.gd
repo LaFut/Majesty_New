@@ -157,16 +157,62 @@ func _sprite_action_row() -> int:
 			return 0
 
 func _shadow_radius() -> float:
+	# Тени пропорциональны визуальному размеру (гоблин ~35.2 px = 1.0).
 	match enemy_type:
+		EnemyType.FIELD_HARRIER: return 5.0
+		EnemyType.MUSHROOM_SPROUT: return 5.0
 		EnemyType.RAT: return 5.0
-		EnemyType.BRUTE: return 10.0
-		EnemyType.WILD_BOAR: return 8.0
+		EnemyType.WANDERING_SCARECROW: return 6.0
 		EnemyType.FOREST_SPIDER: return 7.0
+		EnemyType.BONE_SLIME: return 6.0
+		EnemyType.DROWNED_ONE: return 7.0
+		EnemyType.ARCHER: return 6.0
+		EnemyType.WILD_BOAR: return 8.0
+		EnemyType.STRAW_GOLEM: return 9.0
+		EnemyType.SICKLE_BANDIT: return 6.0
+		EnemyType.SHADOW_ARCHER: return 6.0
+		EnemyType.ROAD_RAIDER: return 7.0
+		EnemyType.MUD_ELEMENTAL: return 9.0
+		EnemyType.OGRE_FLAME: return 8.0
+		EnemyType.ROT_SAPLING: return 9.0
+		EnemyType.MOSS_TROLL: return 10.0
+		EnemyType.BRUTE: return 11.0
+		EnemyType.FALLEN_DRUID: return 11.0
+		EnemyType.FALLEN_KNIGHT: return 12.0
+		EnemyType.BONE_DRAGONKIN: return 14.0
+		EnemyType.GOLIATH_SNAIL: return 14.0
+		EnemyType.CROWNED_SPIDER: return 15.0
+		EnemyType.BOG_KRAKEN: return 16.0
 		_: return 6.0
 
 func _sprite_scale() -> float:
+	# Визуальный размер относительно гоблина (кадр 64 px × 0.55 = 35.2 px = 1.0).
+	# scale = (35.2 × ratio) / frame_px; frame_px: 64 (T1–T7), 80 (BRUTE), 96 (T8–T10).
 	match enemy_type:
-		EnemyType.FOREST_SPIDER: return 0.52
+		EnemyType.FIELD_HARRIER: return 0.41
+		EnemyType.MUSHROOM_SPROUT: return 0.38
+		EnemyType.RAT: return 0.44
+		EnemyType.WANDERING_SCARECROW: return 0.52
+		EnemyType.FOREST_SPIDER: return 0.60
+		EnemyType.BONE_SLIME: return 0.49
+		EnemyType.DROWNED_ONE: return 0.63
+		EnemyType.ARCHER: return 0.55
+		EnemyType.WILD_BOAR: return 0.74
+		EnemyType.STRAW_GOLEM: return 0.82
+		EnemyType.SICKLE_BANDIT: return 0.58
+		EnemyType.SHADOW_ARCHER: return 0.55
+		EnemyType.ROAD_RAIDER: return 0.60
+		EnemyType.MUD_ELEMENTAL: return 0.88
+		EnemyType.OGRE_FLAME: return 0.80
+		EnemyType.ROT_SAPLING: return 0.85
+		EnemyType.MOSS_TROLL: return 0.94
+		EnemyType.BRUTE: return 0.79
+		EnemyType.FALLEN_DRUID: return 1.05
+		EnemyType.FALLEN_KNIGHT: return 1.10
+		EnemyType.BONE_DRAGONKIN: return 0.92
+		EnemyType.GOLIATH_SNAIL: return 0.90
+		EnemyType.CROWNED_SPIDER: return 1.03
+		EnemyType.BOG_KRAKEN: return 1.17
 		_: return 0.55
 
 func _draw_enemy_sprite(bob: float) -> bool:
