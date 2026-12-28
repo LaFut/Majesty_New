@@ -6,6 +6,16 @@
 
 `enemy_type`: `FALLEN_KNIGHT` (индекс 19, existing)
 
+📄 **JSON монстра:** [enemy_fallen_knight.json](../../../data/bestiary/monsters/enemy_fallen_knight.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_preview.png" width="380" alt="Падший рыцарь-труп — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_fallen_knight/enemy_fallen_knight_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_fallen_knight/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `159×144 px`
+
 ## Описание
 
 Падший рыцарь-труп — уникальный босс старого поля боя: тяжёлый пехотинец со щитом, высокой бронёй и медленным разворотом; не отступает.
@@ -14,16 +24,12 @@
 
 Теги: `new`, `undead`, `tank`, `boss`, `heavy`, `meadow`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight/enemy_fallen_knight_preview.png" width="360" alt="Падший рыцарь-труп — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight/enemy_fallen_knight_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight/enemy_fallen_knight_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_knight/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `159×144 px`
+- Бронепробитие: 2 (игнорирует часть брони цели).
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Босс: уникальный POI, не появляется в обычных волнах и логовах.
+- Отступление: режим `never`, порог HP 0.00.
 
 ## Параметры
 
@@ -36,11 +42,37 @@
 | Дальность атаки | 22 | — |
 | Радиус агра/дома/поводка | 240 / 110 / 280 | — |
 | Броня / бронепробитие | 3 / 2 | — |
-| Опыт за убийство | 40 | — |
+| Опыт за убийство | 40 | 40 |
 | Бонус к золоту | +4 | — |
-| Пассивный опыт | каждые 65 с | — |
+| Пассивный опыт | каждые 65 с | 65 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 200 | 25 | 20.8 | 36.0 | 1.20 | 40 | 65 |
+| 2 | 212 | 27 | 22.5 | 36.0 | 1.20 | 45 | 84 |
+| 3 | 224 | 29 | 24.2 | 36.0 | 1.20 | 50 | 104 |
+| 4 | 237 | 31 | 25.8 | 36.0 | 1.20 | 55 | 124 |
+| 5 | 250 | 32 | 26.7 | 36.0 | 1.20 | 60 | 143 |
+| 6 | 263 | 35 | 29.2 | 36.0 | 1.20 | 65 | 162 |
+| 7 | 276 | 37 | 30.8 | 36.0 | 1.20 | 70 | 182 |
+| 8 | 289 | 39 | 32.5 | 36.0 | 1.20 | 75 | 202 |
+| 9 | 302 | 41 | 34.2 | 36.0 | 1.20 | 80 | 221 |
+| 10 | 316 | 43 | 35.8 | 36.0 | 1.20 | 85 | 240 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +119,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t7_3](../MonsterRosterPrompts.md#meadow_t7_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_fallen_knight.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_fallen_knight.json)

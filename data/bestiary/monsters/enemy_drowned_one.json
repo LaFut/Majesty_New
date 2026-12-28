@@ -77,10 +77,10 @@
     "notes": "Пулы волн топи P10–20 (контроллер ≤1); логово bog_hollow (resident/defender)."
   },
   "assets": {
-    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one",
-    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/enemy_drowned_one_sheet.png",
-    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/enemy_drowned_one_preview.png",
-    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/meta.json",
+    "dir": "assets/sprites/enemies/enemy_drowned_one",
+    "sheet": "assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_preview.png",
+    "meta": "assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_sheet.json",
     "grid": [
       4,
       8

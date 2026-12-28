@@ -6,22 +6,28 @@
 
 `enemy_type`: `FOREST_SPIDER` (индекс 4, existing)
 
+📄 **JSON монстра:** [enemy_forest_spider.json](../../../data/bestiary/monsters/enemy_forest_spider.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_preview.png" width="380" alt="Лесной паук — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_forest_spider/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px**
+
 ## Описание
 
 Быстрый лесной паук: кусает с ядом-замедлением (0.70× на 2 с), пробивает 2 брони.
 
 Теги: `anchor`, `beast`, `venom`, `slow`, `melee`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_preview.png" width="360" alt="Лесной паук — превью">
-
-- [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.png)
-- [Превью](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_preview.png)
-- [Папка ассета](../../../assets/sprites/enemies/enemy_forest_spider/)
-- [meta.json](../../../assets/sprites/enemies/enemy_forest_spider/enemy_forest_spider_sheet.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px**
+- Замедляет цель ударом: скорость ×0.70 на 2.0 с.
+- Бронепробитие: 2 (игнорирует часть брони цели).
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; волны (melee); стражи (key, cell).
 
 ## Параметры
 
@@ -34,11 +40,37 @@
 | Дальность атаки | 14 | — |
 | Радиус агра/дома/поводка | 140 / 70 / 220 | — |
 | Броня / бронепробитие | 0 / 2 | — |
-| Опыт за убийство | 16 | — |
+| Опыт за убийство | 16 | 16 |
 | Бонус к золоту | +2 | — |
-| Пассивный опыт | каждые 35 с | — |
+| Пассивный опыт | каждые 35 с | 35 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 19 | 6 | 8.8 | 98.0 | 0.68 | 16 | 35 |
+| 2 | 22 | 7 | 10.3 | 98.0 | 0.68 | 21 | 46 |
+| 3 | 25 | 8 | 11.8 | 98.0 | 0.68 | 26 | 56 |
+| 4 | 29 | 10 | 14.7 | 98.0 | 0.68 | 31 | 66 |
+| 5 | 32 | 11 | 16.2 | 98.0 | 0.68 | 36 | 77 |
+| 6 | 36 | 13 | 19.1 | 98.0 | 0.68 | 41 | 88 |
+| 7 | 40 | 14 | 20.6 | 98.0 | 0.68 | 46 | 98 |
+| 8 | 45 | 16 | 23.5 | 98.0 | 0.68 | 51 | 108 |
+| 9 | 49 | 17 | 25.0 | 98.0 | 0.68 | 56 | 119 |
+| 10 | 54 | 19 | 27.9 | 98.0 | 0.68 | 61 | 130 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +119,4 @@
 </details>
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_forest_spider.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_forest_spider.json)

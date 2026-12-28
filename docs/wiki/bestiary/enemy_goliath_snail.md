@@ -6,6 +6,16 @@
 
 `enemy_type`: `GOLIATH_SNAIL` (индекс 21, existing)
 
+📄 **JSON монстра:** [enemy_goliath_snail.json](../../../data/bestiary/monsters/enemy_goliath_snail.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_preview.png" width="380" alt="Голиаф-улитка — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_goliath_snail/)
+
+Сетка: `4×8` · клетка в игре: **96×96 px** · нативный размер кадра: `270×153 px`
+
 ## Описание
 
 Голиаф-улитка лугов: осадный босс-стена с огромным запасом HP, слизью-замедлением и медленным давлением.
@@ -14,16 +24,12 @@
 
 Теги: `new`, `construct`, `boss`, `tank`, `meadow`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/enemy_goliath_snail_preview.png" width="360" alt="Голиаф-улитка — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/enemy_goliath_snail_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/enemy_goliath_snail_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/meta.json)
-
-Сетка: `4×8` · клетка в игре: **96×96 px** · нативный размер кадра: `270×153 px`
+- Замедляет цель ударом: скорость ×0.70 на 2.0 с.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Босс: уникальный POI, не появляется в обычных волнах и логовах.
+- Отступление: режим `never`, порог HP 0.00.
 
 ## Параметры
 
@@ -36,11 +42,37 @@
 | Дальность атаки | 26 | — |
 | Радиус агра/дома/поводка | 180 / 90 / 200 | — |
 | Броня / бронепробитие | 3 / 0 | — |
-| Опыт за убийство | 60 | — |
+| Опыт за убийство | 60 | 60 |
 | Бонус к золоту | +10 | — |
-| Пассивный опыт | каждые 90 с | — |
+| Пассивный опыт | каждые 90 с | 90 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 320 | 32 | 18.8 | 30.0 | 1.70 | 60 | 90 |
+| 2 | 338 | 34 | 20.0 | 30.0 | 1.70 | 65 | 117 |
+| 3 | 356 | 36 | 21.2 | 30.0 | 1.70 | 70 | 144 |
+| 4 | 375 | 38 | 22.4 | 30.0 | 1.70 | 75 | 171 |
+| 5 | 394 | 40 | 23.5 | 30.0 | 1.70 | 80 | 198 |
+| 6 | 413 | 43 | 25.3 | 30.0 | 1.70 | 85 | 225 |
+| 7 | 432 | 45 | 26.5 | 30.0 | 1.70 | 90 | 252 |
+| 8 | 451 | 47 | 27.6 | 30.0 | 1.70 | 95 | 279 |
+| 9 | 470 | 50 | 29.4 | 30.0 | 1.70 | 100 | 306 |
+| 10 | 490 | 52 | 30.6 | 30.0 | 1.70 | 105 | 333 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +119,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t8_1](../MonsterRosterPrompts.md#meadow_t8_1)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_goliath_snail.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_goliath_snail.json)

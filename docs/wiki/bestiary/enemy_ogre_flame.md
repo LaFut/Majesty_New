@@ -6,6 +6,16 @@
 
 `enemy_type`: `OGRE_FLAME` (индекс 15, existing)
 
+📄 **JSON монстра:** [enemy_ogre_flame.json](../../../data/bestiary/monsters/enemy_ogre_flame.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_preview.png" width="380" alt="Огр-камнелом — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_ogre_flame/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `168×145 px`
+
 ## Описание
 
 Огр-камнелом каменистого кряжа: тяжёлый брут с ударом дубиной, идёт к королю, но в охране держит позицию.
@@ -14,16 +24,11 @@
 
 Теги: `new`, `brute`, `heavy`, `rocky_ridge`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/enemy_ogre_flame_preview.png" width="360" alt="Огр-камнелом — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/enemy_ogre_flame_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/enemy_ogre_flame_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `168×145 px`
+- Бронепробитие: 1 (игнорирует часть брони цели).
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; волны (heavy); логова (ogre_cave); стражи (poi).
 
 ## Параметры
 
@@ -36,11 +41,37 @@
 | Дальность атаки | 22 | — |
 | Радиус агра/дома/поводка | 220 / 110 / 280 | — |
 | Броня / бронепробитие | 2 / 1 | — |
-| Опыт за убийство | 22 | — |
+| Опыт за убийство | 22 | 22 |
 | Бонус к золоту | +4 | — |
-| Пассивный опыт | каждые 65 с | — |
+| Пассивный опыт | каждые 65 с | 65 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 40 | 10 | 8.0 | 40.0 | 1.25 | 22 | 65 |
+| 2 | 44 | 11 | 8.8 | 40.0 | 1.25 | 27 | 84 |
+| 3 | 48 | 13 | 10.4 | 40.0 | 1.25 | 32 | 104 |
+| 4 | 53 | 14 | 11.2 | 40.0 | 1.25 | 37 | 124 |
+| 5 | 58 | 16 | 12.8 | 40.0 | 1.25 | 42 | 143 |
+| 6 | 63 | 17 | 13.6 | 40.0 | 1.25 | 47 | 162 |
+| 7 | 68 | 19 | 15.2 | 40.0 | 1.25 | 52 | 182 |
+| 8 | 73 | 21 | 16.8 | 40.0 | 1.25 | 57 | 202 |
+| 9 | 78 | 22 | 17.6 | 40.0 | 1.25 | 62 | 221 |
+| 10 | 84 | 24 | 19.2 | 40.0 | 1.25 | 67 | 240 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +118,4 @@
 См. также: [MonsterRosterPrompts.md#rocky_ridge_t5_1](../MonsterRosterPrompts.md#rocky_ridge_t5_1)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_ogre_flame.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_ogre_flame.json)

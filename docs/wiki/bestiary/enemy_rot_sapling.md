@@ -6,6 +6,16 @@
 
 `enemy_type`: `ROT_SAPLING` (индекс 16, existing)
 
+📄 **JSON монстра:** [enemy_rot_sapling.json](../../../data/bestiary/monsters/enemy_rot_sapling.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_preview.png" width="380" alt="Гнилой энтинг — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_rot_sapling/enemy_rot_sapling_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_rot_sapling/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `309×152 px`
+
 ## Описание
 
 Гнилое дерево-энт тёмного леса: пускает корни, замедляет и не отступает; призыв грибков запланирован на v2.
@@ -14,16 +24,12 @@
 
 Теги: `new`, `plant`, `controller`, `slow`, `dark_forest`, `summoner_planned`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling/enemy_rot_sapling_preview.png" width="360" alt="Гнилой энтинг — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling/enemy_rot_sapling_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling/enemy_rot_sapling_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_rot_sapling/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `309×152 px`
+- Замедляет цель ударом: скорость ×0.65 на 1.5 с.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: логова (rot_grove).
+- Отступление: режим `never`, порог HP 0.00.
 
 ## Параметры
 
@@ -36,11 +42,37 @@
 | Дальность атаки | 26 | — |
 | Радиус агра/дома/поводка | 180 / 120 / 260 | — |
 | Броня / бронепробитие | 2 / 0 | — |
-| Опыт за убийство | 30 | — |
+| Опыт за убийство | 30 | 30 |
 | Бонус к золоту | +3 | — |
-| Пассивный опыт | каждые 55 с | — |
+| Пассивный опыт | каждые 55 с | 55 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 54 | 11 | 7.9 | 36.0 | 1.40 | 30 | 55 |
+| 2 | 59 | 12 | 8.6 | 36.0 | 1.40 | 35 | 72 |
+| 3 | 64 | 14 | 10.0 | 36.0 | 1.40 | 40 | 88 |
+| 4 | 69 | 15 | 10.7 | 36.0 | 1.40 | 45 | 104 |
+| 5 | 74 | 17 | 12.1 | 36.0 | 1.40 | 50 | 121 |
+| 6 | 80 | 18 | 12.9 | 36.0 | 1.40 | 55 | 138 |
+| 7 | 86 | 20 | 14.3 | 36.0 | 1.40 | 60 | 154 |
+| 8 | 92 | 22 | 15.7 | 36.0 | 1.40 | 65 | 170 |
+| 9 | 98 | 24 | 17.1 | 36.0 | 1.40 | 70 | 187 |
+| 10 | 104 | 25 | 17.9 | 36.0 | 1.40 | 75 | 203 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +119,4 @@ v1 — логово rot_grove (resident/defender), не в волны; приз�
 См. также: [MonsterRosterPrompts.md#dark_forest_t6_2](../MonsterRosterPrompts.md#dark_forest_t6_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_rot_sapling.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_rot_sapling.json)

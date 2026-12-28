@@ -6,22 +6,29 @@
 
 `enemy_type`: `ROAD_RAIDER` (индекс 5, existing)
 
+📄 **JSON монстра:** [enemy_road_raider.json](../../../data/bestiary/monsters/enemy_road_raider.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_preview.png" width="380" alt="Дорожный разбойник — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_road_raider/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px**
+
 ## Описание
 
 Мобильный дальний рейдер: стреляет с 170 px, не отступает при сближении, пробивает 1 брони.
 
 Теги: `anchor`, `humanoid`, `ranged`, `skirmisher`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_preview.png" width="360" alt="Дорожный разбойник — превью">
-
-- [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_sheet.png)
-- [Превью](../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_preview.png)
-- [Папка ассета](../../../assets/sprites/enemies/enemy_road_raider/)
-- [meta.json](../../../assets/sprites/enemies/enemy_road_raider/enemy_road_raider_sheet.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px**
+- Дальний бой: дальность атаки 170 px, кайт `hold` (мин. дистанция 0 px).
+- Бронепробитие: 1 (игнорирует часть брони цели).
+- Умный ИИ: реагирует на шум, следы и потерю цели.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; волны (ranged); стражи (key, cell).
 
 ## Параметры
 
@@ -34,11 +41,37 @@
 | Дальность атаки | 170 | — |
 | Радиус агра/дома/поводка | 240 / 150 / 340 | — |
 | Броня / бронепробитие | 1 / 1 | — |
-| Опыт за убийство | 16 | — |
+| Опыт за убийство | 16 | 16 |
 | Бонус к золоту | +5 | — |
-| Пассивный опыт | каждые 50 с | — |
+| Пассивный опыт | каждые 50 с | 50 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 22 | 7 | 5.7 | 66.0 | 1.22 | 16 | 50 |
+| 2 | 25 | 8 | 6.6 | 66.0 | 1.22 | 21 | 65 |
+| 3 | 29 | 10 | 8.2 | 66.0 | 1.22 | 26 | 80 |
+| 4 | 32 | 11 | 9.0 | 66.0 | 1.22 | 31 | 95 |
+| 5 | 36 | 12 | 9.8 | 66.0 | 1.22 | 36 | 110 |
+| 6 | 40 | 14 | 11.5 | 66.0 | 1.22 | 41 | 125 |
+| 7 | 44 | 15 | 12.3 | 66.0 | 1.22 | 46 | 140 |
+| 8 | 49 | 17 | 13.9 | 66.0 | 1.22 | 51 | 155 |
+| 9 | 53 | 19 | 15.6 | 66.0 | 1.22 | 56 | 170 |
+| 10 | 58 | 20 | 16.4 | 66.0 | 1.22 | 61 | 185 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +120,4 @@
 </details>
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_road_raider.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_road_raider.json)

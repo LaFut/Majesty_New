@@ -6,6 +6,16 @@
 
 `enemy_type`: `DROWNED_ONE` (индекс 10, existing)
 
+📄 **JSON монстра:** [enemy_drowned_one.json](../../../data/bestiary/monsters/enemy_drowned_one.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_preview.png" width="380" alt="Утопленник-бродяга — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_drowned_one/enemy_drowned_one_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_drowned_one/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `170×177 px`
+
 ## Описание
 
 Медленный утопленник топи: хватает и замедляет цель, не отступает и держит линию.
@@ -14,16 +24,12 @@
 
 Теги: `new`, `undead`, `controller`, `slow`, `bog`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/enemy_drowned_one_preview.png" width="360" alt="Утопленник-бродяга — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/enemy_drowned_one_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/enemy_drowned_one_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_drowned_one/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `170×177 px`
+- Замедляет цель ударом: скорость ×0.75 на 1.5 с.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; волны (controller); логова (bog_hollow).
+- Отступление: режим `never`, порог HP 0.00.
 
 ## Параметры
 
@@ -36,11 +42,37 @@
 | Дальность атаки | 18 | — |
 | Радиус агра/дома/поводка | 150 / 90 / 230 | — |
 | Броня / бронепробитие | 1 / 0 | — |
-| Опыт за убийство | 13 | — |
+| Опыт за убийство | 13 | 13 |
 | Бонус к золоту | +2 | — |
-| Пассивный опыт | каждые 45 с | — |
+| Пассивный опыт | каждые 45 с | 45 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 26 | 4 | 3.1 | 38.0 | 1.30 | 13 | 45 |
+| 2 | 29 | 5 | 3.8 | 38.0 | 1.30 | 18 | 58 |
+| 3 | 33 | 6 | 4.6 | 38.0 | 1.30 | 23 | 72 |
+| 4 | 37 | 8 | 6.2 | 38.0 | 1.30 | 28 | 86 |
+| 5 | 41 | 9 | 6.9 | 38.0 | 1.30 | 33 | 99 |
+| 6 | 45 | 10 | 7.7 | 38.0 | 1.30 | 38 | 112 |
+| 7 | 49 | 12 | 9.2 | 38.0 | 1.30 | 43 | 126 |
+| 8 | 54 | 13 | 10.0 | 38.0 | 1.30 | 48 | 140 |
+| 9 | 59 | 15 | 11.5 | 38.0 | 1.30 | 53 | 153 |
+| 10 | 64 | 17 | 13.1 | 38.0 | 1.30 | 58 | 166 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +119,4 @@
 См. также: [MonsterRosterPrompts.md#bog_t3_1](../MonsterRosterPrompts.md#bog_t3_1)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_drowned_one.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_drowned_one.json)

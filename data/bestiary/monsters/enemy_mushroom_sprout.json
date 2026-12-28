@@ -77,10 +77,10 @@
     "notes": "Пулы волн тёмного леса P0–10 (ranged-слот, общий cap 3); биом-население 2–3."
   },
   "assets": {
-    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mushroom_sprout",
-    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mushroom_sprout/enemy_mushroom_sprout_sheet.png",
-    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mushroom_sprout/enemy_mushroom_sprout_preview.png",
-    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_mushroom_sprout/meta.json",
+    "dir": "assets/sprites/enemies/enemy_mushroom_sprout",
+    "sheet": "assets/sprites/enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_preview.png",
+    "meta": "assets/sprites/enemies/enemy_mushroom_sprout/enemy_mushroom_sprout_sheet.json",
     "grid": [
       4,
       8

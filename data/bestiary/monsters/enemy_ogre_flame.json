@@ -78,10 +78,10 @@
     "notes": "Волны кряжа P20–32 только тяжёлым слотом (≤1 на волну, hunts_king=false); логово ogre_cave позже."
   },
   "assets": {
-    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame",
-    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/enemy_ogre_flame_sheet.png",
-    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/enemy_ogre_flame_preview.png",
-    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_ogre_flame/meta.json",
+    "dir": "assets/sprites/enemies/enemy_ogre_flame",
+    "sheet": "assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_preview.png",
+    "meta": "assets/sprites/enemies/enemy_ogre_flame/enemy_ogre_flame_sheet.json",
     "grid": [
       4,
       8

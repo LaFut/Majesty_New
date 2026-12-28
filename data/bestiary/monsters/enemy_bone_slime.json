@@ -77,10 +77,10 @@
     "notes": "Пулы волн тёмного леса P8–16 (контроллер-слот ≤1 на волну); логово rot_hollow (resident)."
   },
   "assets": {
-    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime",
-    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/enemy_bone_slime_sheet.png",
-    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/enemy_bone_slime_preview.png",
-    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/meta.json",
+    "dir": "assets/sprites/enemies/enemy_bone_slime",
+    "sheet": "assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_preview.png",
+    "meta": "assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_sheet.json",
     "grid": [
       4,
       8

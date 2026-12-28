@@ -77,10 +77,10 @@
     "notes": "Только топь: уникальный POI-босс «болотное кладбище» (role=guard, boss_poi), не в волнах/стартовой экспедиции."
   },
   "assets": {
-    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin",
-    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png",
-    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png",
-    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/meta.json",
+    "dir": "assets/sprites/enemies/enemy_bone_dragonkin",
+    "sheet": "assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png",
+    "meta": "assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.json",
     "grid": [
       4,
       8

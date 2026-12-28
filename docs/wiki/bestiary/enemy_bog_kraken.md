@@ -6,6 +6,16 @@
 
 `enemy_type`: `BOG_KRAKEN` (индекс 23, existing)
 
+📄 **JSON монстра:** [enemy_bog_kraken.json](../../../data/bestiary/monsters/enemy_bog_kraken.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_preview.png" width="380" alt="Кракен топей — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_bog_kraken/enemy_bog_kraken_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_bog_kraken/)
+
+Сетка: `4×8` · клетка в игре: **96×96 px** · нативный размер кадра: `250×144 px`
+
 ## Описание
 
 Кракен топей: апекс-босс болот, затаившийся в воде; хватает щупальцами, замедляет и наносит огромный урон.
@@ -14,16 +24,14 @@
 
 Теги: `new`, `boss`, `apex`, `bog`, `apex_predator`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bog_kraken/enemy_bog_kraken_preview.png" width="360" alt="Кракен топей — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bog_kraken/enemy_bog_kraken_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bog_kraken/enemy_bog_kraken_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bog_kraken/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bog_kraken/meta.json)
-
-Сетка: `4×8` · клетка в игре: **96×96 px** · нативный размер кадра: `250×144 px`
+- Замедляет цель ударом: скорость ×0.60 на 2.0 с.
+- Бронепробитие: 4 (игнорирует часть брони цели).
+- Умный ИИ: реагирует на шум, следы и потерю цели.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Босс: уникальный POI, не появляется в обычных волнах и логовах.
+- Отступление: режим `never`, порог HP 0.00.
 
 ## Параметры
 
@@ -36,11 +44,37 @@
 | Дальность атаки | 30 | — |
 | Радиус агра/дома/поводка | 220 / 80 / 260 | — |
 | Броня / бронепробитие | 5 / 4 | — |
-| Опыт за убийство | 120 | — |
+| Опыт за убийство | 120 | 120 |
 | Бонус к золоту | +21 | — |
-| Пассивный опыт | каждые 120 с | — |
+| Пассивный опыт | каждые 120 с | 120 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 600 | 60 | 40.0 | 32.0 | 1.50 | 120 | 120 |
+| 2 | 632 | 63 | 42.0 | 32.0 | 1.50 | 125 | 156 |
+| 3 | 664 | 66 | 44.0 | 32.0 | 1.50 | 130 | 192 |
+| 4 | 697 | 69 | 46.0 | 32.0 | 1.50 | 135 | 228 |
+| 5 | 730 | 72 | 48.0 | 32.0 | 1.50 | 140 | 264 |
+| 6 | 763 | 75 | 50.0 | 32.0 | 1.50 | 145 | 300 |
+| 7 | 796 | 78 | 52.0 | 32.0 | 1.50 | 150 | 336 |
+| 8 | 829 | 81 | 54.0 | 32.0 | 1.50 | 155 | 372 |
+| 9 | 862 | 84 | 56.0 | 32.0 | 1.50 | 160 | 408 |
+| 10 | 896 | 88 | 58.7 | 32.0 | 1.50 | 165 | 444 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +121,4 @@
 См. также: [MonsterRosterPrompts.md#bog_t10_2](../MonsterRosterPrompts.md#bog_t10_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_bog_kraken.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_bog_kraken.json)

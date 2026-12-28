@@ -6,6 +6,16 @@
 
 `enemy_type`: `BONE_SLIME` (индекс 9, existing)
 
+📄 **JSON монстра:** [enemy_bone_slime.json](../../../data/bestiary/monsters/enemy_bone_slime.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_preview.png" width="380" alt="Лесной вор-слизень — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_bone_slime/enemy_bone_slime_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_bone_slime/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `338×138 px`
+
 ## Описание
 
 Клейкий лесной слизень: медленный контроллер, чей удар замедляет гоблинов и ворует темп боя.
@@ -14,16 +24,11 @@
 
 Теги: `new`, `controller`, `slow`, `ooze`, `dark_forest`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/enemy_bone_slime_preview.png" width="360" alt="Лесной вор-слизень — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/enemy_bone_slime_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/enemy_bone_slime_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_slime/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `338×138 px`
+- Замедляет цель ударом: скорость ×0.70 на 2.0 с.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; волны (controller); логова (rot_hollow).
 
 ## Параметры
 
@@ -36,11 +41,37 @@
 | Дальность атаки | 16 | — |
 | Радиус агра/дома/поводка | 140 / 90 / 220 | — |
 | Броня / бронепробитие | 1 / 0 | — |
-| Опыт за убийство | 12 | — |
+| Опыт за убийство | 12 | 12 |
 | Бонус к золоту | +2 | — |
-| Пассивный опыт | каждые 35 с | — |
+| Пассивный опыт | каждые 35 с | 35 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 24 | 4 | 3.6 | 46.0 | 1.10 | 12 | 35 |
+| 2 | 27 | 5 | 4.5 | 46.0 | 1.10 | 17 | 46 |
+| 3 | 31 | 6 | 5.5 | 46.0 | 1.10 | 22 | 56 |
+| 4 | 35 | 8 | 7.3 | 46.0 | 1.10 | 27 | 66 |
+| 5 | 38 | 9 | 8.2 | 46.0 | 1.10 | 32 | 77 |
+| 6 | 43 | 10 | 9.1 | 46.0 | 1.10 | 37 | 88 |
+| 7 | 47 | 12 | 10.9 | 46.0 | 1.10 | 42 | 98 |
+| 8 | 51 | 13 | 11.8 | 46.0 | 1.10 | 47 | 108 |
+| 9 | 56 | 15 | 13.6 | 46.0 | 1.10 | 52 | 119 |
+| 10 | 61 | 17 | 15.5 | 46.0 | 1.10 | 57 | 130 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +118,4 @@
 См. также: [MonsterRosterPrompts.md#dark_forest_t3_3](../MonsterRosterPrompts.md#dark_forest_t3_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_bone_slime.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_bone_slime.json)

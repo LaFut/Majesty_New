@@ -6,6 +6,16 @@
 
 `enemy_type`: `BONE_DRAGONKIN` (индекс 20, existing)
 
+📄 **JSON монстра:** [enemy_bone_dragonkin.json](../../../data/bestiary/monsters/enemy_bone_dragonkin.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png" width="380" alt="Костяной дракончик болот — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_bone_dragonkin/)
+
+Сетка: `4×8` · клетка в игре: **96×96 px** · нативный размер кадра: `227×176 px`
+
 ## Описание
 
 Костяной дракончик болот: летающая элита-мини-босс с ядовитым дыханием (pen 3) и кайтом вокруг POI.
@@ -14,16 +24,14 @@
 
 Теги: `new`, `undead`, `boss`, `elite`, `ranged`, `flying`, `bog`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png" width="360" alt="Костяной дракончик болот — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/enemy_bone_dragonkin_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/enemy_bone_dragonkin_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_bone_dragonkin/meta.json)
-
-Сетка: `4×8` · клетка в игре: **96×96 px** · нативный размер кадра: `227×176 px`
+- Дальний бой: дальность атаки 150 px, кайт `backoff` (мин. дистанция 0 px).
+- Бронепробитие: 3 (игнорирует часть брони цели).
+- Умный ИИ: реагирует на шум, следы и потерю цели.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Босс: уникальный POI, не появляется в обычных волнах и логовах.
+- Отступление: режим `never`, порог HP 0.00.
 
 ## Параметры
 
@@ -36,11 +44,37 @@
 | Дальность атаки | 150 | — |
 | Радиус агра/дома/поводка | 320 / 150 / 420 | — |
 | Броня / бронепробитие | 2 / 3 | — |
-| Опыт за убийство | 58 | — |
+| Опыт за убийство | 58 | 58 |
 | Бонус к золоту | +10 | — |
-| Пассивный опыт | каждые 80 с | — |
+| Пассивный опыт | каждые 80 с | 80 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 320 | 32 | 20.0 | 66.0 | 1.60 | 58 | 80 |
+| 2 | 338 | 34 | 21.2 | 66.0 | 1.60 | 63 | 104 |
+| 3 | 356 | 36 | 22.5 | 66.0 | 1.60 | 68 | 128 |
+| 4 | 375 | 38 | 23.8 | 66.0 | 1.60 | 73 | 152 |
+| 5 | 394 | 40 | 25.0 | 66.0 | 1.60 | 78 | 176 |
+| 6 | 413 | 43 | 26.9 | 66.0 | 1.60 | 83 | 200 |
+| 7 | 432 | 45 | 28.1 | 66.0 | 1.60 | 88 | 224 |
+| 8 | 451 | 47 | 29.4 | 66.0 | 1.60 | 93 | 248 |
+| 9 | 470 | 50 | 31.2 | 66.0 | 1.60 | 98 | 272 |
+| 10 | 490 | 52 | 32.5 | 66.0 | 1.60 | 103 | 296 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +121,4 @@
 См. также: [MonsterRosterPrompts.md#bog_t8_2](../MonsterRosterPrompts.md#bog_t8_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_bone_dragonkin.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_bone_dragonkin.json)

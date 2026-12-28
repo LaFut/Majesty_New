@@ -73,10 +73,10 @@
     "notes": "Не в волнах (нейтрал); биом-население 1–2 у полей; позже страж POI/логово-пугало."
   },
   "assets": {
-    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_wandering_scarecrow",
-    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_wandering_scarecrow/enemy_wandering_scarecrow_sheet.png",
-    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_wandering_scarecrow/enemy_wandering_scarecrow_preview.png",
-    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_wandering_scarecrow/meta.json",
+    "dir": "assets/sprites/enemies/enemy_wandering_scarecrow",
+    "sheet": "assets/sprites/enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_preview.png",
+    "meta": "assets/sprites/enemies/enemy_wandering_scarecrow/enemy_wandering_scarecrow_sheet.json",
     "grid": [
       4,
       8

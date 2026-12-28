@@ -245,13 +245,72 @@ def render_all_page(cards: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def godot_round(x: float) -> int:
+    return int(math.floor(float(x) + 0.5))
+
+
+def derive_stats(stats: dict, level: int) -> dict:
+    lv = max(0, level - 1)
+    hp = max(1, godot_round((stats["base_hp"] + stats["strength"] + 2 * lv) * (1.0 + 0.05 * lv)))
+    dmg = max(1, godot_round((stats["base_dmg"] + math.floor(stats["strength"] / 2) + lv) * (1.0 + 0.03 * lv)))
+    spd = stats["base_speed"] + stats["agility"]
+    cd = max(0.3, stats["base_cooldown"] - 0.02 * stats["agility"])
+    exp = stats["exp_reward"] + lv * 5
+    passive = max(6.0, stats["passive_xp_interval"] * (1.0 + 0.30 * lv))
+    return {
+        "hp": hp, "dmg": dmg, "spd": round(spd, 1), "cd": round(cd, 2),
+        "dps": round(dmg / cd, 1), "exp": exp, "passive": round(passive, 0),
+    }
+
+
+def feature_bullets(card: dict) -> list[str]:
+    s = card["stats"]
+    ai = card["ai"]
+    sp = card["spawn"]
+    out: list[str] = []
+    if s.get("attack_range", 0) >= 60:
+        out.append(f"Дальний бой: дальность атаки {s['attack_range']:.0f} px"
+                   + (f", кайт `{ai['kiting']}` (мин. дистанция {ai['kite_min_range']:.0f} px)" if ai.get("kiting", "none") != "none" else "") + ".")
+    slow = ai.get("slow_on_hit") or {}
+    if float(slow.get("time", 0.0)) > 0:
+        out.append(f"Замедляет цель ударом: скорость ×{slow.get('mult', 1.0):.2f} на {slow.get('time', 0.0):.1f} с.")
+    if float(ai.get("charge_speed_mult", 1.0)) > 1.0:
+        out.append(f"Рывок: ×{ai['charge_speed_mult']:.2f} скорости.")
+    if float(ai.get("regen_pct_per_sec", 0.0)) > 0:
+        out.append(f"Регенерация: {ai['regen_pct_per_sec']:.1f}%/с (условия — в заметках ниже).")
+    if int(s.get("armor_pen", 0)) > 0:
+        out.append(f"Бронепробитие: {s['armor_pen']} (игнорирует часть брони цели).")
+    if bool(ai.get("neutral")):
+        out.append("Нейтральный: не атакует первым, пока его не спровоцируют или не подойдут вплотную.")
+    if bool(ai.get("is_smart")):
+        out.append("Умный ИИ: реагирует на шум, следы и потерю цели.")
+    if bool(ai.get("prefers_king")) or bool(ai.get("wave_hunts_king_default")):
+        out.append("Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).")
+    if bool(sp.get("boss")) or bool(s.get("is_boss")):
+        out.append("Босс: уникальный POI, не появляется в обычных волнах и логовах.")
+    places = []
+    if sp.get("biome_inhabitant"):
+        places.append("обитатель биома")
+    if sp.get("wave_slots"):
+        places.append("волны (" + ", ".join(sp["wave_slots"]) + ")")
+    if sp.get("lair_types"):
+        places.append("логова (" + ", ".join(sp["lair_types"]) + ")")
+    if sp.get("guard_roles"):
+        places.append("стражи (" + ", ".join(sp["guard_roles"]) + ")")
+    if places and not bool(sp.get("boss")):
+        out.append("Где встречается: " + "; ".join(places) + ".")
+    if ai.get("retreat") and ai["retreat"].get("mode") not in (None, "", "default"):
+        out.append(f"Отступление: режим `{ai['retreat']['mode']}`, порог HP {ai['retreat']['ratio']:.2f}.")
+    return out
+
+
 def render_card(card: dict, biomes_by_id: dict[str, dict], prompt: dict) -> str:
     cid = card["id"]
-    d = derive_level1(card["stats"])
     s = card["stats"]
     ai = card["ai"]
     sp = card["spawn"]
     assets = card["assets"]
+    d1 = derive_stats(s, 1)
 
     biome_links = []
     for bid in card.get("biomes", []):
@@ -262,6 +321,7 @@ def render_card(card: dict, biomes_by_id: dict[str, dict], prompt: dict) -> str:
     if "any" in card.get("biomes", []):
         biome_links.append("любой биом")
 
+    json_rel = f"../../../data/bestiary/monsters/{cid}.json"
     lines = [
         f"# {card['name_ru']} — `{cid}`",
         "",
@@ -270,6 +330,17 @@ def render_card(card: dict, biomes_by_id: dict[str, dict], prompt: dict) -> str:
         f"**Tier {card['tier']}** · роль: **{ROLE_LABELS.get(card['role'], card['role'])}** · статус: **{STATUS_LABELS.get(card['status'], card['status'])}** · ассет: **{ASSET_LABELS.get(card['asset_status'], card['asset_status'])}** · в игре: **{'да' if card['in_game'] else 'нет'}**",
         "",
         f"`enemy_type`: `{card['enemy_type']}` (индекс {card['enum_index']}, {card['enum_status']})",
+        "",
+        f"📄 **JSON монстра:** [{cid}.json]({json_rel}) · 🖼 [Превью](../../../{assets['preview']}) · 🧩 [Лист 4×8](../../../{assets['sheet']})",
+        "",
+        "## Ассет монстра",
+        "",
+        f"<img src=\"../../../{assets['preview']}\" width=\"380\" alt=\"{card['name_ru']} — превью\">",
+        "",
+        f"- [Превью](../../../{assets['preview']}) · [Лист 4×8 (sheet)](../../../{assets['sheet']}) · [meta.json](../../../{assets['meta']}) · [Папка ассета](../../../{assets['dir']}/)",
+        "",
+        f"Сетка: `{assets['grid'][0]}×{assets['grid'][1]}` · клетка в игре: **{assets['cell_px_game']}×{assets['cell_px_game']} px**"
+        + (f" · нативный размер кадра: `{assets['native_cell_size'][0]}×{assets['native_cell_size'][1]} px`" if assets.get("native_cell_size") else ""),
         "",
         "## Описание",
         "",
@@ -281,40 +352,52 @@ def render_card(card: dict, biomes_by_id: dict[str, dict], prompt: dict) -> str:
     if card.get("tags"):
         lines += ["Теги: " + ", ".join(f"`{t}`" for t in card["tags"]), ""]
 
-    # Ассет
-    lines += [
-        "## Ассет монстра",
-        "",
-        f"<img src=\"../../../{assets['preview']}\" width=\"360\" alt=\"{card['name_ru']} — превью\">",
-        "",
-        f"- [Лист 4×8 (sheet)](../../../{assets['sheet']})",
-        f"- [Превью](../../../{assets['preview']})",
-        f"- [Папка ассета](../../../{assets['dir']}/)",
-        f"- [meta.json](../../../{assets['meta']})",
-        "",
-        f"Сетка: `{assets['grid'][0]}×{assets['grid'][1]}` · клетка в игре: **{assets['cell_px_game']}×{assets['cell_px_game']} px**"
-        + (f" · нативный размер кадра: `{assets['native_cell_size'][0]}×{assets['native_cell_size'][1]} px`" if assets.get("native_cell_size") else ""),
-        "",
-    ]
+    feats = feature_bullets(card)
+    if feats:
+        lines += ["## Особенности", ""]
+        lines += [f"- {f}" for f in feats]
+        lines += [""]
 
-    # Параметры
     lines += [
         "## Параметры",
         "",
         "| Параметр | Базовое (JSON) | На 1 уровне |",
         "|---|---:|---:|",
-        f"| HP | {s['base_hp']} + Сила {s['strength']} | **{d['hp']}** |",
-        f"| Урон | {s['base_dmg']} + floor(Сила/2) | **{d['dmg']}** |",
-        f"| Скорость | {s['base_speed']} + Ловкость {s['agility']} | **{d['spd']:.1f}** |",
-        f"| Задержка атаки | {s['base_cooldown']:.2f} − 0.02×Ловкость | **{d['cd']:.2f} с** |",
+        f"| HP | {s['base_hp']} + Сила {s['strength']} | **{d1['hp']}** |",
+        f"| Урон | {s['base_dmg']} + floor(Сила/2) | **{d1['dmg']}** |",
+        f"| Скорость | {s['base_speed']} + Ловкость {s['agility']} | **{d1['spd']:.1f}** |",
+        f"| Задержка атаки | {s['base_cooldown']:.2f} − 0.02×Ловкость | **{d1['cd']:.2f} с** |",
         f"| Дальность атаки | {s['attack_range']:.0f} | — |",
         f"| Радиус агра/дома/поводка | {s['aggro_range']:.0f} / {s['home_radius']:.0f} / {s['leash_radius']:.0f} | — |",
         f"| Броня / бронепробитие | {s['armor']} / {s['armor_pen']} | — |",
-        f"| Опыт за убийство | {s['exp_reward']} | — |",
+        f"| Опыт за убийство | {s['exp_reward']} | {d1['exp']} |",
         f"| Бонус к золоту | +{s['gold_bonus']} | — |",
-        f"| Пассивный опыт | каждые {s['passive_xp_interval']:.0f} с | — |",
+        f"| Пассивный опыт | каждые {s['passive_xp_interval']:.0f} с | {d1['passive']:.0f} с |",
         "",
         "> Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.",
+        "",
+        "## Как уровень влияет на параметры",
+        "",
+        "При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):",
+        "",
+        "- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`",
+        "- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`",
+        "- **Опыт за убийство** = `exp_reward + 5×(ур−1)`",
+        "- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.",
+        "- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.",
+        "- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).",
+        "",
+        "| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for lvl in range(1, 11):
+        st = derive_stats(s, lvl)
+        lines.append(
+            f"| {lvl} | {st['hp']} | {st['dmg']} | {st['dps']:.1f} | {st['spd']:.1f} | {st['cd']:.2f} | {st['exp']} | {st['passive']:.0f} |"
+        )
+    lines += [
+        "",
+        "> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.",
         "",
         "### Поведение и ИИ",
         "",
@@ -322,7 +405,7 @@ def render_card(card: dict, biomes_by_id: dict[str, dict], prompt: dict) -> str:
         "|---|---|",
         f"| Умный / нейтральный / предпочитает короля | {'да' if ai['is_smart'] else 'нет'} / {'да' if ai['neutral'] else 'нет'} / {'да' if ai['prefers_king'] else 'нет'} |",
         f"| Кайт | `{ai['kiting']}`" + (f" (мин. дистанция {ai['kite_min_range']:.0f})" if ai.get('kite_min_range') else "") + " |",
-        f"| Замедление ударом | " + (f"×{ai['slow_on_hit']['mult']:.2f} на {ai['slow_on_hit']['time']:.1f} с" if ai['slow_on_hit']['time'] > 0 else "нет") + " |",
+        "| Замедление ударом | " + (f"×{ai['slow_on_hit']['mult']:.2f} на {ai['slow_on_hit']['time']:.1f} с" if ai['slow_on_hit']['time'] > 0 else "нет") + " |",
         f"| Рывок / реген | ×{ai.get('charge_speed_mult', 1.0):.2f} / {ai.get('regen_pct_per_sec', 0.0):.1f}%/с |",
         f"| Отступление | `{ai['retreat']['mode']}` (порог {ai['retreat']['ratio']:.2f}) |",
         f"| В волне охотится на короля | {'да' if ai.get('wave_hunts_king_default', True) else 'нет'} |",
@@ -347,7 +430,6 @@ def render_card(card: dict, biomes_by_id: dict[str, dict], prompt: dict) -> str:
     if sp.get("notes"):
         lines += [sp["notes"], ""]
 
-    # Промпт
     lines += ["## Промпт монстра", ""]
     prompt_file = card["prompt"]["file"]
     if card["prompt"].get("anchor"):
@@ -381,7 +463,7 @@ def render_card(card: dict, biomes_by_id: dict[str, dict], prompt: dict) -> str:
 
     lines += [
         "---",
-        f"[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/{cid}.json)",
+        f"[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра]({json_rel})",
         "",
     ]
     return "\n".join(lines)

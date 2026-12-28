@@ -75,10 +75,10 @@
     "notes": "Только луга: уникальный POI-босс «ракушечная впадина» (role=guard, boss_poi), не в волны; можно обойти (аггро 180, лиж 200)."
   },
   "assets": {
-    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail",
-    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/enemy_goliath_snail_sheet.png",
-    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/enemy_goliath_snail_preview.png",
-    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_goliath_snail/meta.json",
+    "dir": "assets/sprites/enemies/enemy_goliath_snail",
+    "sheet": "assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_preview.png",
+    "meta": "assets/sprites/enemies/enemy_goliath_snail/enemy_goliath_snail_sheet.json",
     "grid": [
       4,
       8

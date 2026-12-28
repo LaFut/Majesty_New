@@ -76,10 +76,10 @@
     "notes": "Пулы волн лугов P0–8; биом-население 2–3."
   },
   "assets": {
-    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier",
-    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/enemy_field_harrier_sheet.png",
-    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/enemy_field_harrier_preview.png",
-    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/meta.json",
+    "dir": "assets/sprites/enemies/enemy_field_harrier",
+    "sheet": "assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_preview.png",
+    "meta": "assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_sheet.json",
     "grid": [
       4,
       8

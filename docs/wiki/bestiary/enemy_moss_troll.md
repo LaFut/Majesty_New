@@ -6,6 +6,16 @@
 
 `enemy_type`: `MOSS_TROLL` (индекс 17, existing)
 
+📄 **JSON монстра:** [enemy_moss_troll.json](../../../data/bestiary/monsters/enemy_moss_troll.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_preview.png" width="380" alt="Заросший тролль — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_moss_troll/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `159×144 px`
+
 ## Описание
 
 Заросший тролль лугов: медленный регенерирующий танк с тяжёлым ударом и пробитием брони.
@@ -14,16 +24,13 @@
 
 Теги: `new`, `brute`, `tank`, `regen`, `heavy`, `meadow`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/enemy_moss_troll_preview.png" width="360" alt="Заросший тролль — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/enemy_moss_troll_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/enemy_moss_troll_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `159×144 px`
+- Регенерация: 1.0%/с (условия — в заметках ниже).
+- Бронепробитие: 2 (игнорирует часть брони цели).
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; волны (heavy); логова (troll_ravine).
+- Отступление: режим `ratio`, порог HP 0.25.
 
 ## Параметры
 
@@ -36,11 +43,37 @@
 | Дальность атаки | 22 | — |
 | Радиус агра/дома/поводка | 240 / 110 / 280 | — |
 | Броня / бронепробитие | 2 / 2 | — |
-| Опыт за убийство | 30 | — |
+| Опыт за убийство | 30 | 30 |
 | Бонус к золоту | +4 | — |
-| Пассивный опыт | каждые 70 с | — |
+| Пассивный опыт | каждые 70 с | 70 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 68 | 12 | 8.6 | 38.0 | 1.40 | 30 | 70 |
+| 2 | 74 | 13 | 9.3 | 38.0 | 1.40 | 35 | 91 |
+| 3 | 79 | 15 | 10.7 | 38.0 | 1.40 | 40 | 112 |
+| 4 | 85 | 16 | 11.4 | 38.0 | 1.40 | 45 | 133 |
+| 5 | 91 | 18 | 12.9 | 38.0 | 1.40 | 50 | 154 |
+| 6 | 98 | 20 | 14.3 | 38.0 | 1.40 | 55 | 175 |
+| 7 | 104 | 21 | 15.0 | 38.0 | 1.40 | 60 | 196 |
+| 8 | 111 | 23 | 16.4 | 38.0 | 1.40 | 65 | 217 |
+| 9 | 118 | 25 | 17.9 | 38.0 | 1.40 | 70 | 238 |
+| 10 | 125 | 27 | 19.3 | 38.0 | 1.40 | 75 | 259 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +120,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t6_3](../MonsterRosterPrompts.md#meadow_t6_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_moss_troll.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_moss_troll.json)

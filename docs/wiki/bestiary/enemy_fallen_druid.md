@@ -6,6 +6,16 @@
 
 `enemy_type`: `FALLEN_DRUID` (индекс 18, existing)
 
+📄 **JSON монстра:** [enemy_fallen_druid.json](../../../data/bestiary/monsters/enemy_fallen_druid.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_preview.png" width="380" alt="Друид-отступник — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_fallen_druid/enemy_fallen_druid_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_fallen_druid/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `310×156 px`
+
 ## Описание
 
 Друид-отступник — уникальный босс каменного круга: дальний кастер с пробитием брони; в v2 задуман как хилер/призыватель зверей.
@@ -14,16 +24,13 @@
 
 Теги: `new`, `caster`, `ranged`, `magic`, `boss`, `dark_forest`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_druid/enemy_fallen_druid_preview.png" width="360" alt="Друид-отступник — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_druid/enemy_fallen_druid_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_druid/enemy_fallen_druid_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_druid/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_fallen_druid/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `310×156 px`
+- Дальний бой: дальность атаки 150 px, кайт `backoff` (мин. дистанция 0 px).
+- Бронепробитие: 2 (игнорирует часть брони цели).
+- Умный ИИ: реагирует на шум, следы и потерю цели.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Босс: уникальный POI, не появляется в обычных волнах и логовах.
 
 ## Параметры
 
@@ -36,11 +43,37 @@
 | Дальность атаки | 150 | — |
 | Радиус агра/дома/поводка | 260 / 120 / 320 | — |
 | Броня / бронепробитие | 1 / 2 | — |
-| Опыт за убийство | 42 | — |
+| Опыт за убийство | 42 | 42 |
 | Бонус к золоту | +6 | — |
-| Пассивный опыт | каждые 55 с | — |
+| Пассивный опыт | каждые 55 с | 55 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 190 | 25 | 15.6 | 46.0 | 1.60 | 42 | 55 |
+| 2 | 202 | 27 | 16.9 | 46.0 | 1.60 | 47 | 72 |
+| 3 | 213 | 29 | 18.1 | 46.0 | 1.60 | 52 | 88 |
+| 4 | 225 | 31 | 19.4 | 46.0 | 1.60 | 57 | 104 |
+| 5 | 238 | 32 | 20.0 | 46.0 | 1.60 | 62 | 121 |
+| 6 | 250 | 35 | 21.9 | 46.0 | 1.60 | 67 | 138 |
+| 7 | 263 | 37 | 23.1 | 46.0 | 1.60 | 72 | 154 |
+| 8 | 275 | 39 | 24.4 | 46.0 | 1.60 | 77 | 170 |
+| 9 | 288 | 41 | 25.6 | 46.0 | 1.60 | 82 | 187 |
+| 10 | 302 | 43 | 26.9 | 46.0 | 1.60 | 87 | 203 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +120,4 @@
 См. также: [MonsterRosterPrompts.md#dark_forest_t7_3](../MonsterRosterPrompts.md#dark_forest_t7_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_fallen_druid.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_fallen_druid.json)

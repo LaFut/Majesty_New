@@ -6,6 +6,16 @@
 
 `enemy_type`: `SHADOW_ARCHER` (индекс 13, existing)
 
+📄 **JSON монстра:** [enemy_shadow_archer.json](../../../data/bestiary/monsters/enemy_shadow_archer.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_preview.png" width="380" alt="Теневой лучник — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_shadow_archer/enemy_shadow_archer_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_shadow_archer/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `336×139 px`
+
 ## Описание
 
 Теневой стрелок тёмного леса: бьёт с 150 px, пробивает броню и меняет позицию.
@@ -14,16 +24,13 @@
 
 Теги: `new`, `undead`, `ranged`, `damage`, `dark_forest`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer/enemy_shadow_archer_preview.png" width="360" alt="Теневой лучник — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer/enemy_shadow_archer_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer/enemy_shadow_archer_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_shadow_archer/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `336×139 px`
+- Дальний бой: дальность атаки 150 px, кайт `backoff` (мин. дистанция 0 px).
+- Бронепробитие: 1 (игнорирует часть брони цели).
+- Умный ИИ: реагирует на шум, следы и потерю цели.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; волны (ranged).
 
 ## Параметры
 
@@ -36,11 +43,37 @@
 | Дальность атаки | 150 | — |
 | Радиус агра/дома/поводка | 240 / 110 / 300 | — |
 | Броня / бронепробитие | 0 / 1 | — |
-| Опыт за убийство | 18 | — |
+| Опыт за убийство | 18 | 18 |
 | Бонус к золоту | +4 | — |
-| Пассивный опыт | каждые 45 с | — |
+| Пассивный опыт | каждые 45 с | 45 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 25 | 8 | 5.3 | 44.0 | 1.50 | 18 | 45 |
+| 2 | 28 | 9 | 6.0 | 44.0 | 1.50 | 23 | 58 |
+| 3 | 32 | 11 | 7.3 | 44.0 | 1.50 | 28 | 72 |
+| 4 | 36 | 12 | 8.0 | 44.0 | 1.50 | 33 | 86 |
+| 5 | 40 | 13 | 8.7 | 44.0 | 1.50 | 38 | 99 |
+| 6 | 44 | 15 | 10.0 | 44.0 | 1.50 | 43 | 112 |
+| 7 | 48 | 17 | 11.3 | 44.0 | 1.50 | 48 | 126 |
+| 8 | 53 | 18 | 12.0 | 44.0 | 1.50 | 53 | 140 |
+| 9 | 57 | 20 | 13.3 | 44.0 | 1.50 | 58 | 153 |
+| 10 | 62 | 22 | 14.7 | 44.0 | 1.50 | 63 | 166 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +120,4 @@
 См. также: [MonsterRosterPrompts.md#dark_forest_t4_3](../MonsterRosterPrompts.md#dark_forest_t4_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_shadow_archer.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_shadow_archer.json)

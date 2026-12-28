@@ -6,6 +6,16 @@
 
 `enemy_type`: `STRAW_GOLEM` (индекс 11, existing)
 
+📄 **JSON монстра:** [enemy_straw_golem.json](../../../data/bestiary/monsters/enemy_straw_golem.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_preview.png" width="380" alt="Соломенный голем — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_straw_golem/enemy_straw_golem_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_straw_golem/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `162×144 px`
+
 ## Описание
 
 Соломенный голем лугов: неповоротливая танковая стена с запасом HP и слабым, но вязким ударом.
@@ -14,16 +24,11 @@
 
 Теги: `new`, `construct`, `tank`, `guard`, `meadow`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem/enemy_straw_golem_preview.png" width="360" alt="Соломенный голем — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem/enemy_straw_golem_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem/enemy_straw_golem_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_straw_golem/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `162×144 px`
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; стражи (key, cell, poi).
+- Отступление: режим `never`, порог HP 0.00.
 
 ## Параметры
 
@@ -36,11 +41,37 @@
 | Дальность атаки | 20 | — |
 | Радиус агра/дома/поводка | 160 / 90 / 220 | — |
 | Броня / бронепробитие | 2 / 0 | — |
-| Опыт за убийство | 17 | — |
+| Опыт за убийство | 17 | 17 |
 | Бонус к золоту | +2 | — |
-| Пассивный опыт | каждые 70 с | — |
+| Пассивный опыт | каждые 70 с | 70 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 44 | 7 | 4.7 | 30.0 | 1.50 | 17 | 70 |
+| 2 | 48 | 8 | 5.3 | 30.0 | 1.50 | 22 | 91 |
+| 3 | 53 | 10 | 6.7 | 30.0 | 1.50 | 27 | 112 |
+| 4 | 57 | 11 | 7.3 | 30.0 | 1.50 | 32 | 133 |
+| 5 | 62 | 12 | 8.0 | 30.0 | 1.50 | 37 | 154 |
+| 6 | 68 | 14 | 9.3 | 30.0 | 1.50 | 42 | 175 |
+| 7 | 73 | 15 | 10.0 | 30.0 | 1.50 | 47 | 196 |
+| 8 | 78 | 17 | 11.3 | 30.0 | 1.50 | 52 | 217 |
+| 9 | 84 | 19 | 12.7 | 30.0 | 1.50 | 57 | 238 |
+| 10 | 90 | 20 | 13.3 | 30.0 | 1.50 | 62 | 259 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +118,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t4_2](../MonsterRosterPrompts.md#meadow_t4_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_straw_golem.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_straw_golem.json)

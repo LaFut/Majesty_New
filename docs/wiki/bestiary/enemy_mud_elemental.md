@@ -6,6 +6,16 @@
 
 `enemy_type`: `MUD_ELEMENTAL` (индекс 14, existing)
 
+📄 **JSON монстра:** [enemy_mud_elemental.json](../../../data/bestiary/monsters/enemy_mud_elemental.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_preview.png" width="380" alt="Илистый элементаль — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_mud_elemental/enemy_mud_elemental_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_mud_elemental/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `178×159 px`
+
 ## Описание
 
 Илистый элементаль топи: тяжёлый контроллер, замедляющий удары и не отступающий.
@@ -14,16 +24,12 @@
 
 Теги: `new`, `elemental`, `controller`, `slow`, `bog`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_mud_elemental/enemy_mud_elemental_preview.png" width="360" alt="Илистый элементаль — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_mud_elemental/enemy_mud_elemental_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_mud_elemental/enemy_mud_elemental_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_mud_elemental/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_mud_elemental/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `178×159 px`
+- Замедляет цель ударом: скорость ×0.70 на 1.5 с.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: логова (bog_hollow); стражи (poi).
+- Отступление: режим `never`, порог HP 0.00.
 
 ## Параметры
 
@@ -36,11 +42,37 @@
 | Дальность атаки | 22 | — |
 | Радиус агра/дома/поводка | 170 / 100 / 260 | — |
 | Броня / бронепробитие | 2 / 0 | — |
-| Опыт за убийство | 22 | — |
+| Опыт за убийство | 22 | 22 |
 | Бонус к золоту | +3 | — |
-| Пассивный опыт | каждые 60 с | — |
+| Пассивный опыт | каждые 60 с | 60 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 52 | 8 | 5.7 | 40.0 | 1.40 | 22 | 60 |
+| 2 | 57 | 9 | 6.4 | 40.0 | 1.40 | 27 | 78 |
+| 3 | 62 | 11 | 7.9 | 40.0 | 1.40 | 32 | 96 |
+| 4 | 67 | 12 | 8.6 | 40.0 | 1.40 | 37 | 114 |
+| 5 | 72 | 13 | 9.3 | 40.0 | 1.40 | 42 | 132 |
+| 6 | 78 | 15 | 10.7 | 40.0 | 1.40 | 47 | 150 |
+| 7 | 83 | 17 | 12.1 | 40.0 | 1.40 | 52 | 168 |
+| 8 | 89 | 18 | 12.9 | 40.0 | 1.40 | 57 | 186 |
+| 9 | 95 | 20 | 14.3 | 40.0 | 1.40 | 62 | 204 |
+| 10 | 102 | 22 | 15.7 | 40.0 | 1.40 | 67 | 222 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +119,4 @@ v1 — только логово/охрана POI (resident/defender/guard), н�
 См. также: [MonsterRosterPrompts.md#bog_t5_2](../MonsterRosterPrompts.md#bog_t5_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_mud_elemental.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_mud_elemental.json)

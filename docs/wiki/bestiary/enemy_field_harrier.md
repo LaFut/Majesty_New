@@ -6,6 +6,16 @@
 
 `enemy_type`: `FIELD_HARRIER` (индекс 6, existing)
 
+📄 **JSON монстра:** [enemy_field_harrier.json](../../../data/bestiary/monsters/enemy_field_harrier.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_preview.png" width="380" alt="Полевой сарычок — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_field_harrier/enemy_field_harrier_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_field_harrier/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `256×154 px`
+
 ## Описание
 
 Быстрый налётчик лугов: кусает одиночных гоблинов и отскакивает; при HP < 35% бежит домой.
@@ -14,16 +24,11 @@
 
 Теги: `new`, `beast`, `skirmisher`, `melee`, `early_game`, `meadow`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/enemy_field_harrier_preview.png" width="360" alt="Полевой сарычок — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/enemy_field_harrier_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/enemy_field_harrier_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_field_harrier/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `256×154 px`
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; волны (filler).
+- Отступление: режим `ratio`, порог HP 0.35.
 
 ## Параметры
 
@@ -36,11 +41,37 @@
 | Дальность атаки | 16 | — |
 | Радиус агра/дома/поводка | 150 / 60 / 160 | — |
 | Броня / бронепробитие | 0 / 0 | — |
-| Опыт за убийство | 6 | — |
+| Опыт за убийство | 6 | 6 |
 | Бонус к золоту | +0 | — |
-| Пассивный опыт | каждые 25 с | — |
+| Пассивный опыт | каждые 25 с | 25 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 10 | 2 | 3.3 | 70.0 | 0.60 | 6 | 25 |
+| 2 | 13 | 3 | 5.0 | 70.0 | 0.60 | 11 | 32 |
+| 3 | 15 | 4 | 6.7 | 70.0 | 0.60 | 16 | 40 |
+| 4 | 18 | 5 | 8.3 | 70.0 | 0.60 | 21 | 48 |
+| 5 | 22 | 7 | 11.7 | 70.0 | 0.60 | 26 | 55 |
+| 6 | 25 | 8 | 13.3 | 70.0 | 0.60 | 31 | 62 |
+| 7 | 29 | 9 | 15.0 | 70.0 | 0.60 | 36 | 70 |
+| 8 | 32 | 11 | 18.3 | 70.0 | 0.60 | 41 | 78 |
+| 9 | 36 | 12 | 20.0 | 70.0 | 0.60 | 46 | 85 |
+| 10 | 41 | 14 | 23.3 | 70.0 | 0.60 | 51 | 92 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +118,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t1_1](../MonsterRosterPrompts.md#meadow_t1_1)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_field_harrier.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_field_harrier.json)

@@ -6,6 +6,16 @@
 
 `enemy_type`: `SICKLE_BANDIT` (индекс 12, existing)
 
+📄 **JSON монстра:** [enemy_sickle_bandit.json](../../../data/bestiary/monsters/enemy_sickle_bandit.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_preview.png" width="380" alt="Косарь-разбойничек — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_sickle_bandit/enemy_sickle_bandit_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_sickle_bandit/)
+
+Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `199×145 px`
+
 ## Описание
 
 Пеший застрельщик с косой: умный дуэлянт, держит дистанцию 34 px и отходит при сближении.
@@ -14,16 +24,12 @@
 
 Теги: `new`, `humanoid`, `skirmisher`, `melee`, `meadow`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit/enemy_sickle_bandit_preview.png" width="360" alt="Косарь-разбойничек — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit/enemy_sickle_bandit_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit/enemy_sickle_bandit_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_sickle_bandit/meta.json)
-
-Сетка: `4×8` · клетка в игре: **64×64 px** · нативный размер кадра: `199×145 px`
+- Бронепробитие: 1 (игнорирует часть брони цели).
+- Умный ИИ: реагирует на шум, следы и потерю цели.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Где встречается: обитатель биома; волны (melee).
 
 ## Параметры
 
@@ -36,11 +42,37 @@
 | Дальность атаки | 34 | — |
 | Радиус агра/дома/поводка | 220 / 130 / 300 | — |
 | Броня / бронепробитие | 1 / 1 | — |
-| Опыт за убийство | 16 | — |
+| Опыт за убийство | 16 | 16 |
 | Бонус к золоту | +3 | — |
-| Пассивный опыт | каждые 45 с | — |
+| Пассивный опыт | каждые 45 с | 45 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 26 | 7 | 6.7 | 62.0 | 1.05 | 16 | 45 |
+| 2 | 29 | 8 | 7.6 | 62.0 | 1.05 | 21 | 58 |
+| 3 | 33 | 10 | 9.5 | 62.0 | 1.05 | 26 | 72 |
+| 4 | 37 | 11 | 10.5 | 62.0 | 1.05 | 31 | 86 |
+| 5 | 41 | 12 | 11.4 | 62.0 | 1.05 | 36 | 99 |
+| 6 | 45 | 14 | 13.3 | 62.0 | 1.05 | 41 | 112 |
+| 7 | 49 | 15 | 14.3 | 62.0 | 1.05 | 46 | 126 |
+| 8 | 54 | 17 | 16.2 | 62.0 | 1.05 | 51 | 140 |
+| 9 | 59 | 19 | 18.1 | 62.0 | 1.05 | 56 | 153 |
+| 10 | 64 | 20 | 19.0 | 62.0 | 1.05 | 61 | 166 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +119,4 @@
 См. также: [MonsterRosterPrompts.md#meadow_t4_3](../MonsterRosterPrompts.md#meadow_t4_3)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_sickle_bandit.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_sickle_bandit.json)

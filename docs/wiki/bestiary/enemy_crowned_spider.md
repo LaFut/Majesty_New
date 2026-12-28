@@ -6,6 +6,16 @@
 
 `enemy_type`: `CROWNED_SPIDER` (индекс 22, existing)
 
+📄 **JSON монстра:** [enemy_crowned_spider.json](../../../data/bestiary/monsters/enemy_crowned_spider.json) · 🖼 [Превью](../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_preview.png) · 🧩 [Лист 4×8](../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_sheet.png)
+
+## Ассет монстра
+
+<img src="../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_preview.png" width="380" alt="Король пауков — превью">
+
+- [Превью](../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_preview.png) · [Лист 4×8 (sheet)](../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_sheet.png) · [meta.json](../../../assets/sprites/enemies/enemy_crowned_spider/enemy_crowned_spider_sheet.json) · [Папка ассета](../../../assets/sprites/enemies/enemy_crowned_spider/)
+
+Сетка: `4×8` · клетка в игре: **96×96 px** · нативный размер кадра: `309×150 px`
+
 ## Описание
 
 Король пауков: босс-засадник тёмного леса с паутиной-замедлением, высокой броней и скоростью; призыв паучат в v2.
@@ -14,16 +24,14 @@
 
 Теги: `new`, `boss`, `apex`, `dark_forest`, `venom`, `slow`, `needs_decision`
 
-## Ассет монстра
+## Особенности
 
-<img src="../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider/enemy_crowned_spider_preview.png" width="360" alt="Король пауков — превью">
-
-- [Лист 4×8 (sheet)](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider/enemy_crowned_spider_sheet.png)
-- [Превью](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider/enemy_crowned_spider_preview.png)
-- [Папка ассета](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider/)
-- [meta.json](../../../art/generated/incoming_gk_arts_reserv/sliced/enemy_crowned_spider/meta.json)
-
-Сетка: `4×8` · клетка в игре: **96×96 px** · нативный размер кадра: `309×150 px`
+- Замедляет цель ударом: скорость ×0.65 на 2.0 с.
+- Бронепробитие: 4 (игнорирует часть брони цели).
+- Умный ИИ: реагирует на шум, следы и потерю цели.
+- Охотится на короля: приоритетная цель — носилки короля (в волнах — охотник).
+- Босс: уникальный POI, не появляется в обычных волнах и логовах.
+- Отступление: режим `never`, порог HP 0.00.
 
 ## Параметры
 
@@ -36,11 +44,37 @@
 | Дальность атаки | 18 | — |
 | Радиус агра/дома/поводка | 300 / 120 / 340 | — |
 | Броня / бронепробитие | 4 / 4 | — |
-| Опыт за убийство | 80 | — |
+| Опыт за убийство | 80 | 80 |
 | Бонус к золоту | +13 | — |
-| Пассивный опыт | каждые 75 с | — |
+| Пассивный опыт | каждые 75 с | 75 с |
 
 > Формулы соответствуют `scripts/enemy.gd::_apply_type_stats` / `_recalc_stats`. Значения 1 уровня — расчётные, без давления мира.
+
+## Как уровень влияет на параметры
+
+При повышении уровня (опыт за убийства/награды, пассивный опыт, менторство/спарринг; предел — `wave_level_cap(P)` для волн до 12, `lair.level_cap` + укрепление для логова, до 9 у стражей):
+
+- **HP** = `round((base_hp + Сила + 2×(ур−1)) × (1 + 0.05×(ур−1)))`
+- **Урон** = `round((base_dmg + floor(Сила/2) + (ур−1)) × (1 + 0.03×(ур−1)))`
+- **Опыт за убийство** = `exp_reward + 5×(ур−1)`
+- **Скорость** (`base_speed + Ловкость`), **задержка атаки** (`max(0.3, base_cd − 0.02×Ловкость)`), **броня/бронепробитие**, дальности и радиусы — **от уровня не меняются**.
+- **Пассивный опыт**: интервал `max(6, base_interval × (1 + 0.30×(ур−1)))`; в логове ×0.75, у лидера логова ×0.5, от давления ×`max(0.5, 1 − 0.015×P)`.
+- **Давление мира (P)** дополнительно умножает HP и урон (отдельные множители для волн/логов; в таблице ниже не учтены).
+
+| Уровень | HP | Урон | DPS | Скорость | Кд, с | Опыт | Пасс. опыт, с |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 420 | 42 | 42.0 | 78.0 | 1.00 | 80 | 75 |
+| 2 | 443 | 44 | 44.0 | 78.0 | 1.00 | 85 | 98 |
+| 3 | 466 | 47 | 47.0 | 78.0 | 1.00 | 90 | 120 |
+| 4 | 490 | 49 | 49.0 | 78.0 | 1.00 | 95 | 142 |
+| 5 | 514 | 52 | 52.0 | 78.0 | 1.00 | 100 | 165 |
+| 6 | 538 | 54 | 54.0 | 78.0 | 1.00 | 105 | 188 |
+| 7 | 562 | 57 | 57.0 | 78.0 | 1.00 | 110 | 210 |
+| 8 | 586 | 59 | 59.0 | 78.0 | 1.00 | 115 | 232 |
+| 9 | 610 | 62 | 62.0 | 78.0 | 1.00 | 120 | 255 |
+| 10 | 635 | 65 | 65.0 | 78.0 | 1.00 | 125 | 278 |
+
+> Значения для уровней 1–10; на практике уровень ограничен капом давления/логова/стражи. Особые механики (замедление, реген, рывок, кайт) от уровня не зависят.
 
 ### Поведение и ИИ
 
@@ -87,4 +121,4 @@
 См. также: [MonsterRosterPrompts.md#dark_forest_t9_2](../MonsterRosterPrompts.md#dark_forest_t9_2)
 
 ---
-[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [Данные JSON](../../../data/bestiary/monsters/enemy_crowned_spider.json)
+[← Выбор биома](../Bestiary.md) · [Все монстры](../Bestiary-all.md) · [Ростер](../MonsterRoster.md) · [JSON монстра](../../../data/bestiary/monsters/enemy_crowned_spider.json)

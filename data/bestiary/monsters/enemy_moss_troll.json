@@ -78,10 +78,10 @@
     "notes": "Очень поздний тяжёлый слот волн лугов P36–52 (≤1, hunts_king=false); позже логово troll_ravine."
   },
   "assets": {
-    "dir": "art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll",
-    "sheet": "art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/enemy_moss_troll_sheet.png",
-    "preview": "art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/enemy_moss_troll_preview.png",
-    "meta": "art/generated/incoming_gk_arts_reserv/sliced/enemy_moss_troll/meta.json",
+    "dir": "assets/sprites/enemies/enemy_moss_troll",
+    "sheet": "assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_sheet.png",
+    "preview": "assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_preview.png",
+    "meta": "assets/sprites/enemies/enemy_moss_troll/enemy_moss_troll_sheet.json",
     "grid": [
       4,
       8
