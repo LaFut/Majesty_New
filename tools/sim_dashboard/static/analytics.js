@@ -115,6 +115,19 @@ function groupDateRangeShort(g) {
 function scenarioDateRange(sc) {
   return formatRange(runsRange(state.data.runs.filter(r => r.scenario === sc)), false);
 }
+function groupLastTs(g) {
+  const r = runsRange(state.data.runs.filter(x => x.group === g));
+  return r ? r.max : 0;
+}
+function sortGroupsByDate(list) {
+  return [...list].sort((a, b) => {
+    const ka = a.key !== undefined ? a.key : a;
+    const kb = b.key !== undefined ? b.key : b;
+    const na = a.n !== undefined ? a.n : 0;
+    const nb = b.n !== undefined ? b.n : 0;
+    return groupLastTs(kb) - groupLastTs(ka) || nb - na || String(ka).localeCompare(String(kb));
+  });
+}
 function inPeriod(r, fromTs, toTs) {
   const t = runTsMs(r);
   if (fromTs !== null && t < fromTs) return false;
@@ -232,14 +245,18 @@ function buildScenarioFilter() {
   const sel = el('fScenario');
   const counts = {};
   state.data.runs.forEach(r => { counts[r.scenario] = (counts[r.scenario] || 0) + 1; });
-  const keys = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  const latest = k => {
+    const r = runsRange(state.data.runs.filter(x => x.scenario === k));
+    return r ? r.max : 0;
+  };
+  const keys = Object.keys(counts).sort((a, b) => latest(b) - latest(a) || counts[b] - counts[a]);
   sel.innerHTML = '<option value="">Все сценарии</option>' + keys.map(k => `<option value="${esc(k)}">${esc(SCENARIO_RU[k] || k)} (${counts[k]}) · ${esc(scenarioDateRange(k))}</option>`).join('');
   sel.value = state.scenario;
 }
 
 function refreshGroupChips() {
   const base = filteredBaseRuns();
-  const groups = presentGroups(base);
+  const groups = sortGroupsByDate(presentGroups(base));
   const wrap = el('groupChips');
   wrap.innerHTML = groups.map(g => {
     const on = state.active.has(g.key);
@@ -912,7 +929,7 @@ function renderAll() {
 }
 
 function initBatchControls() {
-  const pgroups = presentGroups(state.data.runs);
+  const pgroups = sortGroupsByDate(presentGroups(state.data.runs));
   const tagCounts = {};
   state.data.runs.forEach(r => (r.tags || []).forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; }));
   const tags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a]);
