@@ -35,19 +35,21 @@
             <option value="">Все сценарии</option>
           </select>
         </label>
-        <label>Период с
-          <input id="fFrom" type="datetime-local" />
-        </label>
-        <label>Период по
-          <input id="fTo" type="datetime-local" />
-        </label>
-        <div>
-          <div class="muted small" style="margin-bottom:6px;">Быстрый интервал</div>
-          <div class="preset-row">
-            <button class="secondary" id="presetAll" type="button">За всё время</button>
-            <button class="secondary" id="presetToday" type="button">Сегодня</button>
-            <button class="secondary" id="preset24" type="button">24 часа</button>
-            <button class="secondary" id="preset7d" type="button">7 дней</button>
+        <div id="globalPeriodBlock" style="grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;">
+          <label>Период с
+            <input id="fFrom" type="datetime-local" />
+          </label>
+          <label>Период по
+            <input id="fTo" type="datetime-local" />
+          </label>
+          <div>
+            <div class="muted small" style="margin-bottom:6px;">Быстрый интервал</div>
+            <div class="preset-row">
+              <button class="secondary" id="presetAll" type="button">За всё время</button>
+              <button class="secondary" id="presetToday" type="button">Сегодня</button>
+              <button class="secondary" id="preset24" type="button">24 часа</button>
+              <button class="secondary" id="preset7d" type="button">7 дней</button>
+            </div>
           </div>
         </div>
         <label class="inline" style="align-self:end;padding-bottom:9px;">
@@ -92,6 +94,11 @@
                 </label>
               </div>
               <div class="small" id="batchACount" style="margin-top:8px;"></div>
+              <div class="small" id="batchANote" style="margin-top:4px;color:#cfe4ff;"></div>
+              <div class="preset-row" style="margin-top:8px;">
+                <button class="secondary" id="batchAFit" type="button">Период по пачке</button>
+                <button class="secondary" id="batchAReset" type="button">Сбросить период</button>
+              </div>
             </div>
             <div class="batch-card batch-b">
               <h3><i class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e0a84a;"></i> Пачка B</h3>
@@ -117,6 +124,11 @@
                 </label>
               </div>
               <div class="small" id="batchBCount" style="margin-top:8px;"></div>
+              <div class="small" id="batchBNote" style="margin-top:4px;color:#cfe4ff;"></div>
+              <div class="preset-row" style="margin-top:8px;">
+                <button class="secondary" id="batchBFit" type="button">Период по пачке</button>
+                <button class="secondary" id="batchBReset" type="button">Сбросить период</button>
+              </div>
             </div>
           </div>
           <p class="muted small" style="margin-top:8px;">В режиме сравнения у каждой пачки свой период и фильтры; графики показывают две пачки (A/B), а в сводной таблице появляется колонка Δ (B−A).</p>

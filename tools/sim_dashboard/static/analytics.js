@@ -16,7 +16,7 @@ const UPGRADE_RU = {
 };
 const CLASS_COLORS = ['#7cc36a','#4aa3df','#e0a84a','#d96a8f','#9b7ede','#4dc7b5','#e07a5f','#b8d15a','#c56cf0','#66c2a5'];
 const OUTCOME_COLORS = { win: '#5aa35a', loss: '#c0504d', time_limit: '#c9a44a', other: '#6b7280' };
-const state = { data: null, source: '', scenario: '', fromTs: null, toTs: null, compare: false, active: new Set(), colors: {}, selectedRunId: null, view: null };
+const state = { data: null, source: '', scenario: '', fromTs: null, toTs: null, compare: false, active: new Set(), colors: {}, selectedRunId: null, view: null, batchNotes: {} };
 
 function el(id) { return document.getElementById(id); }
 function esc(s) { return String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;'); }
@@ -110,6 +110,48 @@ function batchFilter(prefix) {
     inPeriod(r, from, to)
   );
 }
+function batchFilterNoPeriod(prefix) {
+  const grp = el(prefix + 'Group').value;
+  const tag = el(prefix + 'Tag').value;
+  const src = el(prefix + 'Source').value;
+  return state.data.runs.filter(r =>
+    (!grp || r.group === grp) &&
+    (!tag || (r.tags || []).includes(tag)) &&
+    (!src || r.source === src)
+  );
+}
+function batchRangeText(runs) {
+  const ts = runs.map(r => runTsMs(r)).filter(t => t > 0);
+  if (!ts.length) return 'нет данных о времени';
+  const f = v => new Date(v).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return `${f(Math.min(...ts))} — ${f(Math.max(...ts))}`;
+}
+function fitBatchToRuns(prefix, runs) {
+  const ts = runs.map(r => runTsMs(r)).filter(t => t > 0);
+  if (!ts.length) return false;
+  const from = Math.floor(Math.min(...ts) / 60000) * 60000;
+  const to = Math.ceil(Math.max(...ts) / 60000) * 60000;
+  el(prefix + 'From').value = fmtLocalInput(from);
+  el(prefix + 'To').value = fmtLocalInput(to);
+  return true;
+}
+function resetBatchPeriod(prefix) {
+  el(prefix + 'From').value = '';
+  el(prefix + 'To').value = '';
+  state.batchNotes[prefix] = '';
+}
+function autoFitBatch(prefix) {
+  const hasPeriod = el(prefix + 'From').value || el(prefix + 'To').value;
+  if (!hasPeriod) { state.batchNotes[prefix] = ''; return; }
+  if (batchFilter(prefix).length > 0) { state.batchNotes[prefix] = ''; return; }
+  const all = batchFilterNoPeriod(prefix);
+  if (all.length > 0) {
+    fitBatchToRuns(prefix, all);
+    state.batchNotes[prefix] = `Период пачки подстроен под доступные прогоны: ${batchRangeText(all)}`;
+  } else {
+    state.batchNotes[prefix] = '';
+  }
+}
 function buildView() {
   if (state.compare) {
     const a = batchFilter('batchA').map(r => Object.assign({}, r, { group: 'A', _origGroup: r.group }));
@@ -139,8 +181,18 @@ function updateStatus() {
     const c = el(id);
     if (c) {
       const rs = batchFilter(p);
+      const all = batchFilterNoPeriod(p);
       const wins = rs.filter(r => r.outcome === 'win').length;
       c.textContent = `Прогонов: ${rs.length}${rs.length ? ` · побед: ${wins} (${Math.round(wins / rs.length * 100)}%)` : ''}`;
+      const noteEl = el(p + 'Note');
+      if (noteEl) {
+        const hasPeriod = el(p + 'From').value || el(p + 'To').value;
+        if (rs.length === 0 && all.length > 0 && hasPeriod) {
+          noteEl.textContent = `В выбранном периоде прогонов нет. Всего у пачки ${all.length} (${batchRangeText(all)}) — нажмите «Период по пачке» или «Сбросить период».`;
+        } else {
+          noteEl.textContent = state.batchNotes[p] || '';
+        }
+      }
     }
   });
 }
@@ -910,11 +962,29 @@ function onCompareToggle() {
   state.compare = el('cmpToggle').checked;
   el('normalGroupBlock').style.display = state.compare ? 'none' : '';
   el('batchPanels').style.display = state.compare ? '' : 'none';
+  el('globalPeriodBlock').style.display = state.compare ? 'none' : '';
   if (state.compare) {
-    // При включении сравнения переносим текущий период в пачки, если он ещё не задан.
-    ['batchAFrom', 'batchBFrom'].forEach(id => { if (!el(id).value && el('fFrom').value) el(id).value = el('fFrom').value; });
-    ['batchATo', 'batchBTo'].forEach(id => { if (!el(id).value && el('fTo').value) el(id).value = el('fTo').value; });
     initBatchControls();
+    const hasGlobal = el('fFrom').value || el('fTo').value;
+    ['batchA', 'batchB'].forEach(prefix => {
+      if (hasGlobal) {
+        el(prefix + 'From').value = el('fFrom').value;
+        el(prefix + 'To').value = el('fTo').value;
+        autoFitBatch(prefix);
+        if (!state.batchNotes[prefix]) {
+          const rs = batchFilter(prefix);
+          const all = batchFilterNoPeriod(prefix);
+          if (rs.length === 0 && all.length > 0) {
+            resetBatchPeriod(prefix);
+            state.batchNotes[prefix] = `Глобальный период не подходит пачке — показаны все её прогоны: ${batchRangeText(all)}`;
+          } else if (rs.length > 0) {
+            state.batchNotes[prefix] = `Период взят из общего фильтра: ${periodText(parseInputTs(el(prefix + 'From').value), parseInputTs(el(prefix + 'To').value))}`;
+          }
+        }
+      } else {
+        state.batchNotes[prefix] = '';
+      }
+    });
   }
   renderAll();
 }
@@ -937,10 +1007,35 @@ function bindControls() {
   el('preset24').addEventListener('click', () => setPeriodPreset('24h'));
   el('preset7d').addEventListener('click', () => setPeriodPreset('7d'));
   el('cmpToggle').addEventListener('change', onCompareToggle);
-  ['batchAGroup', 'batchATag', 'batchASource', 'batchAFrom', 'batchATo',
-   'batchBGroup', 'batchBTag', 'batchBSource', 'batchBFrom', 'batchBTo'].forEach(id => {
+  ['batchAGroup', 'batchATag', 'batchASource', 'batchBGroup', 'batchBTag', 'batchBSource'].forEach(id => {
     const e = el(id);
-    if (e) e.addEventListener('change', () => { updateStatus(); renderAll(); });
+    if (e) e.addEventListener('change', () => {
+      const prefix = id.startsWith('batchA') ? 'batchA' : 'batchB';
+      autoFitBatch(prefix);
+      updateStatus(); renderAll();
+    });
+  });
+  ['batchAFrom', 'batchATo', 'batchBFrom', 'batchBTo'].forEach(id => {
+    const e = el(id);
+    if (e) e.addEventListener('change', () => {
+      const prefix = id.startsWith('batchA') ? 'batchA' : 'batchB';
+      // Ручная правка периода: не подстраиваем автоматически, только обновляем подсказку.
+      state.batchNotes[prefix] = '';
+      // Если период дал 0 при наличии прогонов — подстроим (мягкая защита от пустого экрана).
+      autoFitBatch(prefix);
+      updateStatus(); renderAll();
+    });
+  });
+  ['batchA', 'batchB'].forEach(prefix => {
+    el(prefix + 'Fit').addEventListener('click', () => {
+      const all = batchFilterNoPeriod(prefix);
+      if (fitBatchToRuns(prefix, all)) state.batchNotes[prefix] = `Период подстроен под прогоны пачки: ${batchRangeText(all)}`;
+      updateStatus(); renderAll();
+    });
+    el(prefix + 'Reset').addEventListener('click', () => {
+      resetBatchPeriod(prefix);
+      updateStatus(); renderAll();
+    });
   });
   el('selectAllBtn').addEventListener('click', () => {
     state.active = new Set(presentGroups(filteredBaseRuns()).map(g => g.key));
